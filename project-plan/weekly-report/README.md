@@ -2,7 +2,8 @@
 
 One report per calendar week, from the first commit on 21 September 2026 to the current week.
 Weeks are ISO weeks (Monday to Sunday); the project happens to start on a Monday, so every week
-is a clean seven-day block.
+is a clean seven-day block. Each report is kept in three forms: the Markdown file listed below, an
+HTML copy under `html/` and a PDF exported from that HTML under `html/pdf/`, all with the same name.
 
 | Week | Report | Sprint | Commits | Theme |
 | --- | --- | --- | --- | --- |
@@ -15,22 +16,30 @@ is a clean seven-day block.
 | 2 – 8 Nov | [weekly_report_11.2-11.8](weekly_report_11.2-11.8.md) | Sprint 2 | 18 | The 3 November client change request, Status Report 3, seed tooling |
 | 9 – 15 Nov | [weekly_report_11.9-11.15](weekly_report_11.9-11.15.md) | Sprint 2 / Iteration 3 | 16 | DMS-19 and DMS-20, audit snapshots, acceptance coverage, seed refresh |
 | 16 – 22 Nov | [weekly_report_11.16-11.22](weekly_report_11.16-11.22.md) | Sprint 3 | 20 | Sprint 3 status report, project plan, presentation deck, self-contained system design page and user manual |
+| 23 – 29 Nov | [weekly_report_11.23-11.29](weekly_report_11.23-11.29.md) | Sprint 3 close | 15 | Design page traceability and corrections, Status Report 3 reconciled, three spec fixes, delivery page |
 
 ## How these reports were produced
 
 They are reconstructed from the repository's own record — commits, their changed files and the
-dated artefacts under `design/`, `requirements/`, `review/` and `project-plan/` — and were written
-on 16 November 2026, after the fact. Three limits follow from that and apply to every week:
+dated artefacts under `design/`, `requirements/`, `review/` and `project-plan/`. The reports from 21
+September to 8 November were backfilled after the fact on 6 November 2026 and rewritten with their
+HTML and PDF copies on 8 November; from 9–15 November onwards each report is written on the Monday
+after its week (16, 23 and 30 November). Three limits follow from
+that and apply to every week:
 
 - **The record shows what was done, not what was planned.** Where a report says what carried into
   the following week, that is read from the next week's commits, not from a plan written at the time.
-  The sprint-level plans live in `project-plan/StatusReports1` and `project-plan/StatusReports2`.
-- **The mainline history is the lead's.** `main`, `robin` and `V2` carry Yuandong Yang's commits.
+  The sprint-level plans live in `project-plan/StatusReports1`, `project-plan/StatusReports2` and
+  `project-plan/StatusReports3`.
+- **The mainline history is the lead's.** `main`, `robin`, `V2` and `V3` carry Yuandong Yang's commits.
   Teammates' work sits on `origin/fadhil-branch` (8 and 20 October) and `origin/logan-robin`
   (4 November) and is noted in the week where it appears, but it is not merged into the mainline.
 - **Some commit messages are only "update".** Those commits are described here by the files they
-  changed. The habit stops after 16 October; from Sprint 1 onwards every message names its change.
+  changed. The habit mostly stops after 16 October; the later exceptions are `b7f3f1e`
+  (16 November) and `04ebb9f` (23 November). The second one does not touch a weekly report at all:
+  it deletes the two PDF exports under `output/pdf`, and its week's report describes it that way.
 
 Counts are commits reachable from the relevant report branch at the time of reconstruction. The
 11–15 November report uses `V3` through 16 November 2026; no commits were recorded on 11–15
-November after the 10 November changes.
+November after the 10 November changes. The reports for 16–22 November onwards count commits on
+`V3` (pushed to `origin/V3`) inside their own Monday-to-Sunday window.
