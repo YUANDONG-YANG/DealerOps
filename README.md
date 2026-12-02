@@ -68,7 +68,7 @@ Wait for `http://127.0.0.1:<port>/actuator/health` to report `UP` before startin
 | Account | Sign in with | Password | Role | Lands on |
 |---|---|---|---|---|
 | Platform admin | `admin` or `admin@example.com` | `admin123` | `Platform.Admin` | `/admin` |
-| Dealer user | `lafe` | `admin1234` | `Dealer.User` (dealership "Mazda") | `/dms` |
+| Dealer user | `lafe` | `admin1234` | `Dealer.User`, owner of "Summit Auto Group Inc." | `/dms` |
 
 The admin is seeded from `ADMIN_USERNAME` / `ADMIN_PASSWORD` on the first start only. `lafe` and the rest of the demo data live in the shared development database; to load the generated demo dealerships, vehicles, photos, customers, leads and listings into a fresh database, see [dealer-platform/seed/README.md](dealer-platform/seed/README.md). Self-registered accounts land on the no-access page until the admin binds them under **Admin → Members → Pending accounts**.
 
