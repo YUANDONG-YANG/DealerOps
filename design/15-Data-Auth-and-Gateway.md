@@ -464,6 +464,7 @@ The two internal paths (same as the handbook; this section only defines entry, n
 
 - `POST /internal/v1/ad-check`
 - `POST /internal/v1/assistant`
+- `POST /internal/v1/community-check`
 
 ### Browser calls to internal must fail
 

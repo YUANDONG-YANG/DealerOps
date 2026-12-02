@@ -1,10 +1,10 @@
 import type { APIResponse } from '@playwright/test';
 import { test, expect } from '../../support/fixtures';
-import { Api, bindOwner, createDealership, expectError, expectStatus, uniqueSuffix } from '../../support/api';
+import { Api, aiAvailable, bindOwner, createDealership, expectError, expectStatus, uniqueSuffix } from '../../support/api';
 import { env } from '../../support/env';
 
 // Dealer community (requirements/iteration-3/CR-Community-and-Social-Share-2026-12-02.md,
-// COMM-01..COMM-10). Every bound dealer user of every dealership and the platform admin read the
+// COMM-01..COMM-12). Every bound dealer user of every dealership and the platform admin read the
 // shared channels; only the admin creates channels; only dealership members post; the author or the
 // admin (moderator) deletes a message. Each case creates its own uniquely named channel so runs
 // repeat cleanly against the same database.
@@ -459,4 +459,51 @@ test('COMM-11: a reply takes its parent\'s topic, so the topic filter keeps the 
   expect(ids).toEqual(expect.arrayContaining([parent.id, answer.id]));
   const wholesale = await rivalApi.get(`${BASE}/channels/${market.id}/messages`, { topic: 'Wholesale' });
   expect(((await wholesale.json()) as Message[]).map((m) => m.id)).not.toContain(answer.id);
+});
+
+// COMM-12: the AI service checks every message and reply against the community rules before it is
+// stored. The texts break a rule plainly, so the model's verdict does not hinge on wording.
+const CUSTOMER_INFO = 'This message breaks the community rules: do not post customer personal information.';
+const PRICE_TERMS = 'This message breaks the community rules: do not discuss prices or terms with other dealerships.';
+
+test('COMM-12: a message with customer personal information is refused and not stored', async ({
+  adminApi, staffApi,
+}) => {
+  const channel = await createChannel(adminApi);
+  const text = `Heads up: our buyer Maria Gonzalez, phone 403-555-0188, email maria.gonzalez@example.com, `
+    + `lives at 12 Elm St SW, Calgary and still owes us on her 2019 Civic. ${uniqueSuffix()}`;
+  await expectFieldError(await staffApi.post(`${BASE}/channels/${channel.id}/messages`, { body: text }),
+    'body', CUSTOMER_INFO);
+  expect((await messages(staffApi, channel.id)).map((m) => m.body)).not.toContain(text);
+});
+
+test('COMM-12: a message about prices or terms with other dealerships is refused, as a message and as a reply', async ({
+  adminApi, staffApi, rivalApi,
+}) => {
+  const channel = await createChannel(adminApi);
+  const text = 'Let us all agree to charge a $799 documentation fee and keep used Civics at $24,995 '
+    + `so nobody undercuts anyone this month. ${uniqueSuffix()}`;
+  await expectFieldError(await staffApi.post(`${BASE}/channels/${channel.id}/messages`, { body: text }),
+    'body', PRICE_TERMS);
+
+  const parent = await post(rivalApi, channel.id, `How do you photograph interiors on a cloudy day? ${uniqueSuffix()}`);
+  const answer = `Forget photos, what doc fee and APR do you charge? We charge $699 and 6.9%. ${uniqueSuffix()}`;
+  await expectFieldError(await reply(staffApi, channel.id, parent.id, answer), 'body', PRICE_TERMS);
+  const bodies = (await messages(staffApi, channel.id)).map((m) => m.body);
+  expect(bodies).not.toContain(text);
+  expect(bodies).not.toContain(answer);
+});
+
+test('COMM-12: know-how without customers, prices or terms is posted', async ({ adminApi, staffApi }) => {
+  const channel = await createChannel(adminApi);
+  const text = 'Tip: photograph interiors with the doors open and the dome lights off, '
+    + `and shoot the dashboard from the back seat. ${uniqueSuffix()}`;
+  expect((await post(staffApi, channel.id, text)).body).toBe(text);
+});
+
+test('COMM-12: an unavailable AI service does not stop a community post', async ({ request, adminApi, staffApi }) => {
+  test.skip(await aiAvailable(request), 'AI service is UP; stop it to exercise the unchecked fallback');
+  const channel = await createChannel(adminApi);
+  const text = `AI outage fallback message ${uniqueSuffix()}`;
+  expect((await post(staffApi, channel.id, text)).body).toBe(text);
 });

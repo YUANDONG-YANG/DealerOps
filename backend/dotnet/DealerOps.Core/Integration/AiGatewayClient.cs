@@ -65,6 +65,21 @@ public class AiGatewayClient : IAiGatewayClient
         return sum.GetString()!;
     }
 
+    /// <inheritdoc />
+    public async Task<string?> CommunityCheckAsync(CommunityCheckInternalRequest body)
+    {
+        const string path = "/internal/v1/community-check";
+        var node = await PostAsync(path, body);
+        if (!node.TryGetProperty("allowed", out var allowed)
+            || allowed.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+        {
+            _logger.LogWarning("AI call returned no verdict path={Path}", path);
+            throw new AiCallFailed("AI community check failed.");
+        }
+        if (allowed.ValueKind == JsonValueKind.True) return null;
+        return NoteText(node, "rule") ?? "";
+    }
+
     private static string? NoteText(JsonElement node, string name) =>
         node.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String
             ? value.GetString()

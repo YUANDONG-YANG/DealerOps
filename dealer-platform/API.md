@@ -90,6 +90,7 @@ There is no `DELETE /admin/dealers/{id}`. Platform.Admin may call only `/api/v1/
 |---|---|
 | POST | `/internal/v1/ad-check` |
 | POST | `/internal/v1/assistant` |
+| POST | `/internal/v1/community-check` |
 
 Request shapes: 14 §11. **Internal success/failure JSON and sold-link codes: PROTOCOL wins** (`design/AI-PROTOCOL-AND-RULES.md` §A.1 / §B) over 14 §11 sketches and any older `{failed,reason}` drafts.
 

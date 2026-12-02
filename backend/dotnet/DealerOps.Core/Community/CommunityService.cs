@@ -5,6 +5,8 @@ using DealerOps.Core.Common.Tenant;
 using DealerOps.Core.Community.Dto;
 using DealerOps.Core.Data;
 using DealerOps.Core.Dealer;
+using DealerOps.Core.Integration;
+using DealerOps.Core.Integration.Dto;
 
 namespace DealerOps.Core.Community;
 
@@ -12,7 +14,8 @@ namespace DealerOps.Core.Community;
 /// The platform-wide dealer community (COMM-01–COMM-11): topic channels, their messages and a thread
 /// of replies under each message. Any
 /// bound dealer user and the platform admin read; only dealership members post; the platform admin
-/// creates channels and moderates. Every write records an audit row in the same unit of work.
+/// creates channels and moderates. The AI service checks each new message against the community
+/// rules before it is stored (COMM-12). Every write records an audit row in the same unit of work.
 /// Message text is never logged or audited.
 /// </summary>
 public class CommunityService
@@ -21,15 +24,26 @@ public class CommunityService
     private const int DescriptionMax = 200;
     private const int BodyMax = 2000;
     private const int PageMax = 100;
+    private const string RulesBroken = "This message breaks the community rules";
+
+    /// <summary>The message shown for each rule the AI community check can report (COMM-12).</summary>
+    private static readonly Dictionary<string, string> RuleMessages = new()
+    {
+        ["CUSTOMER_INFO"] = $"{RulesBroken}: do not post customer personal information.",
+        ["PRICE_TERMS"] = $"{RulesBroken}: do not discuss prices or terms with other dealerships."
+    };
 
     private readonly AppDbContext _db;
     private readonly IAuditService _audit;
+    private readonly IAiGatewayClient _aiGatewayClient;
     private readonly ILogger<CommunityService> _logger;
 
-    public CommunityService(AppDbContext db, IAuditService audit, ILogger<CommunityService> logger)
+    public CommunityService(AppDbContext db, IAuditService audit, IAiGatewayClient aiGatewayClient,
+        ILogger<CommunityService> logger)
     {
         _db = db;
         _audit = audit;
+        _aiGatewayClient = aiGatewayClient;
         _logger = logger;
     }
 
@@ -126,9 +140,11 @@ public class CommunityService
     /// dealer user, storing the author's display name, dealership name and dealership role as they are
     /// now (COMM-03). A reply answers any listed message of the same channel; it joins the top-level
     /// message's thread, takes its topic, and names the answered reply's author when it answers a
-    /// reply (COMM-11).
+    /// reply (COMM-11). A message the AI community check finds against the community rules is
+    /// rejected on the body field and not stored; when the check is unavailable the message is
+    /// posted and left to moderation (COMM-12).
     /// </summary>
-    public MessageResponse PostMessage(long channelId, PostMessageRequest body)
+    public async Task<MessageResponse> PostMessage(long channelId, PostMessageRequest body)
     {
         var current = TenantContext.Get();
         if (current?.Role == AppRole.PlatformAdmin)
@@ -171,6 +187,7 @@ public class CommunityService
                 throw Invalid("topic", "Choose a topic.", "message_topic_missing");
             topic = requested == null ? null : ChannelTopic(channel, requested);
         }
+        await CheckRules(channelId, text, caller);
 
         var displayName = _db.AppUsers
             .Where(u => u.Username == caller.Username)
@@ -244,6 +261,33 @@ public class CommunityService
         _logger.LogInformation(
             "Community message deleted messageId={MessageId} channelId={ChannelId} dealerId={DealerId} moderator={Moderator} by {Actor}",
             message.Id, message.ChannelId, message.DealerId, moderator, caller.Username);
+    }
+
+    /// <summary>
+    /// Rejects a message the AI community check finds against the community rules (COMM-12). A
+    /// failed check lets the message through, so an AI outage never stops the community; the
+    /// moderator can still remove it.
+    /// </summary>
+    private async Task CheckRules(long channelId, string text, CurrentUser caller)
+    {
+        string? rule;
+        try
+        {
+            rule = await _aiGatewayClient.CommunityCheckAsync(new CommunityCheckInternalRequest(text));
+        }
+        catch (AiCallFailed)
+        {
+            _logger.LogWarning(
+                "Community rules check unavailable channelId={ChannelId} fallback={Fallback} dealerId={DealerId} by {Actor}",
+                channelId, "post_unchecked", caller.TenantDealerId, caller.Username);
+            return;
+        }
+        if (rule == null) return;
+        var message = RuleMessages.GetValueOrDefault(rule, $"{RulesBroken}.");
+        _logger.LogWarning(
+            "Community write rejected field={Field} reason={Reason} rule={Rule} channelId={ChannelId} dealerId={DealerId} by {Actor}",
+            "body", "community_rules", rule, channelId, caller.TenantDealerId, caller.Username);
+        throw new ApiException(ErrorCode.Validation, message, new Dictionary<string, string> { ["body"] = message });
     }
 
     /// <summary>A community reader: the platform admin or a bound dealer user (COMM-01).</summary>

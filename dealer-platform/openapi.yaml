@@ -2030,6 +2030,11 @@ paths:
         reply to that message, top-level or a reply (COMM-11); it must be listed in this channel
         (`The message you are replying to is no longer in this channel.` on `fieldErrors.parentId`). The reply joins
         the top-level message's thread, takes its topic, and records an answered reply as `replyToId`/`replyToName`.
+        Before it is stored, a message or reply is checked by AI against the community rules (COMM-12): one that posts
+        customer personal information → `This message breaks the community rules: do not post customer personal information.`,
+        one that discusses prices or terms → `This message breaks the community rules: do not discuss prices or terms with other dealerships.`,
+        a block naming no known rule → `This message breaks the community rules.`; all on `fieldErrors.body`, nothing stored.
+        When the AI check is unavailable the message is posted unchecked.
         Audited as `COMMUNITY_MESSAGE`/`CREATE` `{channelId, topic?, parentId?, replyToId?}` (never the body).
         Unknown channel → **404**.
       requestBody:
@@ -3184,6 +3189,46 @@ paths:
               example:
                 success: true
                 summary: Two in-stock Toyotas match. Open a card for DMS.
+        "502":
+          $ref: "#/components/responses/InternalAiProviderFailed"
+        "503":
+          $ref: "#/components/responses/InternalAiKeyMissing"
+        "504":
+          $ref: "#/components/responses/InternalAiTimeout"
+        "404":
+          description: Browser or missing internal header → 404
+
+  /internal/v1/community-check:
+    post:
+      tags: [Internal]
+      x-internal: true
+      operationId: internalCommunityCheck
+      summary: Internal community rules check
+      description: |
+        **Not reachable from the browser (Gateway 404).** Only core calls ai-service, before storing a community
+        message (COMM-12). The message is fenced as untrusted input. `allowed=false` carries the broken rule
+        (`CUSTOMER_INFO` or `PRICE_TERMS`, or `null` when the model named no known rule).
+        Failure uses the same JSON shape and HTTP/code table as ad-check; core then posts the message unchecked.
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/InternalToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InternalCommunityCheckRequest"
+      responses:
+        "200":
+          description: HTTP 200 and `success=true` with the verdict.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InternalCommunityCheckOk"
+              example:
+                success: true
+                allowed: false
+                rule: PRICE_TERMS
         "502":
           $ref: "#/components/responses/InternalAiProviderFailed"
         "503":
@@ -5381,6 +5426,29 @@ components:
         summary:
           type: string
           minLength: 1
+
+    InternalCommunityCheckRequest:
+      type: object
+      required: [body]
+      properties:
+        body:
+          type: string
+          description: The trimmed message text, 1–2000 characters. Never logged.
+
+    InternalCommunityCheckOk:
+      type: object
+      required: [success, allowed, rule]
+      properties:
+        success:
+          type: boolean
+          enum: [true]
+        allowed:
+          type: boolean
+        rule:
+          type: string
+          nullable: true
+          enum: [CUSTOMER_INFO, PRICE_TERMS, null]
+          description: The broken rule when `allowed` is false; null when allowed or when no known rule was named.
 
     InternalAiFailure:
       type: object

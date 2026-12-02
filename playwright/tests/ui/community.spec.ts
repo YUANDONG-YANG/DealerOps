@@ -3,7 +3,7 @@ import { test, expect } from '../../support/fixtures';
 import { Api, apiLogin, bindOwner, createDealership, expectStatus, uniqueSuffix } from '../../support/api';
 import { env } from '../../support/env';
 
-// The dealer community page /community (COMM-01..COMM-05, COMM-10;
+// The dealer community page /community (COMM-01..COMM-05, COMM-10..COMM-12;
 // requirements/iteration-3/CR-Community-and-Social-Share-2026-12-02.md). Dealer users of every
 // dealership read and post in shared channels; the platform admin moderates and creates channels.
 // Tests that post use their own channel, created through the admin API, so parallel runs and the
@@ -427,4 +427,24 @@ test('COMM-11: the admin has no Reply action but deletes a reply', async ({ page
   await page.locator('.dialog').getByRole('button', { name: 'Delete', exact: true }).click();
   await expect(replyArticle(page, answer)).toHaveCount(0, LOAD);
   await expect(thread).toBeVisible();
+});
+
+test('COMM-12: a message against the community rules is refused under the composer and not posted', async ({
+  page, adminApi,
+}) => {
+  const channel = await createChannel(adminApi);
+  const body = 'Let us all agree to charge a $799 documentation fee and keep used Civics at $24,995 '
+    + `so nobody undercuts anyone this month. ${uniqueSuffix()}`;
+
+  await signInAs(page, env.sales.username, env.sales.password);
+  await openCommunity(page, channel);
+  await expect(page.getByText(EMPTY)).toBeVisible(LOAD);
+
+  await composer(page).fill(body);
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect(page.getByText(
+    'This message breaks the community rules: do not discuss prices or terms with other dealerships.')).toBeVisible(LOAD);
+  // The text stays in the box for the member to fix, and nothing is listed.
+  await expect(composer(page)).toHaveValue(body);
+  await expect(messages(page).getByRole('article')).toHaveCount(0);
 });

@@ -5,7 +5,7 @@
 - Status: **legacy reference only**
 - **Routes, JWT, CORS, internal header, direct-access failure, why no standalone auth repo, why no Service Bus: follow [15](15-Data-Auth-and-Gateway.md).** This document does not set new principles; it only writes file-splittable config and adapter boundaries.
 - **ai-manager integration follows [09](09-AI-Agent-Integration.md)** (in-process embed, `AiManager`, do not scan `com.gateway`, implement timeout yourself).
-- **HTTP paths and JSON follow [14](14-Backend-API-Contract.md).** Public surface is only `/api/v1/**`; internal surface is only `/internal/v1/ad-check` and `/internal/v1/assistant`. This document invents no extra paths, no extra error codes, and no business tables.
+- **HTTP paths and JSON follow [14](14-Backend-API-Contract.md).** Public surface is only `/api/v1/**`; internal surface is only `/internal/v1/ad-check`, `/internal/v1/assistant` and `/internal/v1/community-check` (COMM-12, contract in 14 §11). This document invents no extra paths, no extra error codes, and no business tables.
 - In-dealership assistant product flow follows [10](10-Web-AI-Assistant.md) (Vue → Gateway → core filter → internal assistant via Gateway). This document writes the ai-service-side adapter only.
 - How fixtures produce "AI unavailable" follows [17](17-Ad-Check-Fixtures.md) **FX-12**.
 - **Does not cover** `dealer-core` package structure, entities, Flyway, or rule-engine implementation (left to 18). **Does not change** BRIEF / README / `13`–`17` / SCOPE / SQL.

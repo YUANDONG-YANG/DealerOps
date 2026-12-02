@@ -38,8 +38,8 @@ public class CommunityController : ControllerBase
     /// <summary>Posts a message (dealership members only) and returns 201 with it.</summary>
     [HttpPost("channels/{id}/messages")]
     [ProducesResponseType(StatusCodes.Status201Created)]
-    public IActionResult PostMessage(long id, [FromBody] PostMessageRequest body) =>
-        StatusCode(201, _communityService.PostMessage(id, body));
+    public async Task<IActionResult> PostMessage(long id, [FromBody] PostMessageRequest body) =>
+        StatusCode(201, await _communityService.PostMessage(id, body));
 
     /// <summary>Deletes a message as its author or the platform admin and returns 204.</summary>
     [HttpDelete("messages/{id}")]

@@ -77,6 +77,7 @@ builder.Services.AddSingleton<AiProviderClient>(sp =>
 });
 builder.Services.AddScoped<AdCheckAdapter>();
 builder.Services.AddScoped<AssistantAdapter>();
+builder.Services.AddScoped<CommunityCheckAdapter>();
 builder.Services.AddSingleton<InternalGuardFilter>();
 builder.Services.AddSingleton<AiExceptionFilter>();
 
