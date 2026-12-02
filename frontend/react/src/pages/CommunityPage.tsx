@@ -17,9 +17,10 @@ function appendNew(current: CommunityMessage[], incoming: CommunityMessage[]) {
 }
 
 /**
- * Community shared by every dealership (COMM-01–COMM-10): channels on the left, the selected
- * channel's messages on the right. Dealer users post; the platform admin moderates and adds channels.
- * New messages arrive by polling every 10 seconds.
+ * Community shared by every dealership (COMM-01–COMM-11): channels on the left, the selected
+ * channel's messages on the right, each with its thread of replies below it. Dealer users post and
+ * reply to any message; the platform admin moderates and adds channels. New messages and replies arrive by polling
+ * every 10 seconds.
  */
 export default function CommunityPage() {
   const isAdmin = useSessionStore(s => s.role) === 'Platform.Admin';
@@ -44,6 +45,11 @@ export default function CommunityPage() {
   const [sendErrors, setSendErrors] = useState<Record<string, string>>({});
   const [actionError, setActionError] = useState('');
   const [pendingDelete, setPendingDelete] = useState<CommunityMessage | null>(null);
+  // The message (top-level or a reply) being answered; its thread shows the reply box (COMM-11).
+  const [replyTo, setReplyTo] = useState<CommunityMessage | null>(null);
+  const [replyDraft, setReplyDraft] = useState('');
+  const [replying, setReplying] = useState(false);
+  const [replyError, setReplyError] = useState('');
 
   const [channelName, setChannelName] = useState('');
   const [channelDescription, setChannelDescription] = useState('');
@@ -88,11 +94,16 @@ export default function CommunityPage() {
     };
   }, [selectedId, topicFilter]);
 
-  // Keep the newest message in view.
+  const topLevel = messages.filter(m => m.parentId == null);
+  const repliesOf = (id: number) => messages.filter(m => m.parentId === id);
+  // The top-level message whose thread a message belongs to.
+  const threadOf = (m: CommunityMessage | null) => (m ? m.parentId ?? m.id : null);
+
+  // Keep the newest top-level message in view; a new reply does not move the list.
   useEffect(() => {
     const list = listRef.current;
     if (list) list.scrollTop = list.scrollHeight;
-  }, [messages.length]);
+  }, [topLevel.length]);
 
   function selectChannel(id: number) {
     setSelectedId(id);
@@ -101,6 +112,35 @@ export default function CommunityPage() {
     setDraftTopic('');
     setSendErrors({});
     setActionError('');
+    closeReply();
+  }
+
+  function openReply(target: CommunityMessage) {
+    setReplyTo(target);
+    setReplyDraft('');
+    setReplyError('');
+  }
+
+  function closeReply() {
+    setReplyTo(null);
+    setReplyDraft('');
+    setReplyError('');
+  }
+
+  async function sendReply(e: FormEvent, target: CommunityMessage) {
+    e.preventDefault();
+    setReplying(true);
+    setReplyError('');
+    try {
+      const posted = await communityApi.post(target.channelId, replyDraft, null, target.id);
+      setMessages(current => appendNew(current, [posted]));
+      closeReply();
+    } catch (err) {
+      const fields = fieldErrorsOf(err);
+      setReplyError(fields.body ?? fields.parentId ?? messageOf(err, 'Could not send the reply.'));
+    } finally {
+      setReplying(false);
+    }
   }
 
   async function send(e: FormEvent) {
@@ -130,7 +170,9 @@ export default function CommunityPage() {
     setActionError('');
     try {
       await communityApi.remove(target.id);
-      setMessages(current => current.filter(m => m.id !== target.id));
+      // Replies under a deleted message go with it.
+      setMessages(current => current.filter(m => m.id !== target.id && m.parentId !== target.id));
+      if (replyTo && (replyTo.id === target.id || replyTo.parentId === target.id)) closeReply();
     } catch (err) {
       setActionError(messageOf(err, 'Could not delete the message.'));
     }
@@ -165,6 +207,39 @@ export default function CommunityPage() {
     setTopicFilter(value);
     // A new post defaults to the topic being read.
     if (value) setDraftTopic(value);
+  }
+
+  // The author line, text and actions of a message or a reply. A dealer user replies to either; a
+  // reply names the reply it answers and shows no topic, since it has its thread's.
+  function messageView(m: CommunityMessage) {
+    const isReply = m.parentId != null;
+    return (
+      <>
+        <div className="community-message-meta">
+          <strong>{m.authorDisplayName}</strong>
+          {m.authorUsername !== m.authorDisplayName && (
+            <span className="muted">{m.authorUsername}</span>
+          )}
+          <span>
+            {m.dealerLogoUrl && <img src={m.dealerLogoUrl} alt="" className="dealer-logo-sm" />}
+            {m.dealerName}
+          </span>
+          <span className="tag">{enumLabel(m.dealerRole)}</span>
+          {m.replyToName && <span className="muted">↪ Reply to {m.replyToName}</span>}
+          {!isReply && m.topic && <span className="tag">{m.topic}</span>}
+          <span className="muted">{dateTimeLocal(m.createdAt)}</span>
+          <span className="community-actions">
+            {!isAdmin && (
+              <button type="button" className="btn-link" onClick={() => openReply(m)}>Reply</button>
+            )}
+            {(m.mine || isAdmin) && (
+              <button type="button" className="btn-link danger" onClick={() => setPendingDelete(m)}>Delete</button>
+            )}
+          </span>
+        </div>
+        <p className="community-message-body">{m.body}</p>
+      </>
+    );
   }
 
   return (
@@ -234,26 +309,30 @@ export default function CommunityPage() {
               <div className="community-messages" aria-label="Messages" ref={listRef}>
                 <PageState loading={messagesLoading} error={messagesError} empty={!messages.length}
                   emptyText="No messages yet. Start the conversation.">
-                  {messages.map(m => (
+                  {topLevel.map(m => (
                     <article key={m.id} className="community-message">
-                      <div className="community-message-meta">
-                        <strong>{m.authorDisplayName}</strong>
-                        {m.authorUsername !== m.authorDisplayName && (
-                          <span className="muted">{m.authorUsername}</span>
-                        )}
-                        <span>
-                          {m.dealerLogoUrl && <img src={m.dealerLogoUrl} alt="" className="dealer-logo-sm" />}
-                          {m.dealerName}
-                        </span>
-                        <span className="tag">{enumLabel(m.dealerRole)}</span>
-                        {m.topic && <span className="tag">{m.topic}</span>}
-                        <span className="muted">{dateTimeLocal(m.createdAt)}</span>
-                        {(m.mine || isAdmin) && (
-                          <button type="button" className="btn-link danger community-delete"
-                            onClick={() => setPendingDelete(m)}>Delete</button>
-                        )}
-                      </div>
-                      <p className="community-message-body">{m.body}</p>
+                      {messageView(m)}
+                      {(repliesOf(m.id).length > 0 || threadOf(replyTo) === m.id) && (
+                        <div className="community-replies" aria-label={`Replies to ${m.authorDisplayName}`}>
+                          {repliesOf(m.id).map(r => (
+                            <article key={r.id} className="community-reply">{messageView(r)}</article>
+                          ))}
+                          {replyTo && threadOf(replyTo) === m.id && (
+                            <form className="community-composer" onSubmit={e => sendReply(e, replyTo)}>
+                              <textarea className="input" aria-label="Reply" maxLength={2000} rows={2} autoFocus
+                                placeholder={`Reply to ${replyTo.authorDisplayName}`} value={replyDraft}
+                                onChange={e => setReplyDraft(e.target.value)} />
+                              {replyError && <div className="form-error">{replyError}</div>}
+                              <div className="community-reply-actions">
+                                <button type="submit" className="btn btn-primary" disabled={replying}>
+                                  {replying ? 'Sending…' : 'Reply'}
+                                </button>
+                                <button type="button" className="btn" onClick={closeReply}>Cancel</button>
+                              </div>
+                            </form>
+                          )}
+                        </div>
+                      )}
                     </article>
                   ))}
                 </PageState>

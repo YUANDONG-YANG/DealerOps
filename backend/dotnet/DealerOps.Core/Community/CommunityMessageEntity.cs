@@ -20,6 +20,19 @@ public class CommunityMessageEntity
     [Column("channel_id")]
     public long ChannelId { get; set; }
 
+    /// <summary>The top-level message this one replies to, or null for a top-level message (COMM-11).</summary>
+    [Column("parent_id")]
+    public long? ParentId { get; set; }
+
+    /// <summary>The reply this one answers inside its thread, or null when it answers the top-level message (COMM-11).</summary>
+    [Column("reply_to_id")]
+    public long? ReplyToId { get; set; }
+
+    /// <summary>The answered reply's author display name, stored when this reply is posted.</summary>
+    [Column("reply_to_name")]
+    [MaxLength(120)]
+    public string? ReplyToName { get; set; }
+
     [Column("author_username")]
     [MaxLength(64)]
     [Required]

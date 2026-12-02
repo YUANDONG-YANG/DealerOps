@@ -1807,7 +1807,11 @@ button.landing-preview-row { width: 100%; border: 0; font: inherit; text-align: 
 .community-messages { display: grid; gap: 12px; max-height: 60vh; overflow-y: auto; }
 .community-message { padding: 12px 0; border-bottom: 1px solid var(--border); }
 .community-message-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; }
-.community-delete { margin-left: auto; }
+.community-actions { display: flex; gap: 12px; margin-left: auto; }
+/* COMM-11: replies sit one level below their message. */
+.community-replies { display: grid; gap: 10px; margin: 10px 0 0 24px; padding-left: 14px; border-left: 2px solid var(--border); }
+.community-reply .community-message-body { margin-top: 4px; }
+.community-reply-actions { display: flex; gap: 8px; }
 .community-message-body { margin: 6px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .community-composer { display: grid; gap: 8px; justify-items: start; }
 .community-composer textarea { width: 100%; }

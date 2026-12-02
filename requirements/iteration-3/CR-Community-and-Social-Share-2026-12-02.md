@@ -1,6 +1,6 @@
 # Dealer community chat and social media sharing — analysis (2026-12-02)
 
-Requirement IDs: **SHOP-06–SHOP-10** (social share) and **COMM-01–COMM-10** (dealer community).
+Requirement IDs: **SHOP-06–SHOP-10** (social share) and **COMM-01–COMM-11** (dealer community).
 
 **Status (2026-12-02): both are built as a demo for client review.** The community is a **polling forum, not a realtime chat**: messages appear for others within 10 seconds, with no typing, online or unread indicators. Edit, report, member suspension and terms acceptance are **later scope** and are not built. The team built them so the client can try them before answering the questions in §5. The canonical requirements and decisions are now in `design/21-Feature-Extensions.md` (SHOP-06–SHOP-10 in §9, the community and the decisions in §10); the API is in `design/14-Backend-API-Contract.md` §4.9, §12a and §12b and `dealer-platform/openapi.yaml`; the community's tenancy scope and the gateway exception are in `design/15-Data-Auth-and-Gateway.md` §2.6 and §7. The tables below are updated to match the demo build. The client's answers to §5 may change the scope; the open questions stay open.
 
@@ -79,7 +79,7 @@ The platform is built on strict dealership isolation. The community needs a new 
 
 | Option | Scope | Estimate | Trade-off |
 |---|---|---|---|
-| A. Forum with channels (built as the demo) | Topic channels, one message stream per channel, author and moderator delete, audit; the page refreshes every 10 seconds. Replies, report, edit and suspension are later scope | About 5–7 person-days | No new infrastructure; not instant. |
+| A. Forum with channels (built as the demo) | Topic channels, one message stream per channel, author and moderator delete, audit; the page refreshes every 10 seconds. Report, edit and suspension are later scope; reply threads are built (COMM-11) | About 5–7 person-days | No new infrastructure; not instant. |
 | B. Realtime chat | Option A plus SignalR, WebSocket pass-through in the Gateway, unread counts and presence | About 10–15 person-days | Needs WebSockets on App Service and, with more than one instance, Azure SignalR Service, which adds monthly cost. |
 | C. External community | A Slack or Discord space for the client, linked from DealerOps | Under 1 person-day | Lowest cost; moderation is the platform's; the data is not in DealerOps. |
 
@@ -90,7 +90,7 @@ The demo is one platform-wide community moderated by the platform admin, refresh
 | ID | Requirement | Priority |
 |---|---|---|
 | COMM-01 | Owners, Managers and Sales members of any active dealership can open `/community` and post; the platform admin opens it to moderate but cannot post; unbound users cannot open it. | Must |
-| COMM-02 | The community has channels: three starter channels plus any the moderator (platform admin) creates. A member reads every channel and posts in it. Threaded replies are not built; messages form one stream per channel. | Must |
+| COMM-02 | The community has channels: three starter channels plus any the moderator (platform admin) creates. A member reads every channel and posts in it. Each top-level message has a thread of replies (COMM-11). | Must |
 | COMM-03 | Every post shows the author's username, dealership name and role at posting time. | Must |
 | COMM-04 | A post is text only, 1–2000 characters after trimming; no attachments and no links to private DealerOps records. | Must |
 | COMM-05 | An author may delete their own post; the moderator may delete any post. Editing a post and suspending a member are **later scope, not built**. | Must (delete only) |
@@ -99,6 +99,7 @@ The demo is one platform-wide community moderated by the platform admin, refresh
 | COMM-08 | The community rules are shown on the page as a note. Accepting the terms once on joining is **later scope, not built**: no acceptance is recorded. | Must (rules note only) |
 | COMM-09 | Community records belong to no dealership; no community endpoint returns vehicle, customer, lead or price data of any dealership. | Must |
 | COMM-10 | Channel topics (added 2026-12-02 after the demo review): `General` stays free text; a post in `Market talk` must choose `Auction`, `Wholesale` or `Retail trend`, and a post in `Tips and tools` must choose `Reconditioning`, `Photography`, `Advertising` or `Sales tool`. Both channels can be filtered by topic. | Must |
+| COMM-11 | Replies (added 2026-12-02 after the demo review): a member replies to any message, top-level or a reply, as in a forum thread. Replies stay in the top-level message's thread, one indent deep; a reply to a reply names whom it answers. Deleting a message hides its replies. | Must |
 
 ## 5. Questions for the client
 

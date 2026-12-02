@@ -10,4 +10,4 @@ The earlier requirements remain the baseline: `requirements/iteration-1/DealerOp
 | `CR-Vehicle-Source-Other-2026-11-09.md` | Record the name and address of whoever the vehicle was acquired from, for any source (the client's original request) | DMS-20 (design/21) | Implemented 2026-11-10 |
 | `REVIEW-Vehicle-Source-Other-2026-11-10.md` | Review of DMS-19 (findings R1–R6) | DMS-19, DMS-20 | Resolved 2026-11-10 |
 | `CR-Community-and-Social-Share-2026-12-02.md` | Share each inventory vehicle to Facebook and Instagram | SHOP-06–SHOP-10 (design/21) | Demo built 2026-12-02; awaiting client review |
-| `CR-Community-and-Social-Share-2026-12-02.md` | Community chat for managers and salespeople of all dealerships | COMM-01–COMM-10 (design/21) | Demo built 2026-12-02; awaiting client review |
+| `CR-Community-and-Social-Share-2026-12-02.md` | Community chat for managers and salespeople of all dealerships | COMM-01–COMM-11 (design/21) | Demo built 2026-12-02; awaiting client review |

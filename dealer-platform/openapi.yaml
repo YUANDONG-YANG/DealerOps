@@ -1992,10 +1992,10 @@ paths:
       operationId: listCommunityMessages
       summary: Messages in a channel, ascending by id
       description: |
-        Without `afterId`: the latest 100. With `afterId`: messages with a larger id, at most 100 (the page polls every
-        10 seconds). `topic` (matched ignoring case) keeps only the messages under that channel topic; a topic the
+        Without `afterId`: the latest 100 top-level messages and all their replies. With `afterId`: messages and replies
+        with a larger id, at most 100 (the page polls every 10 seconds). `topic` (matched ignoring case) keeps only the messages under that channel topic; a topic the
         channel does not list → **400** `Choose one of this channel's topics.` on `fieldErrors.topic` (COMM-10).
-        Deleted messages are never returned. Unknown channel → **404**.
+        Deleted messages, and replies under a deleted message, are never returned (COMM-11). Unknown channel → **404**.
       parameters:
         - name: afterId
           in: query
@@ -2026,8 +2026,12 @@ paths:
         `body` trimmed, 1–2000, text only (`fieldErrors.body`). The author's display name, dealership name and
         dealership role are stored as at posting time. `topic` is required in a channel with topics
         (`Choose a topic.`); a topic the channel does not list, or any topic in a free-text channel →
-        `Choose one of this channel's topics.`; both on `fieldErrors.topic` (COMM-10). Audited as
-        `COMMUNITY_MESSAGE`/`CREATE` `{channelId, topic?}` (never the body). Unknown channel → **404**.
+        `Choose one of this channel's topics.`; both on `fieldErrors.topic` (COMM-10). With `parentId` the message is a
+        reply to that message, top-level or a reply (COMM-11); it must be listed in this channel
+        (`The message you are replying to is no longer in this channel.` on `fieldErrors.parentId`). The reply joins
+        the top-level message's thread, takes its topic, and records an answered reply as `replyToId`/`replyToName`.
+        Audited as `COMMUNITY_MESSAGE`/`CREATE` `{channelId, topic?, parentId?, replyToId?}` (never the body).
+        Unknown channel → **404**.
       requestBody:
         required: true
         content:
@@ -4433,11 +4437,14 @@ components:
         description: { type: string, nullable: true, maxLength: 200 }
     CommunityMessage:
       type: object
-      required: [id, channelId, topic, authorUsername, authorDisplayName, dealerId, dealerName, dealerRole, dealerHasLogo, body, createdAt, mine]
+      required: [id, channelId, parentId, replyToId, replyToName, topic, authorUsername, authorDisplayName, dealerId, dealerName, dealerRole, dealerHasLogo, body, createdAt, mine]
       properties:
         id: { type: integer, format: int64 }
         channelId: { type: integer, format: int64 }
-        topic: { type: string, nullable: true, description: The channel topic the message was posted under; null in a free-text channel }
+        parentId: { type: integer, format: int64, nullable: true, description: "The top-level message whose thread a reply is in; null for a top-level message (COMM-11)" }
+        replyToId: { type: integer, format: int64, nullable: true, description: "The reply this reply answers; null when it answers the top-level message" }
+        replyToName: { type: string, nullable: true, description: "The answered reply's author display name at posting time; null with replyToId" }
+        topic: { type: string, nullable: true, description: "The channel topic the message was posted under (a reply carries its parent's); null in a free-text channel" }
         authorUsername: { type: string }
         authorDisplayName: { type: string, description: Display name at posting time (the username when none) }
         dealerId: { type: integer, format: int64, description: "The author's dealership at posting time" }
@@ -4452,7 +4459,8 @@ components:
       required: [body]
       properties:
         body: { type: string, maxLength: 2000 }
-        topic: { type: string, nullable: true, description: "One of the channel's topics; required in a channel with topics" }
+        topic: { type: string, nullable: true, description: "One of the channel's topics; required in a channel with topics; ignored on a reply" }
+        parentId: { type: integer, format: int64, nullable: true, description: "The message of this channel to reply to, top-level or a reply (COMM-11)" }
     PublicInventory:
       type: object
       required: [dealerId, slug, legalName, contactPhone, contactEmail, contactAddress, vehicles]

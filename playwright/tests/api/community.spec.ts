@@ -11,7 +11,8 @@ import { env } from '../../support/env';
 
 type Channel = { id: number; name: string; description: string | null; topics: string[] };
 type Message = {
-  id: number; channelId: number; topic: string | null; authorUsername: string; authorDisplayName: string; dealerId: number;
+  id: number; channelId: number; parentId: number | null; replyToId: number | null; replyToName: string | null;
+  topic: string | null; authorUsername: string; authorDisplayName: string; dealerId: number;
   dealerName: string; dealerRole: string; dealerHasLogo: boolean; body: string; createdAt: string; mine: boolean;
 };
 type AuditRow = {
@@ -154,7 +155,8 @@ test('COMM-03 / COMM-09: a message is shared across dealerships with its author 
   // The community never carries vehicle or customer records (COMM-09).
   const keys = Object.keys(seenByB as Message).sort();
   expect(keys).toEqual(['authorDisplayName', 'authorUsername', 'body', 'channelId', 'createdAt', 'dealerId',
-    'dealerHasLogo', 'dealerName', 'dealerRole', 'id', 'mine', 'topic'].sort());
+    'dealerHasLogo', 'dealerName', 'dealerRole', 'id', 'mine', 'parentId', 'replyToId', 'replyToName', 'topic'].sort());
+  expect(seenByB?.parentId).toBeNull();
   // A channel the admin creates is free text, so its messages have no topic (COMM-10).
   expect(seenByB?.topic).toBeNull();
 });
@@ -366,4 +368,95 @@ test('COMM-10: the topic filter lists only that topic, with afterId too; an unkn
     'topic', TOPIC_UNKNOWN);
   await expectFieldError(await rivalApi.get(`${BASE}/channels/${general.id}/messages`, { topic: 'Auction' }),
     'topic', TOPIC_UNKNOWN);
+});
+
+function reply(api: Api, channelId: number, parentId: number, body: string, topic?: string) {
+  return api.post(`${BASE}/channels/${channelId}/messages`, { body, parentId, topic });
+}
+
+test('COMM-11: a member replies to any message; every reply joins the top-level message\'s thread', async ({
+  adminApi, staff2Api, rivalApi,
+}) => {
+  const channel = await createChannel(adminApi);
+  const other = await createChannel(adminApi);
+  const parent = await post(staff2Api, channel.id, `Question ${uniqueSuffix()}`);
+
+  const res = await reply(rivalApi, channel.id, parent.id, `  Answer from B ${uniqueSuffix()}  `);
+  await expectStatus(res, 201);
+  const answer = (await res.json()) as Message;
+  expect(answer).toMatchObject({
+    channelId: channel.id, parentId: parent.id, replyToId: null, replyToName: null, topic: null,
+    authorUsername: env.rival.username,
+    dealerName: env.dealerB.legalName, mine: true,
+  });
+  expect(answer.body).toBe(answer.body.trim());
+
+  // The list and the poll both carry the reply after its parent.
+  const listed = await messages(staff2Api, channel.id);
+  expect(listed.map((m) => [m.id, m.parentId])).toEqual([[parent.id, null], [answer.id, parent.id]]);
+  expect((await messages(staff2Api, channel.id, parent.id)).map((m) => m.id)).toEqual([answer.id]);
+
+  // A reply to a reply stays in the same thread and names the reply it answers.
+  const nestedRes = await reply(staff2Api, channel.id, answer.id, `Thanks B ${uniqueSuffix()}`);
+  await expectStatus(nestedRes, 201);
+  const nested = (await nestedRes.json()) as Message;
+  expect(nested).toMatchObject({ parentId: parent.id, replyToId: answer.id, replyToName: env.rival.displayName });
+  expect((await messages(rivalApi, channel.id)).map((m) => m.id)).toEqual([parent.id, answer.id, nested.id]);
+  const nestedAudit = (await auditRows(adminApi, 'COMMUNITY_MESSAGE', nested.id)).find((r) => r.action === 'CREATE');
+  expect(String(nestedAudit?.fieldSummary?.parentId)).toBe(String(parent.id));
+  expect(String(nestedAudit?.fieldSummary?.replyToId)).toBe(String(answer.id));
+
+  // Same channel only, members only, and the body rules still apply.
+  await expectFieldError(await reply(staff2Api, other.id, parent.id, 'Elsewhere'),
+    'parentId', 'The message you are replying to is no longer in this channel.');
+  await expectFieldError(await reply(staff2Api, channel.id, 999999999, 'Missing'),
+    'parentId', 'The message you are replying to is no longer in this channel.');
+  await expectFieldError(await reply(staff2Api, channel.id, parent.id, '   '), 'body', 'Message is required.');
+  await expectDenied(await reply(adminApi, channel.id, parent.id, 'Moderator reply'),
+    'Only dealership members can post in the community.');
+
+  // The reply is audited with its parent and without its text.
+  const rows = await auditRows(adminApi, 'COMMUNITY_MESSAGE', answer.id);
+  const create = rows.find((r) => r.action === 'CREATE');
+  expect(String(create?.fieldSummary?.parentId), JSON.stringify(rows)).toBe(String(parent.id));
+  expect(JSON.stringify(rows)).not.toContain('Answer from B');
+
+  // Only the reply's author or the moderator deletes it.
+  await expectDenied(await staff2Api.delete(`${BASE}/messages/${answer.id}`),
+    'Only the author or a moderator can delete this message.');
+  const second = (await (await reply(staff2Api, channel.id, parent.id, `Follow-up ${uniqueSuffix()}`)).json()) as Message;
+  await expectStatus(await adminApi.delete(`${BASE}/messages/${second.id}`), 204);
+  expect((await messages(rivalApi, channel.id)).map((m) => m.id)).toEqual([parent.id, answer.id, nested.id]);
+
+  // Deleting the message hides its replies, and a deleted message takes no new reply.
+  await expectStatus(await staff2Api.delete(`${BASE}/messages/${parent.id}`), 204);
+  expect(await messages(rivalApi, channel.id)).toEqual([]);
+  expect(await messages(rivalApi, channel.id, parent.id)).toEqual([]);
+  await expectFieldError(await reply(rivalApi, channel.id, parent.id, 'Too late'),
+    'parentId', 'The message you are replying to is no longer in this channel.');
+  // Nor does a reply whose thread is gone.
+  await expectFieldError(await reply(rivalApi, channel.id, nested.id, 'Too late'),
+    'parentId', 'The message you are replying to is no longer in this channel.');
+});
+
+test('COMM-11: a reply takes its parent\'s topic, so the topic filter keeps the thread together', async ({
+  staff2Api, rivalApi,
+}) => {
+  const market = await starter(staff2Api, 'Market talk');
+  const parentRes = await postTopic(staff2Api, market.id, `Auction thread ${uniqueSuffix()}`, 'Auction');
+  await expectStatus(parentRes, 201);
+  const parent = (await parentRes.json()) as Message;
+
+  // No topic is needed on a reply, and a different one sent with it is ignored.
+  const res = await reply(rivalApi, market.id, parent.id, `Auction answer ${uniqueSuffix()}`, 'Wholesale');
+  await expectStatus(res, 201);
+  const answer = (await res.json()) as Message;
+  expect(answer.topic).toBe('Auction');
+
+  const auction = await rivalApi.get(`${BASE}/channels/${market.id}/messages`, { topic: 'Auction' });
+  await expectStatus(auction, 200);
+  const ids = ((await auction.json()) as Message[]).map((m) => m.id);
+  expect(ids).toEqual(expect.arrayContaining([parent.id, answer.id]));
+  const wholesale = await rivalApi.get(`${BASE}/channels/${market.id}/messages`, { topic: 'Wholesale' });
+  expect(((await wholesale.json()) as Message[]).map((m) => m.id)).not.toContain(answer.id);
 });

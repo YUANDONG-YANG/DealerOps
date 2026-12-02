@@ -336,3 +336,95 @@ test('COMM-10: Market talk requires a topic, tags each message and filters by to
   await expect(page.getByRole('combobox', { name: 'Topic filter' }).locator('option'))
     .toHaveText(['All topics', 'Reconditioning', 'Photography', 'Advertising', 'Sales tool']);
 });
+
+/** The reply with this text, inside its message's reply list. */
+function replyArticle(page: Page, body: string): Locator {
+  return messages(page).locator('.community-reply').filter({ hasText: body });
+}
+
+test('COMM-11: members reply to a message and to a reply, another dealership sees it on the next poll, and deleting the message removes its replies', async ({
+  page, browser, adminApi, rivalApi,
+}) => {
+  const channel = await createChannel(adminApi);
+  const question = `E2E question from B ${uniqueSuffix()}`;
+  const answer = `E2E answer from A ${uniqueSuffix()}`;
+  await postMessage(rivalApi, channel.id, question);
+
+  const rivalPage = await otherBrowserPage(browser, env.rival.username, env.rival.password);
+  try {
+    await openCommunity(rivalPage, channel);
+    await expect(article(rivalPage, question)).toBeVisible(LOAD);
+
+    await signInAs(page, env.sales.username, env.sales.password);
+    await openCommunity(page, channel);
+    const thread = article(page, question);
+    await expect(thread).toBeVisible(LOAD);
+
+    // The reply box opens under the message; an empty reply is refused there.
+    await thread.getByRole('button', { name: 'Reply', exact: true }).click();
+    const box = thread.getByRole('textbox', { name: 'Reply', exact: true });
+    await expect(box).toBeFocused();
+    await thread.getByRole('button', { name: 'Reply', exact: true }).last().click();
+    await expect(thread.getByText('Message is required.')).toBeVisible(LOAD);
+
+    await box.fill(answer);
+    await thread.locator('form').getByRole('button', { name: 'Reply', exact: true }).click();
+    await expect(box).toHaveCount(0, LOAD);
+    const mine = replyArticle(page, answer);
+    await expect(mine).toBeVisible();
+    await expect(mine).toContainText(env.sales.displayName);
+    await expect(mine).toContainText(env.dealerA.legalName);
+    await expect(mine).toContainText('Sales');
+    await expect(mine.getByRole('button', { name: 'Delete', exact: true })).toHaveCount(1);
+
+    // Dealer B picks the reply up from polling, under its own message, without a delete action.
+    const seen = replyArticle(rivalPage, answer);
+    await expect(seen).toBeVisible(POLL);
+    await expect(article(rivalPage, question).locator('.community-replies')).toContainText(answer);
+    await expect(seen.getByRole('button', { name: 'Delete', exact: true })).toHaveCount(0);
+
+    // B answers that reply: the answer stays in the same thread and names whom it answers.
+    const followUp = `E2E thanks from B ${uniqueSuffix()}`;
+    await seen.getByRole('button', { name: 'Reply', exact: true }).click();
+    const rivalBox = article(rivalPage, question).getByRole('textbox', { name: 'Reply', exact: true });
+    await expect(rivalBox).toHaveAttribute('placeholder', `Reply to ${env.sales.displayName}`);
+    await rivalBox.fill(followUp);
+    await article(rivalPage, question).locator('form').getByRole('button', { name: 'Reply', exact: true }).click();
+    await expect(replyArticle(rivalPage, followUp)).toContainText(`↪ Reply to ${env.sales.displayName}`, LOAD);
+    await expect(replyArticle(page, followUp)).toContainText(`↪ Reply to ${env.sales.displayName}`, POLL);
+    await expect(article(page, question).locator('.community-reply')).toHaveCount(2);
+
+    // B deletes its message; the reply goes with it, and stays gone after a reload.
+    const rivalThread = article(rivalPage, question);
+    await rivalThread.getByRole('button', { name: 'Delete', exact: true }).first().click();
+    await rivalPage.locator('.dialog').getByRole('button', { name: 'Delete', exact: true }).click();
+    await expect(rivalThread).toHaveCount(0, LOAD);
+    await expect(replyArticle(rivalPage, answer)).toHaveCount(0);
+    await expect(replyArticle(rivalPage, followUp)).toHaveCount(0);
+    await page.reload();
+    await channelButton(page, channel.name).click();
+    await expect(page.getByText(EMPTY)).toBeVisible(LOAD);
+  } finally {
+    await rivalPage.context().close();
+  }
+});
+
+test('COMM-11: the admin has no Reply action but deletes a reply', async ({ page, adminApi, staff2Api, rivalApi }) => {
+  const channel = await createChannel(adminApi);
+  const question = `E2E admin thread ${uniqueSuffix()}`;
+  const answer = `E2E admin reply target ${uniqueSuffix()}`;
+  const parent = await (await staff2Api.post(`/api/v1/community/channels/${channel.id}/messages`, { body: question })).json();
+  await expectStatus(await rivalApi.post(`/api/v1/community/channels/${channel.id}/messages`,
+    { body: answer, parentId: parent.id }), 201);
+
+  await signInAs(page, env.admin.identifier, env.admin.password);
+  await openCommunity(page, channel);
+  const thread = article(page, question);
+  await expect(replyArticle(page, answer)).toBeVisible(LOAD);
+  await expect(thread.getByRole('button', { name: 'Reply', exact: true })).toHaveCount(0);
+
+  await replyArticle(page, answer).getByRole('button', { name: 'Delete', exact: true }).click();
+  await page.locator('.dialog').getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(replyArticle(page, answer)).toHaveCount(0, LOAD);
+  await expect(thread).toBeVisible();
+});

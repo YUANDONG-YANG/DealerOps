@@ -7,6 +7,12 @@ namespace DealerOps.Core.Community.Dto;
 /// </summary>
 /// <param name="Id">The message id.</param>
 /// <param name="ChannelId">The channel the message belongs to.</param>
+/// <param name="ParentId">The top-level message whose thread this reply is in, written as null for
+/// a top-level message (COMM-11).</param>
+/// <param name="ReplyToId">The reply this one answers inside the thread; null when it answers the
+/// top-level message, and for a top-level message.</param>
+/// <param name="ReplyToName">The answered reply's author display name at posting time; null with
+/// <paramref name="ReplyToId"/>.</param>
 /// <param name="Topic">The channel topic the message was posted under, written as null in a
 /// free-text channel (COMM-10).</param>
 /// <param name="AuthorUsername">The author's username.</param>
@@ -22,6 +28,9 @@ namespace DealerOps.Core.Community.Dto;
 public record MessageResponse(
     long Id,
     long ChannelId,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] long? ParentId,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] long? ReplyToId,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? ReplyToName,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Topic,
     string AuthorUsername,
     string AuthorDisplayName,

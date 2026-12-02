@@ -546,6 +546,9 @@ using (var scope = app.Services.CreateScope())
         CREATE TABLE IF NOT EXISTS community_message (
             id BIGINT PRIMARY KEY AUTO_INCREMENT,
             channel_id BIGINT NOT NULL,
+            parent_id BIGINT NULL,
+            reply_to_id BIGINT NULL,
+            reply_to_name VARCHAR(120) NULL,
             author_username VARCHAR(64) NOT NULL,
             author_display_name VARCHAR(120) NOT NULL,
             dealer_id BIGINT NOT NULL,
@@ -557,7 +560,9 @@ using (var scope = app.Services.CreateScope())
             deleted_at DATETIME(6) NULL,
             deleted_by VARCHAR(64) NULL,
             KEY idx_community_message_channel (channel_id, id),
-            CONSTRAINT fk_community_message_channel FOREIGN KEY (channel_id) REFERENCES community_channel (id)
+            KEY idx_community_message_parent (parent_id),
+            CONSTRAINT fk_community_message_channel FOREIGN KEY (channel_id) REFERENCES community_channel (id),
+            CONSTRAINT fk_community_message_parent FOREIGN KEY (parent_id) REFERENCES community_message (id)
         )");
     // The community opens with three starter channels; the unique name makes this safe on every start.
     db.Database.ExecuteSqlRaw(@"
@@ -600,6 +605,12 @@ using (var scope = app.Services.CreateScope())
         // Community topics (COMM-10): a channel's fixed topic list and each message's topic.
         "ALTER TABLE community_channel ADD COLUMN topics VARCHAR(255) NULL",
         "ALTER TABLE community_message ADD COLUMN topic VARCHAR(40) NULL",
+        // Community replies (COMM-11): a thread under each top-level message; a reply may answer another reply.
+        "ALTER TABLE community_message ADD COLUMN parent_id BIGINT NULL",
+        "ALTER TABLE community_message ADD COLUMN reply_to_id BIGINT NULL",
+        "ALTER TABLE community_message ADD COLUMN reply_to_name VARCHAR(120) NULL",
+        "ALTER TABLE community_message ADD KEY idx_community_message_parent (parent_id)",
+        "ALTER TABLE community_message ADD CONSTRAINT fk_community_message_parent FOREIGN KEY (parent_id) REFERENCES community_message (id)",
     })
     {
         try { db.Database.ExecuteSqlRaw(ddl); }

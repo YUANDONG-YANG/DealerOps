@@ -9,7 +9,13 @@ export type CommunityChannel = { id: number; name: string; description: string |
 export type CommunityMessage = {
   id: number;
   channelId: number;
-  /** The channel topic the message was posted under; null in a free-text channel. */
+  /** The top-level message whose thread this reply is in; null for a top-level message (COMM-11). */
+  parentId: number | null;
+  /** The reply this one answers inside the thread; null when it answers the top-level message. */
+  replyToId: number | null;
+  /** The answered reply's author display name at posting time; null with `replyToId`. */
+  replyToName: string | null;
+  /** The channel topic the message was posted under (a reply takes its parent's); null in a free-text channel. */
   topic: string | null;
   authorUsername: string;
   authorDisplayName: string;
@@ -40,14 +46,19 @@ export const communityApi = {
   createChannel: (body: { name: string; description: string | null }) =>
     http.post<CommunityChannel>('/api/v1/community/channels', body).then(r => r.data),
   /**
-   * The latest 100 messages, or only those after `afterId` when it is given; ascending by id.
+   * The latest 100 top-level messages with their replies, or only the messages and replies after
+   * `afterId` when it is given; ascending by id.
    * A `topic` keeps only the messages under that channel topic.
    */
   messages: (channelId: number, afterId?: number, topic?: string) =>
     http.get<CommunityMessage[]>(`/api/v1/community/channels/${channelId}/messages`,
       { params: { afterId, topic: topic || undefined } }).then(r => withLogoUrls(r.data)),
-  post: (channelId: number, body: string, topic: string | null) =>
-    http.post<CommunityMessage>(`/api/v1/community/channels/${channelId}/messages`, { body, topic })
+  /**
+   * Posts a top-level message under `topic`, or a reply to the message `parentId` (top-level or a
+   * reply); a reply joins that thread and takes its topic.
+   */
+  post: (channelId: number, body: string, topic: string | null, parentId?: number) =>
+    http.post<CommunityMessage>(`/api/v1/community/channels/${channelId}/messages`, { body, topic, parentId })
       .then(async r => (await withLogoUrls([r.data]))[0]),
   remove: (messageId: number) => http.delete(`/api/v1/community/messages/${messageId}`),
 };
