@@ -1,6 +1,6 @@
 # Feature extensions after the v6 baseline
 
-Version v1.5 · 2026-12-02 · Status: **implementation code complete; manual acceptance pending** (§9 added 2026-10-21; §10 social share and community added 2026-12-02 as a demo for client review)
+Version v1.5 · 2026-12-02 · Status: **implementation code complete**; Robin confirmed the implementation on 2026-10-23 and accepted the §10 demo locally on 2026-12-02; client acceptance not yet obtained (§9 added 2026-10-21; §10 social share and community added 2026-12-02 as a demo for client review)
 
 ## Development phase: no test authoring
 
@@ -317,7 +317,7 @@ The user asked for every feasible item from the earlier out-of-scope list: buyer
 | Dedicated disclaimer page | **Go** — public `/disclaimer` | AD-14 |
 | Buyer site | **Go** — public inventory of ready, passed ads and an inquiry form that files a lead | SHOP-01–05 |
 | Social sharing of a listed vehicle (client review 2026-12-02) | **Go, as a demo for client review** — Facebook share link, Instagram through the device share sheet or copy and download; see §10 | SHOP-06–10 |
-| Dealer community (client review 2026-12-02) | **Go, as a demo for client review** — Option A forum with channels, polled every 10 seconds; see §10 | COMM-01–10 |
+| Dealer community (client review 2026-12-02) | **Go, as a demo for client review** — Option A forum with channels, polled every 10 seconds; see §10 | COMM-01–11 |
 | Real marketplace publishing | **No.** Kijiji and AutoTrader.ca need a partner agreement, a dealer account, and API or feed credentials, which this project does not have. AD-16 keeps the labelled browser simulation; the buyer site is the real publication channel | — |
 | Real payment processing | **No.** Charging cards needs a merchant account and a PCI-scoped processor. PAY-01–05 record payments only | — |
 | OCR | **No.** The configured AI model reads text only, and no requirement says which document to read (registration, bill of sale, odometer photo). VIN entry already has the vPIC decode | — |

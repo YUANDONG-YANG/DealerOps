@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace DealerOps.Core.Community;
 
-/// <summary>Dealer community endpoints (COMM-01–COMM-10) for bound dealer users and the platform admin.</summary>
+/// <summary>Dealer community endpoints (COMM-01–COMM-11) for bound dealer users and the platform admin.</summary>
 [ApiController]
 [Route("api/v1/community")]
 [Authorize]

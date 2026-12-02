@@ -2,7 +2,7 @@
 
 Date: 2026-12-02  
 Source: [CR-Community-and-Social-Share-2026-12-02.md](CR-Community-and-Social-Share-2026-12-02.md)  
-Status: Proposed delivery plan; not yet approved for implementation
+Status: Implemented as the 2026-12-02 demo (canonical requirements in `design/21-Feature-Extensions.md` §9–§10); accepted locally by Robin on 2026-12-02; client review pending. The plan below is kept as written before implementation.
 
 ## 1. Customer requirement
 
