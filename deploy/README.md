@@ -1,11 +1,29 @@
 # Deploy DealerOps
 
-Install Azure CLI, Terraform, .NET 10, Node.js/npm, MySQL client, and Python 3. Sign in and select the target subscription, then run from the repository root. This creates or updates Azure resources, publishes all apps, and keeps the data already in Azure:
+Install Azure CLI, Terraform, .NET 10, Node.js/npm, MySQL client, and Python 3. Sign in and
+select the target subscription, then run from the repository root. Pick the command by the state
+of Azure:
 
 ```bash
 az login
 az account set --subscription "<subscription id>"
+
+# New environment (first deploy, or after terraform destroy): the Azure database starts empty.
+# Creates the resources, publishes all apps, and loads every local dealership, account,
+# vehicle and photo into Azure.
 ./deploy/deploy.sh --apply --seed
+
+# Existing environment that already holds demo data: update resources and apps only.
+# Keeps the data already in Azure.
+./deploy/deploy.sh --apply
+```
+
+Without `--seed` a new environment has no dealerships or sign-ins. If that happened, load the
+data without redeploying the apps:
+
+```bash
+deploy/seed/export-local-data.sh
+deploy/seed/import-to-azure.sh
 ```
 
 The command prints the frontend URL when deployment succeeds.
@@ -15,8 +33,10 @@ the checkout to match it exactly. It also refuses tracked local edits and untrac
 `backend/dotnet` or `frontend/react`, so all apps are built from the same pushed commit. Push
 intended changes first, then rerun the deployment command.
 
-Accounts and data that people create on the cloud demo live only in Azure, so a normal deploy
-leaves out `--seed`. Use it only to load a first database or to reset the demo on purpose.
+Accounts and data that people create on the cloud demo live only in Azure, so a deploy to an
+environment that already holds data leaves out `--seed`; with it, Azure rows are replaced by the
+local database (after a backup). Use `--seed` for a new or empty database, or to reset the demo on
+purpose.
 
 Deploying the 2026-11-03 dealership role hierarchy to a database that holds demo data: follow
 `deploy/ROLE-MIGRATION-2026-11-03.md` first, because that startup patch runs once and its revert is lossy.
