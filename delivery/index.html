@@ -124,12 +124,13 @@ footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--line);font-si
     <div><dt>Product</dt><dd>DealerOps</dd></div>
     <div><dt>Team</dt><dd>G2 (four members) — <a href="../design/TEAM.md">design/TEAM.md</a></dd></div>
     <div><dt>Active stack</dt><dd>.NET 10 · React 19 · MySQL 8</dd></div>
-    <div><dt>Branch / commit</dt><dd><code>V3</code> @ <code>9141401</code></dd></div>
+    <div><dt>Branch / commit</dt><dd><code>V3</code> @ <code>570ae13</code></dd></div>
     <div><dt>Internal delivery confirmation</dt><dd><span class="chip green">Complete</span> 2026-10-23 — Robin, self-confirmed</dd></div>
     <div><dt>External / client acceptance</dt><dd><span class="chip amber">Not obtained</span> — see §4</dd></div>
     <div><dt>Repository</dt><dd><a href="https://github.com/YUANDONG-YANG/DealerOps">github.com/YUANDONG-YANG/DealerOps</a> (public)</dd></div>
     <div><dt>Live demo</dt><dd><a href="https://dealer-ops-dev.azurewebsites.net">dealer-ops-dev.azurewebsites.net</a> (when deployed)</dd></div>
-    <div><dt>Page date</dt><dd>2026-11-25</dd></div>
+    <div><dt>Iteration-3 demo (share + community)</dt><dd><span class="chip green">Accepted locally</span> 2026-12-02 — Robin · client review <span class="chip amber">Pending</span> — see §3</dd></div>
+    <div><dt>Page date</dt><dd>2026-12-02</dd></div>
   </dl>
 </header>
 
@@ -141,10 +142,11 @@ footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--line);font-si
 <section id="qa">
   <h2><span class="num">01</span>Test / QA</h2>
   <p class="role-sub">Proof the delivery works, and where the test code and results live.</p>
-  <p>Playwright specs — 14 API specs and 22 UI specs under <code>playwright/tests/api</code> and <code>playwright/tests/ui</code> — cover each requirement ID's acceptance cases, run against the private e2e stack started by <code>playwright/scripts/e2e-stack.sh</code> (see <a href="../playwright/README.md">playwright/README.md</a>). Five GitHub Actions workflows under <code>.github/workflows/</code> build and validate dealer-core, dealer-gateway, ai-service, and dealer-web on pull requests and on pushes to <code>main</code> that touch each project's own paths; a fifth workflow runs Terraform format and schema validation only on changes under <code>deploy/terraform/</code> — it holds no Azure credential and never runs <code>plan</code> or <code>apply</code>. Acceptance criteria and manual feature checks are in <a href="../design/16-Acceptance-and-Test.md">design/16-Acceptance-and-Test.md</a>, with extension scenarios in <a href="../design/21-Feature-Extensions.md">design/21-Feature-Extensions.md</a>.</p>
+  <p>Playwright specs — 16 API specs and 24 UI specs under <code>playwright/tests/api</code> and <code>playwright/tests/ui</code> — cover each requirement ID's acceptance cases, run against the private e2e stack started by <code>playwright/scripts/e2e-stack.sh</code> (see <a href="../playwright/README.md">playwright/README.md</a>). Five GitHub Actions workflows under <code>.github/workflows/</code> build and validate dealer-core, dealer-gateway, ai-service, and dealer-web on pull requests and on pushes to <code>main</code> that touch each project's own paths; a fifth workflow runs Terraform format and schema validation only on changes under <code>deploy/terraform/</code> — it holds no Azure credential and never runs <code>plan</code> or <code>apply</code>. Acceptance criteria and manual feature checks are in <a href="../design/16-Acceptance-and-Test.md">design/16-Acceptance-and-Test.md</a>, with extension scenarios in <a href="../design/21-Feature-Extensions.md">design/21-Feature-Extensions.md</a>.</p>
   <p>The CPRG-305-B course submission carries a separate, formal test analysis against the deployed system (full artefact list in <a href="#reviewer">§7</a>). Its results, by date, stack, and environment — no card below is "accepted", only "executed and passed":</p>
   <div class="cards">
     <div class="card"><span class="k">458 / 463</span><h4>Current-version regression — 2026-11-23</h4><p>Active .NET 10 / React stack, private isolated e2e stack. 458 executed and passed, 0 failed, 5 skipped (1 requires the AI service stopped, 1 guarded by an inapplicable data condition, 3 advertising/buyer-site cases skipped when the AI provider answered AI_UNAVAILABLE under parallel load). Those 3 were then re-run serially against the live provider and passed.</p></div>
+    <div class="card"><span class="k">67 / 68</span><h4>Iteration-3 regression — 2026-12-02</h4><p>Active stack, private isolated e2e stack, commit <code>570ae13</code>, run serially. The six iteration-3 specs (community, vehicle share, Other source; API and UI): 67 executed and passed, 0 failed, 1 skipped (SRC-06, guarded by a legacy-data condition the API cannot create). Not a full-suite run.</p></div>
     <div class="card"><span class="k">76 / 87</span><h4>Functional baseline — 2026-10-13</h4><p>Historical Java/Vue stack, Group Assignment 3. 76 executed, all passed; the 11 not-run cases are the stakeholder acceptance set, never scheduled.</p></div>
     <div class="card"><span class="k">44 / 44</span><h4>Integration retest — Oct 2026</h4><p>Historical Java/Vue stack. Closed the one high-severity blocker (DEF-001) found during the Assignment 3 execution window.</p></div>
     <div class="card"><span class="k">20 / 20</span><h4>Performance smoke</h4><p>HTTP 200 on every request; mean 12.6 ms, max 71.8 ms against a 3,000 ms threshold. A smoke measurement, not a capacity test.</p></div>
@@ -181,10 +183,19 @@ footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--line);font-si
     <div class="card"><span class="k">100%</span><h4>Audited writes <small style="font-weight:400;color:var(--muted)">(by design)</small></h4><p>Every sign-in and every create/update/delete writes its audit row in the same database transaction as the business write, so one cannot succeed without the other. A code-level guarantee, not a measured sample — see <code>design/20-Observability.md</code> and the system design page's §10.</p></div>
   </div>
   <p>Full feature list, business logic, and architecture per feature are in the <a href="../design/presentation/DealerOps-System-Design.html">system design page</a> (§§1, 7, 17).</p>
+  <h3>Iteration-3 additions (client review pending)</h3>
+  <p>After the second client review, three change requests under <a href="../requirements/iteration-3/README.md">requirements/iteration-3/</a> were built. Canonical requirements: <a href="../design/21-Feature-Extensions.md">design/21-Feature-Extensions.md</a> §9–§10.</p>
+  <ul>
+    <li><b>Vehicle source "Other" and Acquired from</b> (DMS-19, DMS-20) — implemented 2026-11-10.</li>
+    <li><b>Share a vehicle to Facebook and Instagram</b> (SHOP-06–SHOP-10) — a public vehicle page with link previews, and a Share dialog on vehicles the buyer site lists; every share is audited. Demo built 2026-12-02.</li>
+    <li><b>Dealer community</b> (COMM-01–COMM-11) — channels shared by every dealership's owners, managers and salespeople, with the dealership logo on each message, topics in Market talk and Tips and tools, and one level of replies; the platform admin moderates. Demo built 2026-12-02.</li>
+  </ul>
+  <p>Robin accepted the share and community demo locally on 2026-12-02. The client has not yet reviewed it, and the open questions in <a href="../requirements/iteration-3/CR-Community-and-Social-Share-2026-12-02.md">the CR's §5</a> (price on shared posts, live chat versus forum, moderation and retention) may change its scope.</p>
   <h3>Known limitations</h3>
   <p>The authoritative table is in the system design page's <a href="../design/presentation/DealerOps-System-Design.html#scope">§16 Scope and limitations</a> and in <a href="../design/SCOPE-BASELINE.md">design/SCOPE-BASELINE.md</a>. In short:</p>
   <ul>
     <li><b>Simulated:</b> marketplace publishing (Kijiji, AutoTrader.ca) — needs a partner agreement and dealer API credentials not available to this project.</li>
+    <li><b>Not built (social and community):</b> automatic posting to Facebook or Instagram as the dealership's page (needs Meta app review and each dealership's credentials); realtime chat — the community is a forum that refreshes every 10 seconds; private messages, reporting, editing, member suspension and recorded acceptance of the community terms.</li>
     <li><b>Not built:</b> card payment processing (needs a merchant account and PCI scope), document OCR, a message queue, a second database.</li>
     <li><b>Partial:</b> production deployment is operator-run, not fully automated, because CI holds no Azure credential.</li>
     <li><b>Template, not legal advice:</b> the bill of sale is a printable template, not a lawyer-reviewed contract.</li>
@@ -205,12 +216,13 @@ footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--line);font-si
       <tr><td>API contract</td><td><span class="chip green">Done</span></td><td><a href="../design/14-Backend-API-Contract.md">design/14-Backend-API-Contract.md</a>, <a href="../dealer-platform/openapi.yaml">dealer-platform/openapi.yaml</a>, <a href="../dealer-platform/API.md">dealer-platform/API.md</a></td></tr>
       <tr><td>Data model, authentication, tenancy</td><td><span class="chip green">Done</span></td><td><a href="../design/15-Data-Auth-and-Gateway.md">design/15-Data-Auth-and-Gateway.md</a></td></tr>
       <tr><td>Source code, build, CI</td><td><span class="chip green">Done</span></td><td>GitHub Actions workflows under <code>.github/workflows/</code>; build steps in <a href="../README.md">README.md</a></td></tr>
-      <tr><td>Automated test coverage</td><td><span class="chip green">Done</span></td><td>14 API specs, 22 UI specs under <code>playwright/tests/</code>; 458/458 passed on the Nov 23, 2026 regression — <a href="#qa">§1</a></td></tr>
+      <tr><td>Automated test coverage</td><td><span class="chip green">Done</span></td><td>16 API specs, 24 UI specs under <code>playwright/tests/</code>; 458/458 executed passed on the Nov 23, 2026 regression, and 67/67 executed passed on the Dec 2, 2026 iteration-3 run — <a href="#qa">§1</a></td></tr>
       <tr><td>Acceptance criteria &amp; test design</td><td><span class="chip green">Done</span></td><td><a href="../design/16-Acceptance-and-Test.md">design/16-Acceptance-and-Test.md</a></td></tr>
       <tr><td>Deployment &amp; operations guide</td><td><span class="chip green">Done</span></td><td><a href="../deploy/README.md">deploy/README.md</a>, <a href="../README.md">README.md</a></td></tr>
       <tr><td>User manual</td><td><span class="chip green">Done</span></td><td><a href="../design/presentation/DealerOps-System-Design.html#manual">System design page §18</a></td></tr>
       <tr><td>Known limitations &amp; scope</td><td><span class="chip green">Done</span></td><td><a href="../design/SCOPE-BASELINE.md">design/SCOPE-BASELINE.md</a>, <a href="#product">§3</a></td></tr>
       <tr><td>Internal delivery confirmation</td><td><span class="chip green">Complete</span></td><td><a href="../project-plan/Implementation-Delivery-Status.md">project-plan/Implementation-Delivery-Status.md</a> — 2026-10-23, Robin, self-confirmed</td></tr>
+      <tr><td>Iteration-3 change requests</td><td><span class="chip amber">Client review pending</span></td><td><a href="../requirements/iteration-3/README.md">requirements/iteration-3/</a> — DMS-19/20 implemented 2026-11-10; share and community demo built and accepted locally by Robin on 2026-12-02 — <a href="#product">§3</a></td></tr>
       <tr><td>External / client acceptance</td><td><span class="chip amber">Not obtained</span></td><td>No stakeholder acceptance session has been held — <a href="../CPRG-305-B/group-project/DealerOps_Final_Project_Test_Analysis_and_Deployment_Report.html">test &amp; deployment report</a>, item OBS-002</td></tr>
       <tr><td>Release / handover notes</td><td><span class="chip green">Done</span></td><td>This page</td></tr>
       <tr><td>Access &amp; credentials handover</td><td><span class="chip amber">Operator-held</span></td><td><a href="#ops">§6</a> — no secrets are stored in this repository or this page</td></tr>
@@ -229,6 +241,7 @@ footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--line);font-si
   <p class="role-sub">What you are receiving, proof it works, and where the sign-off record is.</p>
   <p>What was built and what it covers is in <a href="#product">§3 Product</a>; the same chapter lists what was cut, simulated, or deferred against the original specification. The system design page's <a href="../design/presentation/DealerOps-System-Design.html">reader's guide</a> gives a role-by-role walkthrough of the running product — owner, manager, and sales screens each shown separately.</p>
   <p>The developer confirmed the implementation complete on 2026-10-23, but no formal client acceptance session has been held yet — the distinction and the dated record are in <a href="#pm">§4 Project manager</a>. If you have not yet formally signed off on this delivery, this page should not be read as implying that you have. Test results that support the delivered behaviour are in <a href="#qa">§1 Test / QA</a>.</p>
+  <p><b>Waiting for your review:</b> vehicle sharing to Facebook and Instagram, and the dealer community, were built on 2026-12-02 so you can try them before answering the open questions in <a href="../requirements/iteration-3/CR-Community-and-Social-Share-2026-12-02.md">the change request's §5</a>. What they include and leave out is in <a href="#product">§3</a>.</p>
   <p>The live demo, when deployed, is at <a href="https://dealer-ops-dev.azurewebsites.net">dealer-ops-dev.azurewebsites.net</a>.</p>
 </section>
 
@@ -291,6 +304,7 @@ footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--line);font-si
       <tr><td>Data, auth, gateway</td><td><a href="../design/15-Data-Auth-and-Gateway.md">design/15-Data-Auth-and-Gateway.md</a></td></tr>
       <tr><td>Acceptance and test design</td><td><a href="../design/16-Acceptance-and-Test.md">design/16-Acceptance-and-Test.md</a></td></tr>
       <tr><td>Scope and change control</td><td><a href="../design/SCOPE-BASELINE.md">design/SCOPE-BASELINE.md</a></td></tr>
+      <tr><td>Change requests (iteration 3)</td><td><a href="../requirements/iteration-3/README.md">requirements/iteration-3/README.md</a></td></tr>
       <tr><td>Team roster</td><td><a href="../design/TEAM.md">design/TEAM.md</a></td></tr>
       <tr><td>Delivery / acceptance status</td><td><a href="../project-plan/Implementation-Delivery-Status.md">project-plan/Implementation-Delivery-Status.md</a></td></tr>
       <tr><td>Local setup and run</td><td><a href="../README.md">README.md</a></td></tr>
@@ -304,7 +318,7 @@ footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--line);font-si
 </section>
 
 <footer>
-  DealerOps delivery package · generated 2026-11-25 against branch <code>V3</code>, commit <code>9141401</code> · maintained alongside <a href="../design/presentation/DealerOps-System-Design.html">design/presentation/DealerOps-System-Design.html</a>.
+  DealerOps delivery package · generated 2026-12-02 against branch <code>V3</code>, commit <code>570ae13</code> · maintained alongside <a href="../design/presentation/DealerOps-System-Design.html">design/presentation/DealerOps-System-Design.html</a>.
 </footer>
 </main>
 </div>
