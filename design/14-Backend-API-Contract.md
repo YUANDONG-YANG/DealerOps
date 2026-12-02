@@ -89,7 +89,7 @@ Do not return SQL, stack traces, or raw model text to the browser.
 - **Ignore** client `dealerId` in body / query / header. Staff tenant comes only from JWT `sub` (the username) → membership. Admin `dealerId` is always treated as empty.
 - Cross-dealership resource id: **404**, not 403 (anti-probing).
 - Anonymous routes: `POST /api/v1/auth/login|register|google|firebase`, every `GET /api/v1/catalog/**` (§4.6), and the Gateway's own `GET /actuator/release`. Gateway and core both permit exactly these without a JWT.
-- `Platform.Admin` may call only `GET`/`PATCH /me`, `/api/v1/admin/**`, and the anonymous routes. Every business URL (§4.1–§4.5, §4.7–§10, including `/members`, `/dealer/**`, and `/audit`) returns **403** `FORBIDDEN` for Admin; Admin never reads business rows across dealerships; the one exception is the platform audit log (§9.2), whose rows hold field summaries, contact values included (AUD-04). `Dealer.User` calling `/api/v1/admin/**` → **403**.
+- `Platform.Admin` may call only `GET`/`PATCH /me`, `/api/v1/admin/**`, and the anonymous routes. Every business URL (§4.1–§4.5, §4.7–§10, including `/members`, `/dealer/**`, and `/audit`) returns **403** `FORBIDDEN` for Admin; Admin never reads business rows across dealerships; the one exception is the platform audit log (§9.2), whose rows hold field summaries, contact values included (AUD-04). The admin also reads and moderates the dealer community (§12b), which belongs to no dealership and holds no business rows. `Dealer.User` calling `/api/v1/admin/**` → **403**.
 - `Dealer.User` signed in with **0** active memberships: every authenticated route except `/me` → **403** `FORBIDDEN`, not 401 and not 404. `GET /me` is still 200 (`dealerId=null`), and `PATCH`/`DELETE /me` (§2.1–2.2) work so a pending account can edit or cancel itself.
 - Writes that carry `version`: `dealer`, `vehicle`, `customer`, `listing` (including checks/ready/export), `work_order` (§4.7) and `sales_lead` (§5.5). Request `version` must equal the current row. Conflict **409** `VERSION_CONFLICT`.
 - `customer_vehicle` has no `version` column: link/unlink do not use optimistic locking.
@@ -478,6 +478,7 @@ List query: `q` (substring of VIN / make / model / stock number), `make` and `mo
       "linkedCustomer": null,
       "openWorkOrders": 0,
       "leadCount": 0,
+      "listedOnBuyerSite": false,
       "version": 0
     }
   ],
@@ -491,7 +492,7 @@ List query: `q` (substring of VIN / make / model / stock number), `make` and `mo
 
 Every vehicle response also carries `soldBy` (username who recorded the sale) and `soldToName` (typed buyer name for an "Other" sale), both placed after `soldPrice` and `null` until sold (§4.5).
 
-Every vehicle response (list, detail, create, patch, sell) also carries `openWorkOrders`: the number of `OPEN` + `IN_PROGRESS` work orders (§4.7, WO-07), placed before `version`, followed by `leadCount`: the number of the vehicle's leads in any stage (CR D-11; shown in the DMS **Leads** column, and the vehicle drawer lists those leads through `GET /api/v1/leads?vehicleId=`). `bodyType` is `SEDAN`\|`SUV`\|`TRUCK`\|`MOTORCYCLE`\|`COUPE`\|`HATCHBACK`\|`VAN`\|`OTHER`; it is optional on create (default `OTHER`) and on PATCH (omitted keeps the stored value).
+Every vehicle response (list, detail, create, patch, sell) also carries `openWorkOrders`: the number of `OPEN` + `IN_PROGRESS` work orders (§4.7, WO-07), placed before `version`, followed by `leadCount`: the number of the vehicle's leads in any stage (CR D-11; shown in the DMS **Leads** column, and the vehicle drawer lists those leads through `GET /api/v1/leads?vehicleId=`). It then carries `listedOnBuyerSite`: `true` while the buyer site lists the vehicle by the §12a rule (never for an inactive dealership); the DMS shows the **Share** action only then (design/21 SHOP-08). `bodyType` is `SEDAN`\|`SUV`\|`TRUCK`\|`MOTORCYCLE`\|`COUPE`\|`HATCHBACK`\|`VAN`\|`OTHER`; it is optional on create (default `OTHER`) and on PATCH (omitted keeps the stored value).
 
 The listing details (design/21 DMS-18) are optional and nullable: `mileageKm` (integer 0–2,000,000), `exteriorColor` (≤ 40), `fuelType` (`GASOLINE`\|`DIESEL`\|`HYBRID`\|`PLUGIN_HYBRID`\|`ELECTRIC`\|`OTHER`), `stockNumber` (≤ 20, unique among the dealership's active vehicles, else `400 VALIDATION` on `stockNumber`), and `listPrice` (≥ 0, at most two decimals). The list search `q` also matches `stockNumber`.
 
@@ -676,6 +677,26 @@ Vehicle photos with automatic enhancement ([21](21-Feature-Extensions.md) §6). 
 | `DELETE /api/v1/vehicles/{vehicleId}/photos/{photoId}` | — | 204. The photo is soft-deleted (row and both variants kept, `deleted_at` set); its content then returns 404 |
 
 Errors: not JPEG/PNG (checked from the bytes, not the declared type) → `415 UNSUPPORTED_MEDIA_TYPE`; over 2 MB → `400 VALIDATION` "Photo must be 2 MB or smaller."; an 11th photo → `400 VALIDATION`; empty `file` → `400 VALIDATION`; image over 40 megapixels → `400 VALIDATION`; `variant=enhanced` before any enhancement → 404; other `variant` or missing `preset` → `400 VALIDATION`. Limits are configuration (`PHOTO_MAX_FILE_SIZE`, `PHOTO_MAX_REQUEST_SIZE`, `PHOTO_MAX_PER_VEHICLE`, `PHOTO_MAX_EDGE_PX`). Audit `VEHICLE_PHOTO`: `CREATE`, `UPDATE` (`enhancement`), `DELETE`.
+
+### 4.9 Vehicle share (Dealer.User)
+
+Share content for a vehicle the buyer site lists ([21](21-Feature-Extensions.md) SHOP-08–10). Any bound dealer user (Owner, Manager or Sales). Admin → **403** (gateway); unbound → **403**; unknown, deleted or another dealership's vehicle → **404** `NOT_FOUND`. A vehicle that the buyer site does not list (§12a rule: in stock, not deleted, ad `READY` with a `PASSED` check for the current `contentVersion`; a sold vehicle is not listed) → **409** `NOT_PASSED` with the message `Only a vehicle listed on the buyer site can be shared. Mark its ad Ready with a passed check first.`
+
+`GET /api/v1/vehicles/{id}/share` → 200:
+
+```json
+{ "vehicleId": 12, "dealerId": 1, "title": "2021 Toyota RAV4",
+  "caption": "Clean 2021 RAV4 XLE\n2021 Toyota RAV4 at Prairie Auto Ltd.\nhttps://web.example/shop/prairie-auto-ltd/vehicles/12",
+  "pageUrl": "https://web.example/shop/prairie-auto-ltd/vehicles/12",
+  "shareUrl": "https://gateway.example/api/v1/public/dealers/1/vehicles/12/share",
+  "photoUrl": "https://gateway.example/api/v1/public/dealers/1/vehicles/12/photo" }
+```
+
+- `title` = `{modelYear} {make} {model}`; `caption` = the listing title, then `{title} at {dealer legal name}`, then `pageUrl`, one per line.
+- `pageUrl` = `{Share:WebOrigin}/shop/{slug}/vehicles/{id}` with the §4.6.2 slug; `shareUrl` = `{Share:GatewayOrigin}/api/v1/public/dealers/{dealerId}/vehicles/{id}/share` (§12a); `photoUrl` = the §12a photo route on the same origin when the vehicle has a photo that is not deleted, else `null`. The two origins are Core configuration (design/15 §8.4).
+- No list price, VIN, cost or customer data (SHOP-02).
+
+`POST /api/v1/vehicles/{id}/share` with `{ "channel": "FACEBOOK" | "INSTAGRAM" | "COPY_LINK" | "DOWNLOAD_PHOTO" }` → **204**. Records that the user shared the vehicle; the browser does the sharing itself. Checks run in this order: vehicle visible (404), then channel, then listed (409). A missing or unknown channel (upper case, case-sensitive) → `400 VALIDATION` with `fieldErrors.channel` = `Choose a share channel.`. Audit `VEHICLE`/`SHARE`, entity id the vehicle id, the caller's dealership, `{ "channel": "FACEBOOK" }`.
 
 ---
 
@@ -1079,7 +1100,7 @@ Admin → **403** `FORBIDDEN` for every `entityType`, no `fieldSummary` content;
 }
 ```
 
-`action`: `CREATE`\|`UPDATE`\|`SELL`\|`LINK`\|`UNLINK`\|`NOTE`\|`DELETE`\|`LOGIN`\|`LOGIN_FAILED`\|`CHECK`\|`EXPORT`. Stored `entityType` values: `VEHICLE`\|`CUSTOMER`\|`CUSTOMER_VEHICLE`\|`DEALER`\|`MEMBERSHIP`\|`LEAD`\|`WORK_ORDER`\|`VEHICLE_PHOTO`\|`APP_USER`\|`LISTING`\|`RULE_OVERRIDE`. Core rejects an unknown type or action at write time, so no such row exists (AUD-16).
+`action`: `CREATE`\|`UPDATE`\|`SELL`\|`LINK`\|`UNLINK`\|`NOTE`\|`DELETE`\|`LOGIN`\|`LOGIN_FAILED`\|`CHECK`\|`EXPORT`\|`SHARE` (§4.9). Stored `entityType` values: `VEHICLE`\|`CUSTOMER`\|`CUSTOMER_VEHICLE`\|`DEALER`\|`MEMBERSHIP`\|`LEAD`\|`WORK_ORDER`\|`VEHICLE_PHOTO`\|`APP_USER`\|`LISTING`\|`RULE_OVERRIDE`\|`COMMUNITY_CHANNEL`\|`COMMUNITY_MESSAGE` (§12b). Core rejects an unknown type or action at write time, so no such row exists (AUD-16).
 
 `AuditItem` fields:
 
@@ -1228,7 +1249,7 @@ core calls these on ai-service directly; the browser does not.
 | `VEHICLE_ALREADY_LINKED` | 409 | vehicle already linked to a customer |
 | `SOLD_LOCKED` | 409 | sold purchase edit, sell again, **unlink a sold vehicle**, or delete the buyer of a sold vehicle (§5.4a) |
 | `CHECK_STALE` | 409 | check expired at Ready/Export |
-| `NOT_PASSED` | 409 | not Passed at Ready/Export |
+| `NOT_PASSED` | 409 | not Passed at Ready/Export; or share of a vehicle the buyer site does not list (§4.9) |
 | `UNSUPPORTED_MEDIA_TYPE` | 415 | request body is not `application/json`; or an uploaded photo is not JPEG/PNG (§4.8) |
 | `INTERNAL_ERROR` | 500 | unexpected server error, or Google/Firebase signing keys unreachable; details are logged server-side only |
 | `AI_UNAVAILABLE` | 502 | ad-check AI failure/timeout |
@@ -1238,15 +1259,34 @@ core calls these on ai-service directly; the browser does not.
 
 ## 12a. Buyer site (anonymous)
 
-Public routes for `/shop` (design/21 SHOP-01–05). The Gateway passes `GET` and `POST /api/v1/public/**` without a token; Core reads no tenant from the caller and names the dealership in the path. A vehicle is listed while it is `IN_STOCK`, not deleted, and its listing is `READY` with a `PASSED` check for the current `contentVersion`. Unknown or inactive dealership, or an unlisted vehicle → **404**.
+Public routes for `/shop` (design/21 SHOP-01–07). The Gateway passes `GET` and `POST /api/v1/public/**` without a token; Core reads no tenant from the caller and names the dealership in the path. A vehicle is listed while it is `IN_STOCK`, not deleted, and its listing is `READY` with a `PASSED` check for the current `contentVersion`. Unknown or inactive dealership, or an unlisted vehicle → **404**.
 
 | Method and path | Body | Result |
 |---|---|---|
 | `GET /api/v1/public/dealers/{dealer}/inventory` | — | `dealer` is the dealership's slug (§4.6.2) or its numeric id (older links). 200 `{ dealerId, slug, legalName, contactPhone, contactEmail, contactAddress, vehicles: [{ vehicleId, modelYear, make, model, bodyType, conditionCode, mileageKm, exteriorColor, fuelType, title, body, hasPhoto }] }`, newest `addedOn` first. No VIN, cost, list price, or customer data |
 | `GET /api/v1/public/dealers/{dealerId}/logo` | — | 200 image: the dealership logo decoded from its stored data URL (PNG, JPEG or WebP); `Cache-Control: public, max-age=300`. No logo → 404. The `/shop` directory cards use it as their artwork |
 | `GET /api/v1/public/dealers/{dealerId}/vehicles/{vehicleId}/photo` | — | 200 image: the first photo, enhanced copy when present; `Cache-Control: public, max-age=300`. No photo → 404 |
+| `GET /api/v1/public/dealers/{dealerId}/vehicles/{vehicleId}/share` | — | 200 `text/html; charset=utf-8`, `Cache-Control: public, max-age=300` (SHOP-07). A small HTML page for link previews: `<title>` and `og:title` = `{modelYear} {make} {model} – {dealer legal name}`, `og:description` = the ad title, `og:type` = `website`, `og:url` = this URL, `og:image` = the photo route above (left out without a photo), `twitter:card` = `summary_large_image`, `<link rel="canonical">` and a visible `View this vehicle` link to the buyer page `{Share:WebOrigin}/shop/{slug}/vehicles/{vehicleId}`, and an inline script that replaces the location with that page. Crawlers run no script and read the tags; browsers move on to the page. Every value is HTML-encoded, and JavaScript-string-encoded inside the script. No price, VIN, cost or customer data. Unknown or inactive dealership, or an unlisted vehicle → 404 with the JSON error envelope |
 | `POST /api/v1/public/dealers/{dealerId}/inquiries` | `{ vehicleId, contact: { name, email, phone, homeAddress }, message }` | 204. `contact` follows §5.2; `message` 1–1000; errors are `400 VALIDATION` with `contact.name`-style keys. Reuses the most recently updated active customer whose phone **and** name both match (phone compared digits only, so `(403) 555-0123` and `4035550123` are one number; name trimmed and case-insensitive), else creates one. Phone alone is never enough: people who share a phone keep separate profiles. The email is never part of the match — a different or newly typed email neither prevents the match nor overwrites the stored one. When that customer already has an open (not `WON`/`LOST`) lead on the vehicle, the message is added to that lead as a note and no lead is created (CR-051); otherwise creates a `NEW` lead on the vehicle due today with the message as its first note. Only a created lead posts a `BUYER_INQUIRY` notification to the dealership, because that notification is resolved when the lead gets an owner or leaves `NEW`. Actor `buyer-site` on the customer, lead, note, and audit rows. Rate-limited per IP (`inquiryPerMinute`, default 5) → `429 RATE_LIMITED` |
+
+## 12b. Dealer community
+
+Platform-wide channels and messages ([21](21-Feature-Extensions.md) §10, COMM-01–10). Base path `/api/v1/community`. Community rows belong to no dealership (design/15 §2.6): no tenant filter applies and no route returns vehicle, customer, lead or price data. Readers are any bound dealer user (Owner, Manager, Sales) and the platform admin, who moderates (the gateway lets the admin through on this prefix, design/15 §7). A signed-in account with no dealership → **403** `FORBIDDEN`.
+
+`Channel`: `{ "id": 2, "name": "Market talk", "description": "Auctions, wholesale trends and what is selling", "topics": ["Auction", "Wholesale", "Retail trend"] }`. `topics` lists the topics a post must choose from, in display order; it is `[]` for a free-text channel (`General` and every admin-created channel; COMM-10).
+
+`Message`: `{ "id", "channelId", "topic", "authorUsername", "authorDisplayName", "dealerId", "dealerName", "dealerRole", "dealerHasLogo", "body", "createdAt", "mine" }`. `authorDisplayName` (the account's display name, else the username), `dealerName` (the dealership's legal name) and `dealerRole` (`OWNER`\|`MANAGER`\|`SALES`) are stored when the message is posted and never re-resolved. `dealerHasLogo` is resolved on each read: true when the dealership is active and has a logo now, which the page loads from the public logo route `GET /api/v1/public/dealers/{dealerId}/logo` (§12a). `mine` is true when the caller is the author. `topic` is the channel topic the message was posted under, `null` in a free-text channel.
+
+| Method and path | Body | Result |
+|---|---|---|
+| `GET /api/v1/community/channels` | — | 200 `Channel[]` ordered by id. Starter channels: `General`, `Market talk`, `Tips and tools` |
+| `POST /api/v1/community/channels` | `{ name, description? }` | Platform admin only; a dealer user → 403. 201 `Channel`. `name` trimmed, 1–60 (`Name is required.` / `At most 60 characters.`); a name already used, ignoring case → `400 VALIDATION` `A channel with this name already exists.`; `description` trimmed, blank stored as null, ≤ 200 (`At most 200 characters.`). Errors are on `fieldErrors.name` / `fieldErrors.description` |
+| `GET /api/v1/community/channels/{id}/messages?afterId=&topic=` | — | 200 `Message[]` ascending by id. Without `afterId`: the latest 100. With `afterId`: messages with a larger id, at most 100 (the page polls this every 10 seconds with its last id). `topic` (matched ignoring case) keeps only the messages under that topic; a topic the channel does not list → `400 VALIDATION` `Choose one of this channel's topics.` on `fieldErrors.topic`. Deleted messages are never returned. Unknown channel → 404 |
+| `POST /api/v1/community/channels/{id}/messages` | `{ body, topic? }` | Bound dealer users only; the admin → 403 `Only dealership members can post in the community.` 201 `Message`. `body` trimmed, 1–2000 (`Message is required.` / `At most 2000 characters.` on `fieldErrors.body`), text only. `topic` trimmed and matched ignoring case, stored as the channel spells it: required in a channel with topics (`Choose a topic.`); a topic the channel does not list, or any topic in a free-text channel → `Choose one of this channel's topics.`; both on `fieldErrors.topic`. Unknown channel → 404 |
+| `DELETE /api/v1/community/messages/{id}` | — | The author or the platform admin → 204; the message is soft-deleted (`deleted_at`, `deleted_by`). Anyone else → 403 `Only the author or a moderator can delete this message.` Unknown or already deleted → 404 |
+
+Audit (§9): `COMMUNITY_CHANNEL`/`CREATE` `{ name }` with no dealership; `COMMUNITY_MESSAGE`/`CREATE` `{ channelId, topic? }` (topic only when the message has one) with the author's dealership; `COMMUNITY_MESSAGE`/`DELETE` `{ channelId, moderator: true|false }` with the message's dealership. The message body is never written to the audit or to the logs.
 
 ## 13. Do not build (do not bring the retired draft back)
 
-Social providers beyond Google and Firebase (§1.6–1.7), tickets, sales orders, Service Bus, arbitrary `dealerId` dealership switching, Admin reading/writing vehicles/customers/ads. The buyer routes are limited to §12a and the KPI dashboard to `/dashboard` over the existing report endpoints.
+Social providers beyond Google and Firebase (§1.6–1.7), tickets, sales orders, Service Bus, arbitrary `dealerId` dealership switching, Admin reading/writing vehicles/customers/ads. The buyer routes are limited to §12a and the KPI dashboard to `/dashboard` over the existing report endpoints. No automatic posting to Facebook or Instagram as a dealership page, and no realtime (SignalR or WebSocket) community connection ([21](21-Feature-Extensions.md) §10).

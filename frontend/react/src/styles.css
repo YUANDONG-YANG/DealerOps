@@ -105,6 +105,70 @@ a:hover, .btn-link:hover:not(:disabled) { text-decoration-color: currentColor; }
   font-weight: 500;
   cursor: pointer;
 }
+
+.share-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.share-dialog { width: 540px; }
+.share-dialog .dialog-header {
+  padding-top: 24px;
+  font-size: 20px;
+  letter-spacing: -.01em;
+  text-transform: none;
+}
+.share-dialog .dialog-body { padding-top: 20px; }
+.share-dialog .dialog-body > img {
+  display: block;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  margin-bottom: 20px !important;
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
+}
+.share-dialog .form-label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--muted-fg);
+}
+.share-dialog textarea.input { min-height: 88px; }
+.share-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 20px;
+}
+.share-actions .share-action {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 13px;
+}
+.share-action-facebook {
+  color: #1877f2;
+  border-color: #b9d3fb;
+  background: #f4f8ff;
+}
+.share-action-facebook:hover:not(:disabled) { color: #0f5fc9; background: #eaf2ff; border-color: #8db9f6; }
+.share-action-instagram {
+  color: #c13584;
+  border-color: #efc1d9;
+  background: #fff5fa;
+}
+.share-action-instagram:hover:not(:disabled) { color: #a1286e; background: #ffedf6; border-color: #e4a0c1; }
+.share-action-secondary { color: var(--muted-fg); }
+.share-action-secondary:hover:not(:disabled) { color: var(--fg); }
+@media (max-width: 560px) {
+  .share-dialog { width: calc(100vw - 32px); }
+  .share-actions { grid-template-columns: 1fr; }
+}
 .btn-link.danger { color: var(--danger); }
 .btn-full { width: 100%; }
 
@@ -403,6 +467,7 @@ textarea.input, .textarea { height: auto; padding: 10px 12px; resize: vertical; 
   animation: dialog-pop .2s ease-out;
 }
 .dialog-header {
+  margin: 0;
   padding: 22px 24px 0;
   font-size: 14px;
   font-weight: 600;
@@ -1722,4 +1787,30 @@ button.landing-preview-row { width: 100%; border: 0; font: inherit; text-align: 
 @media print {
   .no-print, .app-footer, .assistant-widget { display: none !important; }
   body { background: #fff; color: #000; }
+}
+
+/* Community page (COMM): channel list beside the message thread; stacks on narrow screens. */
+.community-layout { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 20px; align-items: start; }
+.community-side { display: grid; gap: 20px; min-width: 0; }
+.community-channels { display: grid; gap: 4px; padding: 12px; min-width: 0; max-height: 60vh; overflow-y: auto; }
+.community-channel {
+  text-align: left; padding: 8px 12px; border: none; border-radius: var(--radius);
+  background: transparent; color: var(--muted-fg); cursor: pointer; font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.community-channel:hover { color: var(--fg); background: var(--grad-soft); }
+.community-channel.active { color: var(--fg); font-weight: 600; background: var(--grad-soft); }
+.community-thread { display: grid; gap: 16px; min-width: 0; }
+.community-thread-head h2 { margin: 0 0 4px; font-size: 16px; font-weight: 600; }
+.community-thread-head p { margin: 0; font-size: 13px; }
+.community-thread-head .select { margin-top: 8px; width: auto; }
+.community-messages { display: grid; gap: 12px; max-height: 60vh; overflow-y: auto; }
+.community-message { padding: 12px 0; border-bottom: 1px solid var(--border); }
+.community-message-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; }
+.community-delete { margin-left: auto; }
+.community-message-body { margin: 6px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.community-composer { display: grid; gap: 8px; justify-items: start; }
+.community-composer textarea { width: 100%; }
+@media (max-width: 900px) {
+  .community-layout { grid-template-columns: minmax(0, 1fr); }
 }

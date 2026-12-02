@@ -302,9 +302,11 @@ app.Use(async (context, next) =>
     }
 
     // AUTH-08: the platform admin owns no business data. Core also rejects it; the Gateway
-    // gates it here so no business route is reachable with an admin token.
+    // gates it here so no business route is reachable with an admin token. The dealer community
+    // belongs to no dealership, and the admin moderates it (COMM-05).
     if (roles == "Platform.Admin"
         && !path.StartsWith("/api/v1/admin", StringComparison.OrdinalIgnoreCase)
+        && !path.StartsWith("/api/v1/community", StringComparison.OrdinalIgnoreCase)
         && !path.StartsWith("/api/v1/me", StringComparison.OrdinalIgnoreCase)
         && !path.StartsWith("/api/v1/auth", StringComparison.OrdinalIgnoreCase))
     {

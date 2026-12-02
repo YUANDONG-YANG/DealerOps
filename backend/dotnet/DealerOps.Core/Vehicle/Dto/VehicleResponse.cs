@@ -29,4 +29,6 @@ public record VehicleResponse(
     LinkedCustomerBrief? LinkedCustomer,
     long OpenWorkOrders,
     int LeadCount,
+    // SHOP-08: true while the buyer site shows the vehicle; the DMS offers Share only then.
+    bool ListedOnBuyerSite,
     int Version);

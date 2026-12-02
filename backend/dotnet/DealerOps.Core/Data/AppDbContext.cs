@@ -1,5 +1,6 @@
 using DealerOps.Core.Audit;
 using DealerOps.Core.Common.Tenant;
+using DealerOps.Core.Community;
 using DealerOps.Core.Compliance;
 using DealerOps.Core.Customer;
 using DealerOps.Core.Dealer;
@@ -37,6 +38,8 @@ public class AppDbContext : DbContext
     public DbSet<VehiclePaymentEntity> VehiclePayments => Set<VehiclePaymentEntity>();
     public DbSet<NotificationEntity> Notifications => Set<NotificationEntity>();
     public DbSet<RuleOverrideEntity> RuleOverrides => Set<RuleOverrideEntity>();
+    public DbSet<CommunityChannelEntity> CommunityChannels => Set<CommunityChannelEntity>();
+    public DbSet<CommunityMessageEntity> CommunityMessages => Set<CommunityMessageEntity>();
 
     public void SetTenantDealerId(long? dealerId) => _tenantDealerId = dealerId;
 
@@ -54,6 +57,7 @@ public class AppDbContext : DbContext
         ConfigurePhoto(mb);
         ConfigureDealer(mb);
         ConfigureAudit(mb);
+        ConfigureCommunity(mb);
 
         ApplyTenantFilters(mb);
     }
@@ -188,6 +192,15 @@ public class AppDbContext : DbContext
             e.HasIndex(m => new { m.DealerId, m.Username }).IsUnique().HasDatabaseName("uk_membership");
             e.Property(m => m.DealerRole).HasConversion(new EnumSnakeCaseConverter<DealerRole>()).HasMaxLength(16);
         });
+    }
+
+    // Community rows belong to no dealership, so they carry no tenant query filter (COMM-09).
+    private static void ConfigureCommunity(ModelBuilder mb)
+    {
+        mb.Entity<CommunityChannelEntity>(e =>
+            e.HasIndex(c => c.Name).IsUnique().HasDatabaseName("uk_community_channel_name"));
+        mb.Entity<CommunityMessageEntity>(e =>
+            e.HasIndex(m => new { m.ChannelId, m.Id }).HasDatabaseName("idx_community_message_channel"));
     }
 
     private static void ConfigureAudit(ModelBuilder mb)

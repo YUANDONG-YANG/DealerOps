@@ -186,6 +186,16 @@ The patch **runs once**, not on every start: the promotions override whatever ro
 
 **V2 is not recommended.** If a later change must enforce one person / one dealership in the database, use a generated-column unique index on active rows only; Sprint 1 is not blocked — the application layer is enough.
 
+### 2.6 Platform-wide dealer community (COMM-09, 2026-12-02)
+
+The dealer community ([21](21-Feature-Extensions.md) §10, built as a demo for client review) is the first data shared across dealerships. It is a deliberate exception to the tenant rule above and stays narrow:
+
+- `community_channel` and `community_message` belong to no dealership and carry **no tenant filter**; every bound dealer user of any active dealership reads every channel. A signed-in account with no active membership is still **403**.
+- A message stores `dealer_id`, `dealer_name` and `dealer_role` only as a snapshot of the author at posting time (as audit rows do, §8.8), for display and for the audit row's dealership. They never scope a read and are never re-resolved.
+- No community endpoint joins or returns vehicle, customer, lead, listing, payment or price data. Messages are free text written by members; the rules note asks them not to post customer personal information or discuss prices or terms with other dealerships.
+- The platform admin moderates: it reads every channel, creates channels and deletes any message, but cannot post. This is the one place besides the platform audit log where the admin reads content written by dealership members; it still reads no business rows.
+- Deletion is soft (`deleted_at`, `deleted_by`), consistent with §8.6.
+
 ---
 
 ## 3. `vehicle.status`, sold lock, sell as a pair
@@ -467,6 +477,8 @@ Do all three; missing one will be torn apart in defense:
 `/api/v1/**` **must not** be forwarded to ai-service.  
 core **must not** be configured with browser-reachable public Ingress.
 
+**AUTH-08 exception (2026-12-02).** The Gateway blocks the platform admin from every `/api/v1/**` path except `/api/v1/admin`, `/api/v1/me` and `/api/v1/auth`, and now also `/api/v1/community`, so the admin can reach the community as moderator (§2.6; contract [14](14-Backend-API-Contract.md) §12b). Core still decides which community actions the admin may take. The anonymous `/api/v1/public/**` routes include the SHOP-07 share preview.
+
 Gateway responsibility ends here: routing, user-JWT validation, blocking internal, stamping `X-Dealer-Internal` on the outbound proxy only, and rejecting a client-supplied `X-Dealer-Internal` on any non-internal path with **404** (`InternalRouteFilter`). No business writes, no MySQL, no model SDK.
 
 ---
@@ -541,6 +553,7 @@ function mapRole(claims):
 | `DEV_JWT_SECRET` (the only signing-secret variable in every environment) | Local: the gateway and core run configurations. Cloud: app setting referencing Key Vault `JWT-SIGNING-SECRET` | ≥32 UTF-8 bytes; unique per environment, never committed |
 | `ADMIN_USERNAME` / `ADMIN_PASSWORD`, optional `ADMIN_EMAIL` / `ADMIN_PHONE` | dealer-core only. Local: run configuration. Cloud: app settings; password references Key Vault `ADMIN-PASSWORD` | Seeds the platform admin account on first startup; the admin signs in with the username, or the email/phone when set |
 | optional `Google__HostedDomain` | dealer-core. Local: run configuration. Cloud: plain app settings | Restricts Google sign-in to one Workspace domain (§8.5). Empty accepts any verified Google account |
+| `Share__WebOrigin` / `Share__GatewayOrigin` (config `Share:WebOrigin`, `Share:GatewayOrigin`) | dealer-core. Local: `appsettings.json` defaults `http://localhost:5174` and `http://localhost:8080`. E2E stack: `playwright/scripts/e2e-stack.sh` passes the stack's web and gateway ports. Cloud: `deploy/terraform` sets them to the public web origin and the public gateway URL | Absolute links in shared vehicle content (design/21 SHOP-07–09, 14 §4.9): the buyer vehicle page on the web origin, the share preview and photo routes on the gateway origin. Not secrets |
 
 Gateway anonymous permits for sign-in: `POST /api/v1/auth/login`, `POST /api/v1/auth/register`, `POST /api/v1/auth/google`, plus the public `GET /api/v1/catalog/*` and the buyer site's `GET`/`POST /api/v1/public/**` (design/14 §12a; Core checks each public route itself). Every other `/api/v1/**` path needs the bearer JWT. The Gateway is the only external API origin; the catch-all `/api/v1/{**}` route already covers the Google endpoint, so no new route is needed.
 

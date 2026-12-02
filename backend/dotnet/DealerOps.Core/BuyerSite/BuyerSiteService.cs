@@ -44,9 +44,7 @@ public class BuyerSiteService
     /// </summary>
     public PublicInventory Inventory(string dealerRef)
     {
-        var active = _db.Dealers.AsNoTracking().Where(d => d.Active)
-            .Select(d => new { d.Id, d.LegalName }).ToList();
-        var slugs = Dealer.DealerSlug.Assign(active.Select(d => (d.Id, d.LegalName)));
+        var slugs = ActiveDealerSlugs();
         var reference = dealerRef.Trim().ToLowerInvariant();
         var dealerId = slugs.Where(s => s.Value == reference).Select(s => (long?)s.Key).FirstOrDefault()
                        ?? (long.TryParse(reference, out var id) && slugs.ContainsKey(id)
@@ -64,6 +62,17 @@ public class BuyerSiteService
             .ToList();
         return new PublicInventory(dealer.Id, slugs[dealer.Id], dealer.LegalName, dealer.ContactPhone,
             dealer.ContactEmail, dealer.ContactAddress, vehicles);
+    }
+
+    /// <summary>
+    /// The buyer-site URL name of every active dealership, keyed by dealership id
+    /// (<c>/shop/{slug}</c>). Inactive dealerships have none.
+    /// </summary>
+    public Dictionary<long, string> ActiveDealerSlugs()
+    {
+        var active = _db.Dealers.AsNoTracking().Where(d => d.Active)
+            .Select(d => new { d.Id, d.LegalName }).ToList();
+        return Dealer.DealerSlug.Assign(active.Select(d => (d.Id, d.LegalName)));
     }
 
     /// <summary>
@@ -233,15 +242,26 @@ public class BuyerSiteService
               && v.DeletedAt == null
         select new PublicRow { Vehicle = v, Listing = l };
 
+    /// <summary>
+    /// The publicly listed vehicle with the ad that passed its check, or null when the buyer site
+    /// does not show it (SHOP-01 rule). An inactive dealership has no buyer site, so it lists nothing.
+    /// </summary>
+    public (VehicleEntity Vehicle, ListingEntity Listing)? ListedAd(long dealerId, long vehicleId)
+    {
+        if (!_db.Dealers.Any(d => d.Id == dealerId && d.Active)) return null;
+        var row = PublicVehicles(dealerId).FirstOrDefault(x => x.Vehicle.Id == vehicleId);
+        return row == null ? null : (row.Vehicle, row.Listing);
+    }
+
     /// <summary>The publicly listed vehicle, or null when the buyer site no longer shows it.</summary>
-    private VehicleEntity? ListedVehicle(long dealerId, long vehicleId) =>
-        PublicVehicles(dealerId).Where(x => x.Vehicle.Id == vehicleId).Select(x => x.Vehicle).FirstOrDefault();
+    private VehicleEntity? ListedVehicle(long dealerId, long vehicleId) => ListedAd(dealerId, vehicleId)?.Vehicle;
 
     private VehicleEntity RequirePublicVehicle(long dealerId, long vehicleId) =>
         ListedVehicle(dealerId, vehicleId)
         ?? throw new ApiException(ErrorCode.NotFound, "This vehicle is no longer listed.");
 
-    private Dealer.DealerEntity LoadDealer(long dealerId) =>
+    /// <summary>The active dealership; 404 when it is unknown or inactive.</summary>
+    public Dealer.DealerEntity LoadDealer(long dealerId) =>
         _db.Dealers.AsNoTracking().FirstOrDefault(d => d.Id == dealerId && d.Active)
         ?? throw new ApiException(ErrorCode.NotFound, "Not found");
 }

@@ -71,7 +71,11 @@ tags:
   - name: Payments
     description: Dealer.User payment ledger on sold vehicles (design/21 §9, PAY-01–05)
   - name: BuyerSite
-    description: Anonymous buyer site (design/21 §9, SHOP-01–05)
+    description: Anonymous buyer site (design/21 §9, SHOP-01–07)
+  - name: Share
+    description: Dealer.User share content for a listed vehicle (design/21 SHOP-08–10)
+  - name: Community
+    description: Platform-wide dealer community; dealer users post, the platform admin moderates (design/21 §10, COMM-01–10)
   - name: Audit
     description: Record history, dealership audit log and platform audit log
   - name: Assistant
@@ -1763,6 +1767,52 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
 
+  /api/v1/vehicles/{vehicleId}/share:
+    parameters:
+      - $ref: "#/components/parameters/VehicleIdPath"
+    get:
+      tags: [Share]
+      operationId: getVehicleShare
+      summary: Share content for a vehicle the buyer site lists
+      description: |
+        Any bound dealer user (Owner, Manager, Sales); the platform admin → **403**. Unknown, deleted or another
+        dealership's vehicle → **404**. A vehicle the buyer site does not list (in stock, ad `READY`, current check
+        `PASSED`) → **409** `NOT_PASSED`. No list price, VIN, cost or customer data (SHOP-02). Links are built from Core
+        configuration `Share:WebOrigin` and `Share:GatewayOrigin`.
+      responses:
+        "200":
+          description: Share content
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VehicleShare"
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/ShareNotListed" }
+    post:
+      tags: [Share]
+      operationId: recordVehicleShare
+      summary: Record a share action
+      description: |
+        The browser shares; this call records it. Checks in order: vehicle visible (**404**), channel (**400**
+        `VALIDATION`, `fieldErrors.channel` = `Choose a share channel.`), listed (**409** `NOT_PASSED`).
+        Audited as `VEHICLE`/`SHARE` `{channel}` with the caller's dealership.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VehicleShareRecord"
+      responses:
+        "204":
+          description: Recorded
+        "400": { $ref: "#/components/responses/Validation" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/ShareNotListed" }
+
   /api/v1/public/dealers/{dealer}/inventory:
     parameters:
       - name: dealer
@@ -1827,6 +1877,31 @@ paths:
             image/png: { schema: { type: string, format: binary } }
         "404": { $ref: "#/components/responses/NotFound" }
 
+  /api/v1/public/dealers/{dealerId}/vehicles/{vehicleId}/share:
+    parameters:
+      - name: dealerId
+        in: path
+        required: true
+        schema: { type: integer, format: int64 }
+      - $ref: "#/components/parameters/VehicleIdPath"
+    get:
+      tags: [BuyerSite]
+      operationId: getPublicVehicleSharePage
+      summary: Link-preview page for a shared vehicle
+      description: |
+        Anonymous (SHOP-07). A small HTML page with `og:title`, `og:description` (ad title), `og:type`, `og:url`,
+        `og:image` (the photo route, left out without a photo), `twitter:card`, a canonical link and a visible link to
+        the buyer vehicle page `/shop/{slug}/vehicles/{vehicleId}`, and an inline script that moves a browser there.
+        Every value is HTML-encoded. `Cache-Control: public, max-age=300`. No price, VIN, cost or customer data.
+        Unknown or inactive dealership, or an unlisted vehicle → **404**.
+      security: []
+      responses:
+        "200":
+          description: HTML preview page
+          content:
+            text/html: { schema: { type: string } }
+        "404": { $ref: "#/components/responses/NotFound" }
+
   /api/v1/public/dealers/{dealerId}/inquiries:
     parameters:
       - name: dealerId
@@ -1864,6 +1939,133 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+
+  /api/v1/community/channels:
+    get:
+      tags: [Community]
+      operationId: listCommunityChannels
+      summary: Community channels
+      description: Any bound dealer user and the platform admin; an account with no dealership → **403**. Ordered by id.
+      responses:
+        "200":
+          description: Channels
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/CommunityChannel" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      tags: [Community]
+      operationId: createCommunityChannel
+      summary: Create a channel (moderator)
+      description: |
+        Platform admin only; a dealer user → **403**. `name` trimmed, 1–60, unique ignoring case
+        (`A channel with this name already exists.`); `description` trimmed, blank → null, ≤ 200.
+        Errors on `fieldErrors.name` / `fieldErrors.description`. Audited as `COMMUNITY_CHANNEL`/`CREATE` `{name}`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CommunityChannelCreate"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommunityChannel"
+        "400": { $ref: "#/components/responses/Validation" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /api/v1/community/channels/{channelId}/messages:
+    parameters:
+      - name: channelId
+        in: path
+        required: true
+        schema: { type: integer, format: int64 }
+    get:
+      tags: [Community]
+      operationId: listCommunityMessages
+      summary: Messages in a channel, ascending by id
+      description: |
+        Without `afterId`: the latest 100. With `afterId`: messages with a larger id, at most 100 (the page polls every
+        10 seconds). `topic` (matched ignoring case) keeps only the messages under that channel topic; a topic the
+        channel does not list → **400** `Choose one of this channel's topics.` on `fieldErrors.topic` (COMM-10).
+        Deleted messages are never returned. Unknown channel → **404**.
+      parameters:
+        - name: afterId
+          in: query
+          required: false
+          schema: { type: integer, format: int64 }
+        - name: topic
+          in: query
+          required: false
+          schema: { type: string }
+      responses:
+        "200":
+          description: Messages
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/CommunityMessage" }
+        "400": { $ref: "#/components/responses/Validation" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    post:
+      tags: [Community]
+      operationId: postCommunityMessage
+      summary: Post a message
+      description: |
+        Bound dealer users only; the platform admin → **403** `Only dealership members can post in the community.`
+        `body` trimmed, 1–2000, text only (`fieldErrors.body`). The author's display name, dealership name and
+        dealership role are stored as at posting time. `topic` is required in a channel with topics
+        (`Choose a topic.`); a topic the channel does not list, or any topic in a free-text channel →
+        `Choose one of this channel's topics.`; both on `fieldErrors.topic` (COMM-10). Audited as
+        `COMMUNITY_MESSAGE`/`CREATE` `{channelId, topic?}` (never the body). Unknown channel → **404**.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CommunityMessageCreate"
+      responses:
+        "201":
+          description: Posted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommunityMessage"
+        "400": { $ref: "#/components/responses/Validation" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/v1/community/messages/{messageId}:
+    parameters:
+      - name: messageId
+        in: path
+        required: true
+        schema: { type: integer, format: int64 }
+    delete:
+      tags: [Community]
+      operationId: deleteCommunityMessage
+      summary: Delete a message (author or moderator)
+      description: |
+        The author or the platform admin; anyone else → **403** `Only the author or a moderator can delete this message.`
+        Soft delete. Unknown or already deleted → **404**. Audited as `COMMUNITY_MESSAGE`/`DELETE`
+        `{channelId, moderator}` with the message's dealership.
+      responses:
+        "204":
+          description: Deleted
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
 
   /api/v1/vehicles/{vehicleId}/photos:
     parameters:
@@ -3196,6 +3398,15 @@ components:
             message: Request is invalid.
             fieldErrors:
               vin: must not be blank
+    ShareNotListed:
+      description: The buyer site does not list this vehicle, so it cannot be shared. code=`NOT_PASSED`
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            code: NOT_PASSED
+            message: Only a vehicle listed on the buyer site can be shared. Mark its ad Ready with a passed check first.
     VersionConflict:
       description: Request `version` does not match the current row. code=`VERSION_CONFLICT`
       content:
@@ -3320,7 +3531,7 @@ components:
         | VEHICLE_ALREADY_LINKED | 409 | Vehicle already linked to a customer |
         | SOLD_LOCKED | 409 | Sold purchase edit, sell again, unlink a sold vehicle, or delete the buyer of a sold vehicle |
         | CHECK_STALE | 409 | Check is stale on Ready/Export |
-        | NOT_PASSED | 409 | Check is not Passed on Ready/Export |
+        | NOT_PASSED | 409 | Check is not Passed on Ready/Export, or share of a vehicle the buyer site does not list |
         | UNSUPPORTED_MEDIA_TYPE | 415 | Request body is not `application/json`, or an uploaded photo is not JPEG/PNG |
         | INTERNAL_ERROR | 500 | Unexpected server error, or Google/Firebase signing keys unreachable; details are logged server-side only |
         | AI_UNAVAILABLE | 502 | Ad-check AI failed/timed out (check row already written) |
@@ -3431,12 +3642,12 @@ components:
 
     AuditEntityType:
       type: string
-      enum: [VEHICLE, CUSTOMER, CUSTOMER_VEHICLE, LISTING, DEALER, MEMBERSHIP, LEAD, WORK_ORDER, VEHICLE_PHOTO, APP_USER, RULE_OVERRIDE]
+      enum: [VEHICLE, CUSTOMER, CUSTOMER_VEHICLE, LISTING, DEALER, MEMBERSHIP, LEAD, WORK_ORDER, VEHICLE_PHOTO, APP_USER, RULE_OVERRIDE, COMMUNITY_CHANNEL, COMMUNITY_MESSAGE]
 
     AuditAction:
       type: string
-      enum: [CREATE, UPDATE, SELL, LINK, UNLINK, NOTE, DELETE, LOGIN, LOGIN_FAILED, CHECK, EXPORT]
-      description: "`LOGIN`/`LOGIN_FAILED` are sign-in attempts on `APP_USER`; `CHECK` (compliance check) and `EXPORT` (TXT export) are on `LISTING`."
+      enum: [CREATE, UPDATE, SELL, LINK, UNLINK, NOTE, DELETE, LOGIN, LOGIN_FAILED, CHECK, EXPORT, SHARE]
+      description: "`LOGIN`/`LOGIN_FAILED` are sign-in attempts on `APP_USER`; `CHECK` (compliance check) and `EXPORT` (TXT export) are on `LISTING`; `SHARE` (share action, SHOP-10) is on `VEHICLE`."
 
     AssistantCardKind:
       type: string
@@ -3847,6 +4058,7 @@ components:
         - status
         - openWorkOrders
         - leadCount
+        - listedOnBuyerSite
         - version
       properties:
         id:
@@ -3943,6 +4155,9 @@ components:
         leadCount:
           type: integer
           description: Number of the vehicle's leads in any stage (CR D-11)
+        listedOnBuyerSite:
+          type: boolean
+          description: True while the buyer site lists the vehicle (SHOP-01 rule); the DMS shows Share only then (SHOP-08)
         version:
           type: integer
           format: int64
@@ -4181,6 +4396,63 @@ components:
               doneCount: { type: integer }
               settledCost: { type: number }
 
+    VehicleShare:
+      type: object
+      required: [vehicleId, dealerId, title, caption, pageUrl, shareUrl]
+      properties:
+        vehicleId: { type: integer, format: int64 }
+        dealerId: { type: integer, format: int64 }
+        title: { type: string, description: "`{modelYear} {make} {model}`", example: 2021 Toyota RAV4 }
+        caption: { type: string, description: "Ad title, then `{title} at {dealer legal name}`, then `pageUrl`, one per line" }
+        pageUrl: { type: string, description: "Buyer vehicle page `{Share:WebOrigin}/shop/{slug}/vehicles/{id}`" }
+        shareUrl: { type: string, description: "Link-preview route `{Share:GatewayOrigin}/api/v1/public/dealers/{dealerId}/vehicles/{id}/share`" }
+        photoUrl: { type: string, nullable: true, description: Public photo route; null when the vehicle has no photo }
+    VehicleShareRecord:
+      type: object
+      required: [channel]
+      properties:
+        channel:
+          type: string
+          enum: [FACEBOOK, INSTAGRAM, COPY_LINK, DOWNLOAD_PHOTO]
+    CommunityChannel:
+      type: object
+      required: [id, name, description, topics]
+      properties:
+        id: { type: integer, format: int64 }
+        name: { type: string, maxLength: 60 }
+        description: { type: string, nullable: true, maxLength: 200 }
+        topics:
+          type: array
+          items: { type: string }
+          description: Topics a post must choose from, in display order; empty for a free-text channel (COMM-10)
+    CommunityChannelCreate:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, maxLength: 60 }
+        description: { type: string, nullable: true, maxLength: 200 }
+    CommunityMessage:
+      type: object
+      required: [id, channelId, topic, authorUsername, authorDisplayName, dealerId, dealerName, dealerRole, dealerHasLogo, body, createdAt, mine]
+      properties:
+        id: { type: integer, format: int64 }
+        channelId: { type: integer, format: int64 }
+        topic: { type: string, nullable: true, description: The channel topic the message was posted under; null in a free-text channel }
+        authorUsername: { type: string }
+        authorDisplayName: { type: string, description: Display name at posting time (the username when none) }
+        dealerId: { type: integer, format: int64, description: "The author's dealership at posting time" }
+        dealerName: { type: string, description: "The dealership's legal name at posting time" }
+        dealerRole: { $ref: "#/components/schemas/DealerRole" }
+        dealerHasLogo: { type: boolean, description: "True when the dealership is active and has a logo now, served by GET /api/v1/public/dealers/{dealerId}/logo; not a snapshot" }
+        body: { type: string, maxLength: 2000 }
+        createdAt: { type: string, format: date-time }
+        mine: { type: boolean, description: True when the caller is the author }
+    CommunityMessageCreate:
+      type: object
+      required: [body]
+      properties:
+        body: { type: string, maxLength: 2000 }
+        topic: { type: string, nullable: true, description: "One of the channel's topics; required in a channel with topics" }
     PublicInventory:
       type: object
       required: [dealerId, slug, legalName, contactPhone, contactEmail, contactAddress, vehicles]

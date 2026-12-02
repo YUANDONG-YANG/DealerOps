@@ -23,16 +23,19 @@ public class VehicleService
     private readonly ILogger<VehicleService> _logger;
     private readonly DealerOps.Core.Notifications.NotificationService _notifications;
     private readonly DealerOps.Core.Catalog.VehicleCatalogService _catalog;
+    private readonly DealerOps.Core.BuyerSite.BuyerSiteService _buyerSite;
 
     public VehicleService(AppDbContext db, IAuditService audit, ILogger<VehicleService> logger,
         DealerOps.Core.Notifications.NotificationService notifications,
-        DealerOps.Core.Catalog.VehicleCatalogService catalog)
+        DealerOps.Core.Catalog.VehicleCatalogService catalog,
+        DealerOps.Core.BuyerSite.BuyerSiteService buyerSite)
     {
         _db = db;
         _audit = audit;
         _logger = logger;
         _notifications = notifications;
         _catalog = catalog;
+        _buyerSite = buyerSite;
     }
 
     /// <summary>
@@ -789,6 +792,8 @@ public class VehicleService
             CountOpenWorkOrders(vehicle),
             // Every lead on the vehicle, open or closed (D-11).
             _db.Leads.Count(l => l.VehicleId == vehicle.Id && l.DealerId == dealerId),
+            // The buyer site's own listing rule (SHOP-01), so the DMS and /shop never disagree.
+            dealerId is { } owner && _buyerSite.ListedAd(owner, vehicle.Id) != null,
             vehicle.Version);
     }
 

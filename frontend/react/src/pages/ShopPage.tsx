@@ -35,9 +35,9 @@ const AD_TOKEN = /(\$\d[\d,]*(?:\.\d{2})?)|([\w.+-]+@[\w-]+(?:\.[\w-]+)+)|(\+?\d
 
 /** Mail subject and body prefilled with the ad the buyer is looking at. */
 function mailtoFor(email: string, v?: PublicVehicle): string {
-  const subject = v ? `Question about the ${v.modelYear} ${v.make} ${v.model}` : 'Question about your vehicles';
+  const subject = v ? `Question about the ${vehicleName(v)}` : 'Question about your vehicles';
   const body = v
-    ? `Hello,\n\nI am interested in this vehicle:\n${v.title}\n${v.modelYear} ${v.make} ${v.model} · ${vehicleFacts(v)}\n${window.location.href}\n\n`
+    ? `Hello,\n\nI am interested in this vehicle:\n${v.title}\n${vehicleName(v)} · ${vehicleFacts(v)}\n${window.location.href}\n\n`
     : `Hello,\n\n${window.location.href}\n\n`;
   return `mailto:${email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 }
@@ -45,7 +45,7 @@ function mailtoFor(email: string, v?: PublicVehicle): string {
 /** Opens the device's messaging app with the number and a first line about the ad. */
 function smsFor(phone: string, v?: PublicVehicle): string {
   const number = phone.replace(/[^\d+]/g, '');
-  const text = v ? `Hi, I am interested in the ${v.modelYear} ${v.make} ${v.model}: ${v.title}` : 'Hi, I have a question about your vehicles.';
+  const text = v ? `Hi, I am interested in the ${vehicleName(v)}: ${v.title}` : 'Hi, I have a question about your vehicles.';
   return `sms:${number}?&body=${encodeURIComponent(text)}`;
 }
 
@@ -80,13 +80,46 @@ function ShopHeader() {
   );
 }
 
-/** Buyer site: /shop lists dealerships, /shop/:dealer (the dealership's slug) shows its listed vehicles. */
+function vehicleName(v: PublicVehicle): string {
+  return `${v.modelYear} ${v.make} ${v.model}`;
+}
+
+/** One listed vehicle; the dealership page links each card to its own page (`detailsTo`). */
+function VehicleCard({ vehicle: v, detailsTo, onAsk }: { vehicle: PublicVehicle; detailsTo?: string; onAsk: () => void }) {
+  return (
+    <article className="card landing-card shop-card" aria-label={vehicleName(v)}>
+      {v.photoUrl && <img src={v.photoUrl} alt={vehicleName(v)} loading="lazy"
+        style={{ width: '100%', aspectRatio: '4 / 3', objectFit: 'cover', borderRadius: 6 }} />}
+      <h3><AdText text={v.title} vehicle={v} /></h3>
+      <div className="muted">{vehicleName(v)}</div>
+      <div className="muted" style={{ fontSize: 13 }}>{vehicleFacts(v)}</div>
+      <p style={{ whiteSpace: 'pre-line' }}><AdText text={v.body} vehicle={v} /></p>
+      {detailsTo && <Link to={detailsTo} className="btn">View details</Link>}
+      <button className="btn btn-primary" onClick={onAsk}>Ask about this vehicle</button>
+    </article>
+  );
+}
+
+/** Address, phone and e-mail of the dealership, with text and mail links. */
+function DealerContact({ inventory }: { inventory: PublicInventory }) {
+  return (
+    <p className="muted">
+      {inventory.contactAddress} · <a href={smsFor(inventory.contactPhone)} title="Send a text message">{inventory.contactPhone}</a>
+      {' · '}<a href={mailtoFor(inventory.contactEmail)}>{inventory.contactEmail}</a>
+    </p>
+  );
+}
+
+/**
+ * Buyer site: /shop lists dealerships, /shop/:dealer (the dealership's slug) shows its listed vehicles,
+ * and /shop/:dealer/vehicles/:vehicleId shows one of them (the page a shared link opens).
+ */
 export default function ShopPage() {
-  const { dealer } = useParams();
+  const { dealer, vehicleId } = useParams();
   return (
     <div className="landing">
       <ShopHeader />
-      {dealer ? <DealerInventory dealer={dealer} /> : <DealerDirectory />}
+      {dealer ? <DealerInventory dealer={dealer} vehicleId={vehicleId} /> : <DealerDirectory />}
     </div>
   );
 }
@@ -142,7 +175,7 @@ function DealerDirectory() {
   );
 }
 
-function DealerInventory({ dealer }: { dealer: string }) {
+function DealerInventory({ dealer, vehicleId }: { dealer: string; vehicleId?: string }) {
   const navigate = useNavigate();
   const [inventory, setInventory] = useState<PublicInventory | null>(null);
   const [loading, setLoading] = useState(true);
@@ -163,20 +196,28 @@ function DealerInventory({ dealer }: { dealer: string }) {
         if (!active) return;
         setInventory(data);
         // An id link (the dashboard and ad page know only the id) or an old name settles on the slug.
-        if (dealer !== data.slug) navigate(`/shop/${encodeURIComponent(data.slug)}`, { replace: true });
+        if (dealer !== data.slug) {
+          const suffix = vehicleId ? `/vehicles/${encodeURIComponent(vehicleId)}` : '';
+          navigate(`/shop/${encodeURIComponent(data.slug)}${suffix}`, { replace: true });
+        }
       })
       .catch(e => { if (active) setError(describeError(e, 'load this dealership')); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [dealer, navigate]);
+  }, [dealer, vehicleId, navigate]);
 
   // Every word must match the year, make or model, so "2021 civic" narrows to that vehicle.
   const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const vehicles = (inventory?.vehicles ?? []).filter(v => {
-    const text = `${v.modelYear} ${v.make} ${v.model}`.toLowerCase();
+    const text = vehicleName(v).toLowerCase();
     return words.every(w => text.includes(w));
   });
   const messageLeft = INQUIRY_MESSAGE_MAX - form.message.length;
+  const shown = vehicleId ? inventory?.vehicles.find(v => String(v.vehicleId) === vehicleId) : undefined;
+  const dealerPath = inventory ? `/shop/${encodeURIComponent(inventory.slug)}` : '';
+  const thanks = sentFor && inventory && (
+    <p className="success-text" role="status">Thanks. {inventory.legalName} received your question about the {sentFor} and will contact you.</p>
+  );
 
   function openInquiry(vehicle: PublicVehicle) {
     setAsking(vehicle);
@@ -193,7 +234,7 @@ function DealerInventory({ dealer }: { dealer: string }) {
     try {
       const { message, ...contact } = form;
       await buyerSiteApi.inquire(inventory.dealerId, { vehicleId: asking.vehicleId, contact, message });
-      setSentFor(`${asking.modelYear} ${asking.make} ${asking.model}`);
+      setSentFor(vehicleName(asking));
       setForm(EMPTY_INQUIRY);
       setAsking(null);
     } catch (err) {
@@ -207,42 +248,52 @@ function DealerInventory({ dealer }: { dealer: string }) {
 
   return (
     <section className="landing-section">
-      <Link to="/shop" className="btn" style={{ marginBottom: 16 }}>← Back to dealerships</Link>
+      {vehicleId && inventory
+        ? <Link to={dealerPath} className="btn" style={{ marginBottom: 16 }}>← All vehicles from {inventory.legalName}</Link>
+        : <Link to="/shop" className="btn" style={{ marginBottom: 16 }}>← Back to dealerships</Link>}
       <PageState loading={loading} error={error} loadingText="Loading vehicles…">
         {inventory && (
           <>
-            <h1>{inventory.legalName}</h1>
-            <p className="muted">
-              {inventory.contactAddress} · <a href={smsFor(inventory.contactPhone)} title="Send a text message">{inventory.contactPhone}</a>
-              {' · '}<a href={mailtoFor(inventory.contactEmail)}>{inventory.contactEmail}</a>
-            </p>
-            <div className="dealer-card-stats dealer-page-stats">
-              <div><strong>{inventory.vehicles.length.toLocaleString('en-CA')}</strong><span>Vehicles listed</span></div>
-            </div>
-            {sentFor && <p className="success-text" role="status">Thanks. {inventory.legalName} received your question about the {sentFor} and will contact you.</p>}
-            {inventory.vehicles.length > 0 && (
-              <input type="search" className="input" aria-label="Search this dealership's vehicles"
-                placeholder="Search by make, model or year" value={query} onChange={e => setQuery(e.target.value)}
-                style={{ maxWidth: 360, margin: '8px 0 16px' }} />
-            )}
-            {inventory.vehicles.length === 0 ? (
-              <div className="state">No vehicles are listed right now.</div>
-            ) : vehicles.length === 0 ? (
-              <div className="state">No vehicles match your search.</div>
+            {vehicleId ? (
+              shown ? (
+                <>
+                  <h1>{vehicleName(shown)}</h1>
+                  <p><strong>{inventory.legalName}</strong></p>
+                  <DealerContact inventory={inventory} />
+                  {thanks}
+                  <div style={{ maxWidth: 640 }}>
+                    <VehicleCard vehicle={shown} onAsk={() => openInquiry(shown)} />
+                  </div>
+                </>
+              ) : (
+                <div className="state">This vehicle is no longer listed.</div>
+              )
             ) : (
-              <div className="landing-grid">
-                {vehicles.map(v => (
-                  <article key={v.vehicleId} className="card landing-card shop-card" aria-label={`${v.modelYear} ${v.make} ${v.model}`}>
-                    {v.photoUrl && <img src={v.photoUrl} alt={`${v.modelYear} ${v.make} ${v.model}`} loading="lazy"
-                      style={{ width: '100%', aspectRatio: '4 / 3', objectFit: 'cover', borderRadius: 6 }} />}
-                    <h3><AdText text={v.title} vehicle={v} /></h3>
-                    <div className="muted">{v.modelYear} {v.make} {v.model}</div>
-                    <div className="muted" style={{ fontSize: 13 }}>{vehicleFacts(v)}</div>
-                    <p style={{ whiteSpace: 'pre-line' }}><AdText text={v.body} vehicle={v} /></p>
-                    <button className="btn btn-primary" onClick={() => openInquiry(v)}>Ask about this vehicle</button>
-                  </article>
-                ))}
-              </div>
+              <>
+                <h1>{inventory.legalName}</h1>
+                <DealerContact inventory={inventory} />
+                <div className="dealer-card-stats dealer-page-stats">
+                  <div><strong>{inventory.vehicles.length.toLocaleString('en-CA')}</strong><span>Vehicles listed</span></div>
+                </div>
+                {thanks}
+                {inventory.vehicles.length > 0 && (
+                  <input type="search" className="input" aria-label="Search this dealership's vehicles"
+                    placeholder="Search by make, model or year" value={query} onChange={e => setQuery(e.target.value)}
+                    style={{ maxWidth: 360, margin: '8px 0 16px' }} />
+                )}
+                {inventory.vehicles.length === 0 ? (
+                  <div className="state">No vehicles are listed right now.</div>
+                ) : vehicles.length === 0 ? (
+                  <div className="state">No vehicles match your search.</div>
+                ) : (
+                  <div className="landing-grid">
+                    {vehicles.map(v => (
+                      <VehicleCard key={v.vehicleId} vehicle={v} detailsTo={`${dealerPath}/vehicles/${v.vehicleId}`}
+                        onAsk={() => openInquiry(v)} />
+                    ))}
+                  </div>
+                )}
+              </>
             )}
             <p className="muted" style={{ fontSize: 12, marginTop: 16 }}>
               Listings are published by the dealership. Confirm the price, condition and all disclosures with the
@@ -255,7 +306,7 @@ function DealerInventory({ dealer }: { dealer: string }) {
       <FormDrawer title="Ask about this vehicle" open={asking != null} onClose={() => setAsking(null)}>
         {asking && (
           <form onSubmit={send}>
-            <p><strong>{asking.modelYear} {asking.make} {asking.model}</strong></p>
+            <p><strong>{vehicleName(asking)}</strong></p>
             {INQUIRY_FIELDS.map(f => (
               <div className="form-item" key={f.key}>
                 <label className="form-label form-required" htmlFor={`inquiry-${f.key}`}>{f.label}</label>

@@ -361,9 +361,12 @@ resource "azurerm_linux_web_app" "core" {
       Kestrel__Endpoints__Http__Url = local.kestrel_url
       ConnectionStrings__Default    = "@Microsoft.KeyVault(SecretUri=${azurerm_key_vault_secret.mysql_connection_string.versionless_id})"
       AiService__BaseUrl            = local.ai_internal_url
-      EnableSwagger                 = "true"
-      AiService__InternalToken      = "@Microsoft.KeyVault(SecretUri=${azurerm_key_vault_secret.internal_token.versionless_id})"
-      Jwt__DevSecret                = "@Microsoft.KeyVault(SecretUri=${azurerm_key_vault_secret.jwt_signing_secret.versionless_id})"
+      # Absolute links in shared vehicle posts (SHOP-07): the buyer page and the public preview route.
+      Share__WebOrigin         = local.web_public_origin
+      Share__GatewayOrigin     = local.gateway_public_url
+      EnableSwagger            = "true"
+      AiService__InternalToken = "@Microsoft.KeyVault(SecretUri=${azurerm_key_vault_secret.internal_token.versionless_id})"
+      Jwt__DevSecret           = "@Microsoft.KeyVault(SecretUri=${azurerm_key_vault_secret.jwt_signing_secret.versionless_id})"
     },
     local.seed_platform_admin ? {
       ADMIN_USERNAME = var.admin_username

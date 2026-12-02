@@ -14,7 +14,7 @@
 - Status: **current (v6 acceptance)**
 - **Conflict order (do not reverse):** course PPT hard items > spec PDF fields and enums > [IMPLEMENTATION-BRIEF.md](IMPLEMENTATION-BRIEF.md) / [00-Current-Development-Design.md](00-Current-Development-Design.md) > [15-Data-Auth-and-Gateway.md](15-Data-Auth-and-Gateway.md) / [14-Backend-API-Contract.md](14-Backend-API-Contract.md) / [13-Frontend-Engineering.md](13-Frontend-Engineering.md) > **this document**
 - This document is **use cases and live scripts**. **It does not change the contract**: paths, HTTP, error codes, five states, tenant, and fields follow 14 / 15 / the spec; routes and English copy follow 13. On contradiction, decide in the order above; do not invent new DTOs / routes / error codes here.
-- Extension scenarios are documented in [21-Feature-Extensions.md](21-Feature-Extensions.md) EXT-01–EXT-19: VIN decode, leads, work orders, email/phone registration and sign-in, and Image Studio, plus listing details, payments and bill of sale, reports and dashboard, the buyer site, membership roles, and audit and sales-restriction scenarios (EXT-11–EXT-19 in design/21). These are manual acceptance scripts, not authorization to write test code.
+- Extension scenarios are documented in [21-Feature-Extensions.md](21-Feature-Extensions.md) EXT-01–EXT-22: VIN decode, leads, work orders, email/phone registration and sign-in, and Image Studio, plus listing details, payments and bill of sale, reports and dashboard, the buyer site, membership roles, audit and sales-restriction scenarios (EXT-11–EXT-19 in design/21), and vehicle sharing and the dealer community (EXT-20–EXT-22 in design/21 §10). These are manual acceptance scripts, not authorization to write test code.
 - Out of scope: tickets, consumer buyer site, standalone Audit page, KPI, CSV import, and forgot password. The assistant only reuses the GitHub component and is read-only.
 - **Local-only cannot pass Sprint 2 / Sprint 3 (Review 2 / Review 3) acceptance.** Sprint 1 may explain architecture and four-repo builds on a local machine; S2/S3 must be a **cloud demo** (password sign-in → Gateway → business → real AI on Azure). See section 5.
 
@@ -174,7 +174,7 @@ Align [08](08-DevOps-and-Implementation.md) Sprint definition of done and [11](1
 
 ---
 
-## 5a. Extension cases EXT-01–EXT-19 ([21](21-Feature-Extensions.md))
+## 5a. Extension cases EXT-01–EXT-22 ([21](21-Feature-Extensions.md))
 
 Manual checks through the gateway (local or cloud). Ids and codes follow [14](14-Backend-API-Contract.md).
 
@@ -192,6 +192,8 @@ Manual checks through the gateway (local or cloud). Ids and codes follow [14](14
 | **EXT-10** Photo isolation and delete | Staff B `GET /api/v1/vehicles/{A's id}/photos/{photoId}/content`; Staff A deletes a photo | B → 404; after delete the thumbnail disappears and its content → 404; admin on any photo URL → 403 |
 
 EXT-11–EXT-19 (listing details, payments and bill of sale, reports and dashboard, buyer site, buyer-site limits, owner, manager and sales, audit logs, sign-in audit, sales restrictions) are listed in [21](21-Feature-Extensions.md) §9 Acceptance. They are also automated in `playwright/tests/api/` (`vehicle-details-payments`, `reports`, `buyer-site`) and `playwright/tests/ui/` (`dms-details-payments`, `dashboard-reports`, `shop-disclaimer`); the buyer-site cases that need a passed check skip when the AI service is down.
+
+EXT-20–EXT-22 (vehicle sharing and the dealer community) are listed in [21](21-Feature-Extensions.md) §10 and automated in `playwright/tests/api/` (`vehicle-share`, `community`) and `playwright/tests/ui/` (`vehicle-share`, `community`); the share cases that need a listed vehicle skip when the AI service is down.
 
 ---
 
@@ -212,6 +214,6 @@ EXT-11–EXT-19 (listing details, payments and bill of sale, reports and dashboa
 | Backend extras BE-13–BE-16 | 4 | S1 leans BE-14; S3 leans BE-13/16 |
 | Frontend FE-01–FE-10 | 10 | S3 guards, five pages and the assistant widget; S2 at least `/login`+`/dms`+`/ads` four states |
 
-| Extension cases EXT-01–EXT-19 | 19 | Manual, after design/21 lands (EXT-11–19 in design/21 §9; EXT-11–16 also automated in Playwright) |
+| Extension cases EXT-01–EXT-22 | 22 | Manual, after design/21 lands (EXT-11–19 in design/21 §9; EXT-11–16 also automated in Playwright) |
 
 **26 use cases total** (16 backend + 10 frontend), plus 6 classroom scripts and 19 extension cases. The focused manual checks in requirements/analysis/06 (AT-24–28) reuse these flows and are not new implementation features.

@@ -5,17 +5,19 @@ using Microsoft.Net.Http.Headers;
 
 namespace DealerOps.Core.BuyerSite;
 
-/// <summary>Anonymous buyer site: a dealership's listed vehicles and the inquiry form.</summary>
+/// <summary>Anonymous buyer site: a dealership's listed vehicles, their share pages, and the inquiry form.</summary>
 [ApiController]
 [Route("api/v1/public/dealers")]
 [AllowAnonymous]
 public class BuyerSiteController : ControllerBase
 {
     private readonly BuyerSiteService _service;
+    private readonly VehicleShareService _share;
 
-    public BuyerSiteController(BuyerSiteService service)
+    public BuyerSiteController(BuyerSiteService service, VehicleShareService share)
     {
         _service = service;
+        _share = share;
     }
 
     /// <summary>
@@ -45,6 +47,19 @@ public class BuyerSiteController : ControllerBase
         var (data, contentType) = _service.Photo(dealerId, vehicleId);
         Response.Headers[HeaderNames.CacheControl] = "public, max-age=300";
         return File(data, contentType);
+    }
+
+    /// <summary>
+    /// The share page of a publicly listed vehicle (SHOP-08): an HTML document whose Open Graph tags
+    /// social crawlers read and whose script sends browsers on to the buyer-site vehicle page.
+    /// Cacheable for five minutes. 404 when the dealership is inactive or the vehicle is not listed.
+    /// </summary>
+    [HttpGet("{dealerId:long}/vehicles/{vehicleId:long}/share")]
+    public IActionResult Share(long dealerId, long vehicleId)
+    {
+        var html = _share.Page(dealerId, vehicleId);
+        Response.Headers[HeaderNames.CacheControl] = "public, max-age=300";
+        return Content(html, "text/html; charset=utf-8");
     }
 
     /// <summary>

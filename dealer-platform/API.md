@@ -62,6 +62,11 @@ There is no `DELETE /admin/dealers/{id}`. Platform.Admin may call only `/api/v1/
 | POST | `/api/v1/listings/{id}/checks` | Blocked=200; AI down=502 |
 | POST | `/api/v1/listings/{id}/ready` | 409 `CHECK_STALE` / `NOT_PASSED` |
 | POST | `/api/v1/listings/{id}/exports` | `text/plain` |
+| GET POST | `/api/v1/vehicles/{id}/share` | GET: public share links and caption of a listed vehicle; POST `{channel}` records a `VEHICLE`/`SHARE` audit row (204); not listed → **409** `NOT_PASSED` (SHOP-08–10) |
+| GET | `/api/v1/public/dealers/{dealerId}/vehicles/{vehicleId}/share` | anonymous `text/html` Open Graph preview that sends browsers to the buyer page (SHOP-07) |
+| GET POST | `/api/v1/community/channels` | any bound member and the admin read; only the admin creates (COMM-01, COMM-02) |
+| GET POST | `/api/v1/community/channels/{id}/messages` | `?afterId=` for polling; only dealership members post (COMM-03, COMM-04) |
+| DELETE | `/api/v1/community/messages/{id}` | the author or the admin; **204** (COMM-05) |
 | GET | `/api/v1/audit?entityType=&entityId=` | this dealership only |
 | POST | `/api/v1/assistant/ask` | `{text}`; does not write business tables |
 | GET | `/api/v1/members` | Active members of this dealership, for the lead/work-order assignee pickers and the Team page. Role-dependent payload: an `OWNER` or `MANAGER` gets the full record (`source`, `dealerRole`, `phone`, `joinedAt`), any other member gets `username` and `displayName` only — 14 §5.6 |

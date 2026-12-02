@@ -460,7 +460,8 @@ test.describe('admin member management', () => {
     await page.goto('/admin');
     await expect(page.getByRole('heading', { name: 'Admin', exact: true })).toBeVisible({ timeout: 30_000 });
     const menu = page.locator('.side-menu');
-    await expect(menu.getByRole('link')).toHaveText(['Admin']);
+    // The dealer community is platform-wide and moderated by the admin (COMM-05); it is no business entry point.
+    await expect(menu.getByRole('link')).toHaveText(['Admin', 'Community']);
     for (const path of ['/dms', '/crm', '/leads', '/ads', '/team']) {
       await expect(page.locator(`a[href="${path}"]`)).toHaveCount(0);
     }
@@ -469,7 +470,8 @@ test.describe('admin member management', () => {
       await expect(page.getByRole('button', { name })).toHaveCount(0);
     }
     await page.getByRole('button', { name: 'Members', exact: true }).click();
-    await expect(menu.getByRole('link')).toHaveText(['Admin']);
+    // The dealer community is platform-wide and moderated by the admin (COMM-05); it is no business entry point.
+    await expect(menu.getByRole('link')).toHaveText(['Admin', 'Community']);
     for (const name of [/^DMS$/, /^CRM$/, /ad compliance/i, /vehicle/i, /customer/i]) {
       await expect(page.getByRole('link', { name })).toHaveCount(0);
       await expect(page.getByRole('button', { name })).toHaveCount(0);

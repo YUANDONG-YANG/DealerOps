@@ -213,10 +213,13 @@ export class Api {
 /**
  * Saves a compliant cash ad for a 2020 AS_IS vehicle, runs the real check and, when it passes,
  * marks the ad ready so the vehicle appears on the buyer site. Returns the check's HTTP status;
- * a 502 means the AI provider was unavailable and nothing was marked ready.
+ * a 502 means the AI provider was unavailable and nothing was marked ready. The ad carries the
+ * given dealership's identity, E2E Motors by default.
  */
-export async function publishAd(api: Api, v: Vehicle) {
-  const dealer = env.dealerA;
+export async function publishAd(
+  api: Api, v: Vehicle,
+  dealer: { legalName: string; contactPhone: string; contactEmail: string; contactAddress: string } = env.dealerA,
+) {
   const listing = await api.saveListing(v.id, {
     title: `Used ${v.modelYear} ${v.make} ${v.model}`,
     body: `Used ${v.modelYear} ${v.make} ${v.model}, sold as-is. Price $16,995 plus HST and licensing. `

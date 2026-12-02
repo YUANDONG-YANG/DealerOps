@@ -118,7 +118,9 @@ start() {
   create_db || { say "could not create database $STACK_DB_NAME"; return 1; }
   build || return 1
   spawn core "$STACK/build/Core" \
-    "Kestrel__Endpoints__Http__Url=http://0.0.0.0:$STACK_CORE_PORT" dotnet DealerOps.Core.dll
+    "Kestrel__Endpoints__Http__Url=http://0.0.0.0:$STACK_CORE_PORT" \
+    "Share__WebOrigin=http://localhost:$STACK_WEB_PORT" "Share__GatewayOrigin=http://localhost:$STACK_GATEWAY_PORT" \
+    dotnet DealerOps.Core.dll
   spawn gateway "$STACK/build/Gateway" \
     "GATEWAY_PORT=$STACK_GATEWAY_PORT" "CORE_URL=http://127.0.0.1:$STACK_CORE_PORT" \
     "CORS_ALLOWED_ORIGIN=http://localhost:$STACK_WEB_PORT" dotnet DealerOps.Gateway.dll

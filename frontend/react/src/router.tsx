@@ -27,6 +27,7 @@ import DashboardPage from './pages/DashboardPage';
 import BillOfSalePage from './pages/BillOfSalePage';
 import ShopPage from './pages/ShopPage';
 import DisclaimerPage from './pages/DisclaimerPage';
+import CommunityPage from './pages/CommunityPage';
 
 /** The profile is loaded once per signed-in session, not on every navigation. */
 let profileRequest: { token: string; profile: Promise<Profile> } | null = null;
@@ -138,10 +139,12 @@ export default function AppRoutes() {
       <Route path="/disclaimer" element={<DisclaimerPage />} />
       <Route path="/shop" element={<ShopPage />} />
       <Route path="/shop/:dealer" element={<ShopPage />} />
+      <Route path="/shop/:dealer/vehicles/:vehicleId" element={<ShopPage />} />
 
       <Route element={<AuthGuard />}>
         {/* Both roles, once the account has business access. */}
         <Route path="/profile" element={<ProfilePage />} />
+        <Route path="/community" element={<CommunityPage />} />
         <Route element={<AdminGuard />}>
           <Route path="/admin" element={<AdminPage />} />
         </Route>

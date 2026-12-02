@@ -219,6 +219,8 @@ builder.Services.AddScoped<LeadService>();
 builder.Services.AddScoped<WorkOrderService>();
 builder.Services.AddScoped<VehiclePaymentService>();
 builder.Services.AddScoped<BuyerSiteService>();
+builder.Services.AddScoped<VehicleShareService>();
+builder.Services.AddScoped<DealerOps.Core.Community.CommunityService>();
 builder.Services.AddScoped<ListingService>();
 // AuditController reads the audit trail through AuditService.List, which is not on
 // IAuditService, so the concrete type is registered and the interface resolves to the
@@ -529,6 +531,40 @@ using (var scope = app.Services.CreateScope())
             CONSTRAINT fk_vehicle_payment_dealer FOREIGN KEY (dealer_id) REFERENCES dealer (id),
             CONSTRAINT fk_vehicle_payment_vehicle FOREIGN KEY (vehicle_id) REFERENCES vehicle (id)
         )");
+    // Dealer community (COMM-02, COMM-09): platform-wide, so neither table carries a tenant filter.
+    EnsureTable(db, @"
+        CREATE TABLE IF NOT EXISTS community_channel (
+            id BIGINT PRIMARY KEY AUTO_INCREMENT,
+            name VARCHAR(60) NOT NULL,
+            description VARCHAR(200) NULL,
+            topics VARCHAR(255) NULL,
+            created_by VARCHAR(64) NOT NULL,
+            created_at DATETIME(6) NOT NULL,
+            UNIQUE KEY uk_community_channel_name (name)
+        )");
+    EnsureTable(db, @"
+        CREATE TABLE IF NOT EXISTS community_message (
+            id BIGINT PRIMARY KEY AUTO_INCREMENT,
+            channel_id BIGINT NOT NULL,
+            author_username VARCHAR(64) NOT NULL,
+            author_display_name VARCHAR(120) NOT NULL,
+            dealer_id BIGINT NOT NULL,
+            dealer_name VARCHAR(255) NOT NULL,
+            dealer_role VARCHAR(16) NOT NULL,
+            topic VARCHAR(40) NULL,
+            body VARCHAR(2000) NOT NULL,
+            created_at DATETIME(6) NOT NULL,
+            deleted_at DATETIME(6) NULL,
+            deleted_by VARCHAR(64) NULL,
+            KEY idx_community_message_channel (channel_id, id),
+            CONSTRAINT fk_community_message_channel FOREIGN KEY (channel_id) REFERENCES community_channel (id)
+        )");
+    // The community opens with three starter channels; the unique name makes this safe on every start.
+    db.Database.ExecuteSqlRaw(@"
+        INSERT IGNORE INTO community_channel (name, description, created_by, created_at) VALUES
+            ('General', 'Introductions and anything that fits nowhere else', 'system', UTC_TIMESTAMP(6)),
+            ('Market talk', 'Auctions, wholesale trends and what is selling', 'system', UTC_TIMESTAMP(6)),
+            ('Tips and tools', 'Reconditioning, photos, ads and day-to-day practice', 'system', UTC_TIMESTAMP(6))");
     foreach (var ddl in new[]
     {
         // Tables created by an older EnsureCreated have a nullable dealer_id.
@@ -561,6 +597,9 @@ using (var scope = app.Services.CreateScope())
         "ALTER TABLE customer_vehicle DROP INDEX uk_cv_vehicle",
         // Full names are no longer unique (CR D1).
         "ALTER TABLE app_user DROP INDEX uk_app_user_display_name",
+        // Community topics (COMM-10): a channel's fixed topic list and each message's topic.
+        "ALTER TABLE community_channel ADD COLUMN topics VARCHAR(255) NULL",
+        "ALTER TABLE community_message ADD COLUMN topic VARCHAR(40) NULL",
     })
     {
         try { db.Database.ExecuteSqlRaw(ddl); }
@@ -574,6 +613,13 @@ using (var scope = app.Services.CreateScope())
             app.Logger.LogWarning("Schema upgrade skipped, existing rows block it: {Ddl} ({Error})", ddl, ex.Message);
         }
     }
+    // COMM-10: two starter channels require a topic on every post; General stays free text.
+    db.Database.ExecuteSqlRaw(@"
+        UPDATE community_channel SET topics = CASE name
+            WHEN 'Market talk' THEN 'Auction|Wholesale|Retail trend'
+            WHEN 'Tips and tools' THEN 'Reconditioning|Photography|Advertising|Sales tool'
+        END
+        WHERE created_by = 'system' AND name IN ('Market talk', 'Tips and tools')");
 }
 
 static ILogger PipelineLogger(HttpContext http) =>

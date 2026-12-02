@@ -9,7 +9,7 @@ Do not fork any full dealer repository. Those projects usually include a buyer s
 - Login: centered single card, no sidebar. One email/username/phone field + password field and one `Sign in` button for admins and staff ([15](15-Data-Auth-and-Gateway.md) §8).
 - A signed-in user with no dealership binding sees `Your account is not provisioned yet. Contact your administrator.` (UI-03).
 - Other pages: left menu + top bar (dealership name or `Platform Admin`, role, `Sign out`).
-- Admin sees Admin only; a dealership member sees Dashboard / DMS / CRM / Leads / Sales report / Ad compliance, plus **Team** for the owner and managers only — a sales member gets no Team item and `/team` is blocked ([15](15-Data-Auth-and-Gateway.md) §2.5). Block unauthorized routes immediately.
+- Admin sees Admin / Community; a dealership member sees Dashboard / DMS / CRM / Leads / Sales report / Ad compliance, plus **Team** for the owner and managers only — a sales member gets no Team item and `/team` is blocked ([15](15-Data-Auth-and-Gateway.md) §2.5) — and **Community** as the last item, after Team when shown (design/21 §10, COMM-01). Block unauthorized routes immediately.
 - Post-login landing: admin → Admin; a dealership member → DMS. The KPI page is `/dashboard`, the first menu item, not the landing page (design/21 DASH-01).
 - Signed-out visitors at `/` see a static landing page: brand bar with `Sign in` (no create-account button, CR C5), a banner stating the site is for dealerships, not car shoppers, linking shoppers to `/shop`, hero (car photo plus an illustrative inventory preview whose three fictional cars open a sample ad-check result: passed, blocked and stale, using the real checklist labels, each ending with a **Check your own ads** link to `/register`, a contextual call to action for an evaluating dealership rather than the removed header entry, CR-063/D4 as reversed 2026-11-03; it moves to the dealership enquiry flow once that exists), feature cards with illustrative mini screens, a VIN decoder (14 §4.6.1), and ad-approval steps. The page exposes no dealership data or public inventory.
 - Primary action is top-right; Sell/Unbind require a second confirmation.
@@ -21,7 +21,7 @@ Do not fork any full dealer repository. Those projects usually include a buyer s
 
 - Admin dealerships: Name, Contact, Staff count, Actions
 - Admin members: Username, Dealership, Role, Contact, Sign-in, Status, Actions
-- DMS: Year Make Model, VIN, Stock #, Body, Source, Condition, Cost (CAD, 2 decimals), List price, Date added, Open WOs, Leads, Sold by, Sold to, Date sold, Status, Actions (UI-20)
+- DMS: Year Make Model, VIN, Stock #, Body, Source, Condition, Cost (CAD, 2 decimals), List price, Date added, Open WOs, Leads, Sold by, Sold to, Date sold, Status, Actions (UI-20). A row whose vehicle the buyer site lists (`listedOnBuyerSite`) has a **Share** action that opens the **Share vehicle** dialog (design/21 SHOP-08–09)
 - CRM: Name, Email, Phone, Home address, Linked vehicles, Leads (`leadCount`, CR R1; replaced "Vehicles purchased"), Actions
 - Ad: Vehicle, Type, Medium, Check status, Buyer site (Listed / Not listed / Taken down when sold, by the SHOP-01 rule), Actions; above the table, the number of vehicles the buyer site lists now, read from the public inventory
 

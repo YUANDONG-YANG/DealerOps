@@ -13,6 +13,7 @@ import VehicleLeadsPanel from '../components/VehicleLeadsPanel';
 import PhotoStudioPanel from '../components/PhotoStudioPanel';
 import PaymentPanel from '../components/PaymentPanel';
 import StatusTag from '../components/StatusTag';
+import VehicleShareDialog from '../components/VehicleShareDialog';
 import { vehiclesApi } from '../api/vehicles';
 import { customersApi } from '../api/customers';
 import { cad, dateTimeLocal, enumLabel, MONEY_PATTERN } from '../format';
@@ -221,6 +222,8 @@ export default function DmsPage() {
   const [formModelOptions, setFormModelOptions] = useState<string[]>([]);
 
   const [sellOpen, setSellOpen] = useState(false);
+  const [shareId, setShareId] = useState<number | null>(null);
+  const closeShare = useCallback(() => setShareId(null), []);
   // buyerId is a CRM customer id, or OTHER_BUYER with a typed buyerName (D-10).
   const [sellForm, setSellForm] = useState({ soldOn: '', soldPrice: '', buyerId: '', buyerName: '' });
   const [buyers, setBuyers] = useState<any[]>([]);
@@ -613,6 +616,8 @@ export default function DmsPage() {
     <>
       <button className="btn-link" onClick={() => openEdit(row.id)}>Edit</button>
       {row.status !== 'SOLD' && <button className="btn-link" onClick={() => openSell(row.id)}>Sell</button>}
+      {/* Only a vehicle the buyer site lists can be shared (SHOP-08); a sold vehicle is never listed. */}
+      {row.listedOnBuyerSite && <button className="btn-link" onClick={() => setShareId(row.id)}>Share</button>}
     </>
   );
 
@@ -980,6 +985,7 @@ export default function DmsPage() {
         )}
         {sellError && <p className="danger-text">{sellError}</p>}
       </ConfirmDialog>
+      <VehicleShareDialog vehicleId={shareId} onClose={closeShare} />
     </AppLayout>
   );
 }

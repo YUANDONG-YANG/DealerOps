@@ -71,4 +71,21 @@ export const vehiclesApi = {
       buyerName: b.buyerName ?? null,
     }),
   delete: (id: number) => http.delete(`/api/v1/vehicles/${id}`),
+  /** Share content for a vehicle listed on the buyer site (SHOP-08, SHOP-09); 409 when it is not listed. */
+  share: (id: number) => http.get<VehicleShare>(`/api/v1/vehicles/${id}/share`),
+  /** Records which share channel a staff member used, for the audit log (SHOP-10). */
+  recordShare: (id: number, channel: ShareChannel) => http.post(`/api/v1/vehicles/${id}/share`, { channel }),
 };
+
+/** Public share content for one listed vehicle; carries no price, VIN, cost or customer data. */
+export interface VehicleShare {
+  vehicleId: number;
+  dealerId: number;
+  title: string;
+  caption: string;
+  pageUrl: string;
+  shareUrl: string;
+  photoUrl: string | null;
+}
+
+export type ShareChannel = 'FACEBOOK' | 'INSTAGRAM' | 'COPY_LINK' | 'DOWNLOAD_PHOTO';
