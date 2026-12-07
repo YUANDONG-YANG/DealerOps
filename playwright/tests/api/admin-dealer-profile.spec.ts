@@ -81,7 +81,7 @@ test.describe('Admin dealership registration details', () => {
     const audit = await adminApi.get('/api/v1/admin/audit', { entityType: 'DEALER', entityId: created.id, size: 10 });
     await expectStatus(audit, 200);
     const row = ((await audit.json()) as { items: AuditRow[] }).items.find((r) => r.action === 'CREATE');
-    // The platform log keeps the values (notes only as a flag); the dealership log hides them (Q3).
+    // The audit keeps the values, with notes only as a flag; the dealership log drops even that flag (Q3).
     expect(row?.fieldSummary).toMatchObject({
       dealerNumber: body.dealerNumber, hstNumber: created.hstNumber, mailingAddress: body.mailingAddress,
       employeeCount: 12, adminNotes: true,
@@ -157,7 +157,7 @@ test.describe('Admin dealership registration details', () => {
     }
   });
 
-  test('DLR-01–DLR-06: the owner profile and the dealership audit log and the buyer site never show the admin-only details', async ({ request, adminApi, staffApi }) => {
+  test('DLR-01–DLR-06: the owner profile and the buyer site never show the registration details, and the notes stay private', async ({ request, adminApi, staffApi }) => {
     const profile = await staffApi.get('/api/v1/dealer/profile');
     await expectStatus(profile, 200);
     const body = (await profile.json()) as Record<string, unknown>;
@@ -182,40 +182,42 @@ test.describe('Admin dealership registration details', () => {
     }
   });
 
-  test('DLR-01–DLR-05 / Q3: the dealership activity log redacts admin-only registration details, including old values', async ({ request, adminApi }) => {
-    const dealer = await createDealer(adminApi, {
-      employeeCount: 12,
-      adminNotes: `Private note ${uniqueSuffix()}`,
-    });
+  test('DLR-01–DLR-05 / Q3: the dealership activity log shows its own registration details but never the admin notes', async ({ request, adminApi }) => {
+    const firstNote = `Private note ${uniqueSuffix()}`;
+    const dealer = await createDealer(adminApi, { employeeCount: 12, adminNotes: firstNote });
     const owner = await bindOwner(request, adminApi, dealer.id, 'e2e.audit-owner');
     const manager = await addMember(request, adminApi, dealer.id, owner, 'MANAGER', 'e2e.audit-manager');
-    const updated = registrationDetails();
+    const updated = { ...registrationDetails(), mailingAddress: `PO Box ${uniqueSuffix()}, Calgary, AB` };
+    const secondNote = `New private note ${uniqueSuffix()}`;
     await expectStatus(await adminApi.patch(`${DEALERS}/${dealer.id}`, patchBody(dealer, {
-      ...updated,
-      employeeCount: 18,
-      adminNotes: `New private note ${uniqueSuffix()}`,
+      ...updated, employeeCount: 18, adminNotes: secondNote,
     })), 200);
 
     for (const member of [owner, manager]) {
       const response = await member.api.get('/api/v1/dealer/audit', { entityType: 'DEALER', entityId: dealer.id, size: 50 });
       await expectStatus(response, 200);
-      const body = (await response.json()) as { items: { fieldSummary?: Record<string, unknown>; previous?: Record<string, unknown> }[] };
-      for (const row of body.items) {
-        for (const summary of [row.fieldSummary, row.previous]) {
-          expect(summary ?? {}).not.toHaveProperty('dealerNumber');
-          expect(summary ?? {}).not.toHaveProperty('hstNumber');
-          expect(summary ?? {}).not.toHaveProperty('mailingAddress');
-          expect(summary ?? {}).not.toHaveProperty('employeeCount');
-          expect(summary ?? {}).not.toHaveProperty('adminNotes');
-        }
+      const rows = ((await response.json()) as { items: (AuditRow & { previous?: Record<string, unknown> | null })[] }).items;
+      // The dealership's own registration details are visible, old and new...
+      const update = rows.find((r) => r.action === 'UPDATE')!;
+      expect(update.fieldSummary).toMatchObject({
+        dealerNumber: updated.dealerNumber, hstNumber: updated.hstNumber.replace(/\s/g, ''),
+        mailingAddress: updated.mailingAddress, employeeCount: 18,
+      });
+      expect(update.previous).toMatchObject({ dealerNumber: dealer.dealerNumber, hstNumber: dealer.hstNumber });
+      // ...but the admin's notes are not, not even whether there are any.
+      for (const row of rows) {
+        expect(row.fieldSummary ?? {}).not.toHaveProperty('adminNotes');
+        expect(row.previous ?? {}).not.toHaveProperty('adminNotes');
       }
-      expect(JSON.stringify(body)).not.toContain(dealer.dealerNumber);
-      expect(JSON.stringify(body)).not.toContain(dealer.hstNumber);
-      expect(JSON.stringify(body)).not.toContain(dealer.mailingAddress);
-      expect(JSON.stringify(body)).not.toContain(updated.dealerNumber);
-      expect(JSON.stringify(body)).not.toContain(updated.hstNumber);
-      expect(JSON.stringify(body)).not.toContain(updated.mailingAddress);
+      const text = JSON.stringify(rows);
+      expect(text).not.toContain(firstNote);
+      expect(text).not.toContain(secondNote);
     }
+
+    // The platform log keeps the notes flag for the admin.
+    const platform = await adminApi.get('/api/v1/admin/audit', { entityType: 'DEALER', entityId: dealer.id, size: 10 });
+    const update = ((await platform.json()) as { items: AuditRow[] }).items.find((r) => r.action === 'UPDATE');
+    expect(update?.fieldSummary).toMatchObject({ adminNotes: true });
   });
 
   test('DLR-01–DLR-07: dealer users cannot read or change the admin dealership endpoints', async ({ request, adminApi, staffApi }) => {

@@ -16,10 +16,9 @@ namespace DealerOps.Core.Audit;
 /// </summary>
 public class AuditService : IAuditService
 {
-    private static readonly HashSet<string> AdminOnlyDealerFields = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "dealerNumber", "hstNumber", "mailingAddress", "employeeCount", "adminNotes"
-    };
+    // The platform admin's internal notes on a dealership (DLR-05). The dealership's own registration
+    // details stay visible to its owner and managers; only the notes are the admin's.
+    private const string AdminNotesKey = "adminNotes";
 
     private static readonly Dictionary<string, EntityType> EntityTypeMap =
         Enum.GetValues<EntityType>().ToDictionary(t => EnumWireName.Of(t), StringComparer.OrdinalIgnoreCase);
@@ -421,8 +420,8 @@ public class AuditService : IAuditService
             DeserializeSummary(e.PreviousValues, e.Id, "previousValues"));
 
     /// <summary>
-    /// Registration details are platform-admin data. They remain in the platform audit log, but
-    /// are removed from the dealership log, including rows written before this redaction existed.
+    /// The admin's notes stay in the platform audit log, but even whether a dealership has notes is
+    /// removed from the dealership log, including rows written before this redaction existed.
     /// </summary>
     private AuditItem ToDealershipItem(AuditEventEntity e)
     {
@@ -432,16 +431,16 @@ public class AuditService : IAuditService
 
         return item with
         {
-            FieldSummary = RedactAdminOnlyDealerFields(item.FieldSummary),
-            Previous = RedactAdminOnlyDealerFields(item.Previous)
+            FieldSummary = WithoutAdminNotes(item.FieldSummary),
+            Previous = WithoutAdminNotes(item.Previous)
         };
     }
 
-    private static Dictionary<string, object>? RedactAdminOnlyDealerFields(Dictionary<string, object>? summary)
+    private static Dictionary<string, object>? WithoutAdminNotes(Dictionary<string, object>? summary)
     {
         if (summary == null) return null;
         var visible = summary
-            .Where(pair => !AdminOnlyDealerFields.Contains(pair.Key))
+            .Where(pair => !string.Equals(pair.Key, AdminNotesKey, StringComparison.OrdinalIgnoreCase))
             .ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal);
         return visible.Count == 0 ? null : visible;
     }

@@ -19,7 +19,7 @@ Expected:
 - Click **Edit**. Every value you entered is there, and the HST number is shown as `123456789RT0001`.
 - Click the file name to download it. **Delete** removes it.
 - Each of these blocks the save with a message: leaving the dealer number, HST number or mailing address empty; an HST number in another format; a dealer number that another dealership already uses.
-- Dealership owners never see these details, the notes or the files. Only the platform admin does.
+- Dealership owners never see the notes or the files. Only the platform admin does. The dealer number, HST number, mailing address and number of staff are the dealership's own details: they are not on the owner's profile, but the owner's **Activity** log shows when the admin sets or changes them.
 - Dealerships created before this change have none of these details yet. You can fill them in with **Edit**. Once a value is saved, it cannot be cleared.
 
 The **Logins** column counts the people who can sign in for the dealership. **Number of staff** is the headcount you enter yourself.
@@ -53,7 +53,7 @@ We built the behavior above from our best reading of your request. Please tell u
 |---|---|---|
 | Q1 | Is "dealer number" your OMVIC registration number? Must it be unique? | Yes, and unique |
 | Q2 | Which new fields are required when a dealership is created? | Dealer number, HST number and mailing address |
-| Q3 | Should the dealership owner see or edit these details? | No, they are for the platform admin only |
+| Q3 | Should the dealership owner see or edit these details? | The admin maintains them. Owners never see the notes or the files; they can see their own dealer number, HST number, mailing address and number of staff in their activity log |
 | Q4 | Which files and limits do you need for attachments? | PDF, JPEG or PNG, 10 MB each, 10 per dealership |
 | Q5 | Did "#of stuff" mean the number of staff? | Yes, a number you enter |
 | Q6 | Did "add a new rule" mean one specific rule? If so, which rule? | A tool for adding any rule yourself |
