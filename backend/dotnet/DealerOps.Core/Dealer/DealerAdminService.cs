@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using DealerOps.Core.Audit;
 using DealerOps.Core.Common;
 using DealerOps.Core.Common.Exceptions;
@@ -13,6 +14,13 @@ namespace DealerOps.Core.Dealer;
 /// </summary>
 public class DealerAdminService
 {
+    // CRA business number with the RT (GST/HST) program account, spaces and hyphens removed: 123456789RT0001.
+    private static readonly Regex HstPattern = new(@"^\d{9}RT\d{4}$", RegexOptions.Compiled);
+
+    /// <summary>The admin-only registration details of a create or an admin edit (DLR-01–DLR-05).</summary>
+    private sealed record AdminDetails(
+        string? DealerNumber, string? HstNumber, string? MailingAddress, int? EmployeeCount, string? AdminNotes);
+
     private readonly AppDbContext _db;
     private readonly IAuditService _audit;
     private readonly ILogger<DealerAdminService> _logger;
@@ -24,32 +32,58 @@ public class DealerAdminService
         _logger = logger;
     }
 
-    /// <summary>Admin dealership list, newest first, optionally filtered by legal name.</summary>
-    public PageResponse<DealerResponse> List(string? q, int page, int size)
+    /// <summary>
+    /// Admin dealership list, newest first. <paramref name="q"/> matches the legal name or, when it
+    /// holds at least three digits, the contact phone compared digits only (DLR-07), so
+    /// "(416) 555-0100" and "4165550100" find the same dealership.
+    /// </summary>
+    public PageResponse<AdminDealerResponse> List(string? q, int page, int size)
     {
         TenantGuard.RequireAdmin();
         var p = Paging.ClampPage(page);
         var s = Paging.ClampSize(size);
         var query = _db.Dealers.Where(d => d.DeletedAt == null);
         if (!string.IsNullOrWhiteSpace(q))
-            query = query.Where(d => d.LegalName.Contains(q.Trim()));
+        {
+            var term = q.Trim();
+            var digits = new string(term.Where(char.IsDigit).ToArray());
+            // Phones are compared digits only: the common separators (spaces, hyphens, brackets, plus
+            // and dots) are removed in SQL before the match.
+            query = digits.Length >= 3
+                ? query.Where(d => d.LegalName.Contains(term)
+                                   || d.ContactPhone.Replace(" ", "").Replace("-", "").Replace("(", "")
+                                       .Replace(")", "").Replace("+", "").Replace(".", "").Contains(digits))
+                : query.Where(d => d.LegalName.Contains(term));
+        }
 
         var total = query.LongCount();
         var items = query.OrderByDescending(d => d.CreatedAt).ThenByDescending(d => d.Id)
-            .Skip(p * s).Take(s).ToList().Select(ToResponse).ToList();
-        return new PageResponse<DealerResponse>(items, p, s, total);
+            .Skip(p * s).Take(s).ToList().Select(ToAdminResponse).ToList();
+        _logger.LogDebug("Dealer list q={HasQuery} page={Page} total={Total}", q != null, p, total);
+        return new PageResponse<AdminDealerResponse>(items, p, s, total);
     }
 
-    /// <summary>The admin creates an active dealership and records its profile in the audit row.</summary>
-    public DealerResponse Create(CreateDealerRequest body)
+    /// <summary>
+    /// The admin creates an active dealership with its registration details and records them in the
+    /// audit row. The HST number is stored without spaces; a dealer number already used by another
+    /// dealership that is not deleted is 409 DUP_DEALER_NUMBER.
+    /// </summary>
+    public AdminDealerResponse Create(CreateDealerRequest body)
     {
         TenantGuard.RequireAdmin();
+        var details = NormalizeDetails(new AdminDetails(body.DealerNumber, body.HstNumber, body.MailingAddress,
+            body.EmployeeCount, body.AdminNotes), null);
         var dealer = new DealerEntity
         {
             LegalName = body.LegalName.Trim(),
             ContactPhone = body.ContactPhone.Trim(),
             ContactEmail = body.ContactEmail.Trim(),
             ContactAddress = body.ContactAddress.Trim(),
+            DealerNumber = details.DealerNumber,
+            HstNumber = details.HstNumber,
+            MailingAddress = details.MailingAddress,
+            EmployeeCount = details.EmployeeCount,
+            AdminNotes = details.AdminNotes,
             Active = true
         };
         using var tx = _db.Database.BeginTransaction();
@@ -61,29 +95,40 @@ public class DealerAdminService
                 ["legalName"] = dealer.LegalName,
                 ["contactPhone"] = dealer.ContactPhone,
                 ["contactEmail"] = dealer.ContactEmail,
-                ["contactAddress"] = dealer.ContactAddress
+                ["contactAddress"] = dealer.ContactAddress,
+                ["dealerNumber"] = dealer.DealerNumber!,
+                ["hstNumber"] = dealer.HstNumber!,
+                ["mailingAddress"] = dealer.MailingAddress!,
+                ["employeeCount"] = (object?)dealer.EmployeeCount ?? "",
+                ["adminNotes"] = dealer.AdminNotes != null
             });
         _db.SaveChanges();
         tx.Commit();
         _logger.LogInformation("Dealer created dealerId={DealerId} by {Actor}", dealer.Id, TenantContext.ActorUsername());
-        return ToResponse(dealer);
+        return ToAdminResponse(dealer);
     }
 
     /// <summary>One dealership for the admin.</summary>
-    public DealerResponse Get(long id)
+    public AdminDealerResponse Get(long id)
     {
         TenantGuard.RequireAdmin();
-        return ToResponse(Load(id));
+        return ToAdminResponse(Load(id));
     }
 
-    /// <summary>The admin edits a dealership's profile and active status; inactive deactivates it.</summary>
-    public DealerResponse Patch(long id, PatchDealerRequest body)
+    /// <summary>
+    /// The admin edits a dealership's profile, registration details and active status; inactive
+    /// deactivates it. A registration field that is already stored cannot be cleared, but a
+    /// dealership created before those fields existed may be saved with them still blank.
+    /// </summary>
+    public AdminDealerResponse Patch(long id, PatchDealerRequest body)
     {
         TenantGuard.RequireAdmin();
         var dealer = Load(id);
+        var details = NormalizeDetails(new AdminDetails(body.DealerNumber, body.HstNumber, body.MailingAddress,
+            body.EmployeeCount, body.AdminNotes), dealer);
         ApplyProfile(dealer, body.Version, body.LegalName, body.ContactPhone, body.ContactEmail,
-            body.ContactAddress, body.LogoDataUrl, body.Active);
-        return ToResponse(dealer);
+            body.ContactAddress, body.LogoDataUrl, body.Active, details);
+        return ToAdminResponse(dealer);
     }
 
     /// <summary>The caller's own dealership, for its owner's profile form (AUTH-27).</summary>
@@ -97,17 +142,17 @@ public class DealerAdminService
     {
         var dealer = Load(TenantGuard.RequireOwner().TenantDealerId!.Value);
         ApplyProfile(dealer, body.Version, body.LegalName, body.ContactPhone, body.ContactEmail,
-            body.ContactAddress, body.LogoDataUrl, null);
+            body.ContactAddress, body.LogoDataUrl, null, null);
         return ToResponse(dealer);
     }
 
     /// <summary>
     /// Applies a profile edit, records the DEALER UPDATE audit row and saves both together (AUD-07).
     /// Every changed field carries its old value in previous. The logo is recorded only as a flag (whether
-    /// one is set); the image itself is never copied. A null active leaves it unchanged.
+    /// one is set); the image itself is never copied. Admin notes are recorded the same way. A null active or details leaves them unchanged.
     /// </summary>
     private void ApplyProfile(DealerEntity dealer, int version, string legalName, string contactPhone,
-        string contactEmail, string contactAddress, string? logoDataUrl, bool? active)
+        string contactEmail, string contactAddress, string? logoDataUrl, bool? active, AdminDetails? details)
     {
         if (version != dealer.Version)
             throw new ApiException(ErrorCode.VersionConflict, "Version conflict.");
@@ -143,6 +188,25 @@ public class DealerAdminService
         {
             changed["active"] = active.Value;
             previous["active"] = dealer.Active;
+        }
+        if (details != null)
+        {
+            Track(changed, previous, "dealerNumber", dealer.DealerNumber, details.DealerNumber);
+            Track(changed, previous, "hstNumber", dealer.HstNumber, details.HstNumber);
+            Track(changed, previous, "mailingAddress", dealer.MailingAddress, details.MailingAddress);
+            Track(changed, previous, "employeeCount", dealer.EmployeeCount, details.EmployeeCount);
+            // The dealership's own audit log shows DEALER rows, so admin notes are recorded only as a
+            // flag (whether any are set), like the logo.
+            if (dealer.AdminNotes != details.AdminNotes)
+            {
+                changed["adminNotes"] = details.AdminNotes != null;
+                previous["adminNotes"] = dealer.AdminNotes != null;
+            }
+            dealer.DealerNumber = details.DealerNumber;
+            dealer.HstNumber = details.HstNumber;
+            dealer.MailingAddress = details.MailingAddress;
+            dealer.EmployeeCount = details.EmployeeCount;
+            dealer.AdminNotes = details.AdminNotes;
         }
 
         dealer.LegalName = legalName;
@@ -202,16 +266,73 @@ public class DealerAdminService
             dealer.Id, memberships.Count, actor);
     }
 
+    private static void Track<T>(Dictionary<string, object> changed, Dictionary<string, object?> previous,
+        string field, T stored, T next)
+    {
+        if (Equals(stored, next)) return;
+        changed[field] = (object?)next ?? "";
+        previous[field] = stored;
+    }
+
+    /// <summary>
+    /// Trims the registration details (blank becomes null), normalizes the HST number and checks it,
+    /// refuses to clear a stored dealer number, HST number or mailing address (<paramref name="stored"/>
+    /// is null on create, where the DTO already requires them) and enforces dealer-number uniqueness.
+    /// </summary>
+    private AdminDetails NormalizeDetails(AdminDetails input, DealerEntity? stored)
+    {
+        static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+        var hst = Clean(input.HstNumber) is { } raw ? Regex.Replace(raw, @"[\s-]", "").ToUpperInvariant() : null;
+        var details = new AdminDetails(Clean(input.DealerNumber), hst, Clean(input.MailingAddress),
+            input.EmployeeCount, Clean(input.AdminNotes));
+
+        var fieldErrors = new Dictionary<string, string>();
+        if (hst != null && !HstPattern.IsMatch(hst))
+            fieldErrors["hstNumber"] = "Enter a valid HST number (123456789 RT 0001).";
+        if (stored != null)
+        {
+            if (stored.DealerNumber != null && details.DealerNumber == null) fieldErrors["dealerNumber"] = "Must not be blank.";
+            if (stored.HstNumber != null && details.HstNumber == null) fieldErrors["hstNumber"] = "Must not be blank.";
+            if (stored.MailingAddress != null && details.MailingAddress == null) fieldErrors["mailingAddress"] = "Must not be blank.";
+        }
+        if (fieldErrors.Count > 0)
+        {
+            _logger.LogWarning("Dealer registration details rejected dealerId={DealerId} fields={Fields} by {Actor}",
+                stored?.Id, string.Join(",", fieldErrors.Keys), TenantContext.ActorUsername());
+            throw new ApiException(ErrorCode.Validation, "Validation failed.", fieldErrors);
+        }
+
+        var selfId = stored?.Id ?? 0;
+        if (details.DealerNumber != null && details.DealerNumber != stored?.DealerNumber
+            && _db.Dealers.Any(d => d.DeletedAt == null && d.DealerNumber == details.DealerNumber && d.Id != selfId))
+        {
+            _logger.LogWarning("Dealer number already in use dealerId={DealerId} by {Actor}",
+                stored?.Id, TenantContext.ActorUsername());
+            throw new ApiException(ErrorCode.DupDealerNumber, "Another dealership already uses this dealer number.",
+                new Dictionary<string, string> { ["dealerNumber"] = "Another dealership already uses this dealer number." });
+        }
+        return details;
+    }
+
     private DealerEntity Load(long id) =>
         _db.Dealers.FirstOrDefault(d => d.Id == id && d.DeletedAt == null)
         ?? throw new ApiException(ErrorCode.NotFound, "Not found");
 
-    private DealerResponse ToResponse(DealerEntity dealer)
+    private long StaffCount(long dealerId) => _db.Memberships.LongCount(m => m.DealerId == dealerId && m.Active);
+
+    private DealerResponse ToResponse(DealerEntity dealer) => new(
+        dealer.Id, dealer.LegalName, dealer.ContactPhone, dealer.ContactEmail,
+        dealer.ContactAddress, dealer.LogoDataUrl, dealer.Active, StaffCount(dealer.Id), dealer.Version);
+
+    private AdminDealerResponse ToAdminResponse(DealerEntity dealer)
     {
-        var staffCount = _db.Memberships.LongCount(m => m.DealerId == dealer.Id && m.Active);
-        return new DealerResponse(
+        var staffCount = StaffCount(dealer.Id);
+        var attachmentCount = _db.DealerAttachments.Count(a => a.DealerId == dealer.Id && a.DeletedAt == null);
+        return new AdminDealerResponse(
             dealer.Id, dealer.LegalName, dealer.ContactPhone, dealer.ContactEmail,
-            dealer.ContactAddress, dealer.LogoDataUrl, dealer.Active, staffCount, dealer.Version);
+            dealer.ContactAddress, dealer.LogoDataUrl, dealer.Active, staffCount, dealer.Version,
+            dealer.DealerNumber, dealer.HstNumber, dealer.MailingAddress, dealer.EmployeeCount,
+            dealer.AdminNotes, attachmentCount);
     }
 
 }

@@ -24,6 +24,7 @@ public class AppDbContext : DbContext
 
     public DbSet<AppUserEntity> AppUsers => Set<AppUserEntity>();
     public DbSet<DealerEntity> Dealers => Set<DealerEntity>();
+    public DbSet<DealerAttachmentEntity> DealerAttachments => Set<DealerAttachmentEntity>();
     public DbSet<MembershipEntity> Memberships => Set<MembershipEntity>();
     public DbSet<VehicleEntity> Vehicles => Set<VehicleEntity>();
     public DbSet<CustomerEntity> Customers => Set<CustomerEntity>();
@@ -38,6 +39,7 @@ public class AppDbContext : DbContext
     public DbSet<VehiclePaymentEntity> VehiclePayments => Set<VehiclePaymentEntity>();
     public DbSet<NotificationEntity> Notifications => Set<NotificationEntity>();
     public DbSet<RuleOverrideEntity> RuleOverrides => Set<RuleOverrideEntity>();
+    public DbSet<CustomRuleEntity> CustomRules => Set<CustomRuleEntity>();
     public DbSet<CommunityChannelEntity> CommunityChannels => Set<CommunityChannelEntity>();
     public DbSet<CommunityMessageEntity> CommunityMessages => Set<CommunityMessageEntity>();
 

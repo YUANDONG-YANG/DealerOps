@@ -975,6 +975,8 @@ div.state {
   margin-right: 8px;
 }
 .logo-field { display: flex; align-items: center; gap: 12px; }
+.attachment-list { list-style: none; margin: 0 0 8px; padding: 0; }
+.attachment-list li { display: flex; align-items: center; gap: 8px; padding: 4px 0; flex-wrap: wrap; }
 
 /* ========== Login ========== */
 .auth-shell {

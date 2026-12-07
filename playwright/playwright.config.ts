@@ -28,6 +28,19 @@ export default defineConfig({
       name: 'chromium',
       use: { ...devices['Desktop Chrome'] },
       dependencies: ['setup'],
+      testIgnore: /\.platform\.spec\.ts$/,
+    },
+    // Specs that change platform-wide configuration, such as the ad compliance rules: every rule
+    // change makes all earlier ad checks stale, so they run after the parallel specs instead of
+    // racing their check → Ready flows, and one at a time. Run one alone with `--no-deps`.
+    {
+      name: 'platform',
+      use: { ...devices['Desktop Chrome'] },
+      dependencies: ['chromium'],
+      testMatch: /\.platform\.spec\.ts$/,
+      // One worker, tests in order: two rule specs running at once would change each other's rules.
+      workers: 1,
+      fullyParallel: false,
     },
   ],
 });

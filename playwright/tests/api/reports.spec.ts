@@ -1,5 +1,5 @@
 import { test, expect } from '../../support/fixtures';
-import { Api, expectStatus, today, uniqueSuffix } from '../../support/api';
+import { Api, expectStatus, today, registrationDetails, uniqueSuffix } from '../../support/api';
 import { env } from '../../support/env';
 
 // Sales report extensions: lead stage history (design/21 CRM-16) and workshop settlement
@@ -128,6 +128,7 @@ test('ROLE / CR-C3: the sales report counts the owner, a manager and a sales mem
     contactPhone: '403-555-0177',
     contactEmail: `e2e.tiers.${suffix}@example.com`,
     contactAddress: '7 Tier Road, Calgary, AB',
+    ...registrationDetails(),
   });
   await expectStatus(created, 201);
   const dealerId = ((await created.json()) as { id: number }).id;

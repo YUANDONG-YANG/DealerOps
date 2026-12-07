@@ -18,9 +18,9 @@ public class AdminDealerController : ControllerBase
         _dealerAdminService = dealerAdminService;
     }
 
-    /// <summary>Dealerships, newest first, optionally filtered by legal name.</summary>
+    /// <summary>Dealerships, newest first, optionally filtered by legal name or contact phone.</summary>
     [HttpGet]
-    public PageResponse<DealerResponse> List(
+    public PageResponse<AdminDealerResponse> List(
         [FromQuery] string? q = null,
         [FromQuery] int page = 0,
         [FromQuery] int size = 10) =>
@@ -34,11 +34,11 @@ public class AdminDealerController : ControllerBase
 
     /// <summary>One dealership.</summary>
     [HttpGet("{id}")]
-    public DealerResponse Get(long id) => _dealerAdminService.Get(id);
+    public AdminDealerResponse Get(long id) => _dealerAdminService.Get(id);
 
-    /// <summary>Edits a dealership's profile and active status.</summary>
+    /// <summary>Edits a dealership's profile, registration details and active status.</summary>
     [HttpPatch("{id}")]
-    public DealerResponse Patch(long id, [FromBody] PatchDealerRequest body) =>
+    public AdminDealerResponse Patch(long id, [FromBody] PatchDealerRequest body) =>
         _dealerAdminService.Patch(id, body);
 
     /// <summary>Soft-deletes a dealership and unbinds its members.</summary>

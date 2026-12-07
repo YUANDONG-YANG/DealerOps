@@ -1,6 +1,6 @@
 import type { APIRequestContext, Page, Route } from '@playwright/test';
 import { test, expect } from '../../support/fixtures';
-import { Api, apiLogin, expectError, expectStatus, randomDigits, uniqueSuffix } from '../../support/api';
+import { Api, apiLogin, expectError, expectStatus, randomDigits, registrationDetails, uniqueSuffix } from '../../support/api';
 import { env } from '../../support/env';
 
 // Profile edits and account deletion must never touch the seeded accounts, so every test in
@@ -47,6 +47,7 @@ async function createDealer(adminApi: Api) {
     contactPhone: '403-555-0177',
     contactEmail: `e2e.dealer.${id}@example.com`,
     contactAddress: '9 Throwaway Lane, Calgary, AB',
+    ...registrationDetails(),
   });
   await expectStatus(res, 201);
   const body = (await res.json()) as { id: number };

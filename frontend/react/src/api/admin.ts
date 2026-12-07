@@ -1,9 +1,24 @@
 import { http } from './http';
 import type { DealerRole } from './me';
 
-export type Dealer = {
+/** Admin-only registration details (DLR-01–DLR-05); null on dealerships created before they existed. */
+export type DealerDetails = {
+  dealerNumber: string | null; hstNumber: string | null; mailingAddress: string | null;
+  employeeCount: number | null; adminNotes: string | null;
+};
+
+/** A dealership as its owner sees it (`/dealer/profile`). `staffCount` counts active logins. */
+export type DealerProfile = {
   id: number; legalName: string; contactPhone: string; contactEmail: string;
   contactAddress: string; logoDataUrl: string | null; active: boolean; staffCount?: number; version: number;
+};
+
+/** The admin's view: the profile plus the registration details; `employeeCount` is the headcount the admin enters. */
+export type Dealer = DealerProfile & DealerDetails & { attachmentCount: number };
+
+export type DealerAttachment = {
+  id: number; dealerId: number; fileName: string; contentType: string; sizeBytes: number;
+  uploadedBy: string; createdAt: string;
 };
 
 /** `password`: a DealerOps password an admin can reset. `google` / `firebase`: that provider owns the password. */
@@ -16,7 +31,9 @@ export type Member = {
 
 export type Page<T> = { items: T[]; page: number; size: number; totalElements: number };
 
-export type CreateDealerBody = { legalName: string; contactPhone: string; contactEmail: string; contactAddress: string };
+export type CreateDealerBody = DealerDetails & {
+  legalName: string; contactPhone: string; contactEmail: string; contactAddress: string;
+};
 
 export type PatchDealerBody = CreateDealerBody & { version: number; active: boolean; logoDataUrl: string | null };
 
@@ -43,6 +60,20 @@ export const adminApi = {
     http.get<Page<Dealer>>('/api/v1/admin/dealers', { params: { ...p, size: p.size ?? 10 } }),
   createDealer: (body: CreateDealerBody) => http.post<Dealer>('/api/v1/admin/dealers', body),
   patchDealer: (id: number, body: PatchDealerBody) => http.patch<Dealer>(`/api/v1/admin/dealers/${id}`, body),
+  attachments: (id: number) => http.get<DealerAttachment[]>(`/api/v1/admin/dealers/${id}/attachments`),
+  uploadAttachment: (id: number, file: File) => {
+    const form = new FormData();
+    form.append('file', file);
+    // Drop the shared JSON content type so the runtime sets multipart/form-data with a boundary.
+    return http.post<DealerAttachment>(`/api/v1/admin/dealers/${id}/attachments`, form, {
+      headers: { 'Content-Type': undefined },
+    });
+  },
+  /** File bytes as a blob, so the bearer token is sent. */
+  attachmentContent: (id: number, attachmentId: number) =>
+    http.get<Blob>(`/api/v1/admin/dealers/${id}/attachments/${attachmentId}/content`, { responseType: 'blob' }),
+  deleteAttachment: (id: number, attachmentId: number) =>
+    http.delete(`/api/v1/admin/dealers/${id}/attachments/${attachmentId}`),
   members: (id: number, p: { q?: string; page?: number; size?: number } = {}) =>
     http.get<Page<Member>>(`/api/v1/admin/dealers/${id}/members`, { params: { ...p, size: p.size ?? 10 } }),
   /** 201 with the member while the dealership has no owner (first owner); otherwise 202 with a join request. */

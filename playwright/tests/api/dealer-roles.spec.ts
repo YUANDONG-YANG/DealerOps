@@ -408,9 +408,9 @@ test('AUDIT / rows keep the actor name, role and dealership name of the moment t
   // Rename the dealership and hand the office over; then the former owner signs in again.
   const current = (await (await adminApi.get(`/api/v1/admin/dealers/${created.id}`)).json()) as Dealer;
   const renamed = `${created.legalName} Renamed`;
+  // PATCH replaces the whole record, so the other stored fields, registration details included, are sent back.
   await expectStatus(await adminApi.patch(`/api/v1/admin/dealers/${created.id}`, {
-    legalName: renamed, contactPhone: current.contactPhone, contactEmail: current.contactEmail,
-    contactAddress: current.contactAddress, version: current.version, active: true, logoDataUrl: current.logoDataUrl,
+    ...current, legalName: renamed, active: true,
   }), 200);
   await expectStatus(await setRole(adminApi, created.id, successor.username, 'OWNER'), 204);
   await apiLogin(request, owner.username, owner.password);

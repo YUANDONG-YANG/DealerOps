@@ -10,7 +10,8 @@ import SearchSuggest, { type Suggestion } from './SearchSuggest';
 import { sortParam, type SortState } from './TableSort';
 
 const ENTITY_TYPES = ['APP_USER', 'DEALER', 'MEMBERSHIP', 'VEHICLE', 'CUSTOMER', 'CUSTOMER_VEHICLE', 'LEAD',
-  'WORK_ORDER', 'VEHICLE_PHOTO', 'LISTING', 'RULE_OVERRIDE', 'COMMUNITY_CHANNEL', 'COMMUNITY_MESSAGE'];
+  'WORK_ORDER', 'VEHICLE_PHOTO', 'LISTING', 'RULE_OVERRIDE', 'CUSTOM_RULE', 'DEALER_ATTACHMENT',
+  'COMMUNITY_CHANNEL', 'COMMUNITY_MESSAGE'];
 const ACTIONS = ['CREATE', 'UPDATE', 'DELETE', 'SELL', 'LINK', 'UNLINK', 'NOTE', 'LOGIN', 'LOGIN_FAILED', 'CHECK', 'EXPORT', 'SHARE'];
 
 // A row with no changed field and no replaced value has nothing more to show than its summary.

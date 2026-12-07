@@ -90,6 +90,15 @@ export function uniqueSuffix() {
   return `${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`;
 }
 
+/** Unique admin registration details that a new dealership needs (DLR-01–DLR-03). */
+export function registrationDetails() {
+  return {
+    dealerNumber: `E2E-${uniqueSuffix()}`.slice(0, 20),
+    hstNumber: `${randomDigits(9)} RT 0001`,
+    mailingAddress: 'PO Box 100, Calgary, AB',
+  };
+}
+
 /** Ten random digits, used to build per-test unique customer phones. */
 export function randomDigits(length = 7) {
   return Array.from({ length }, () => Math.floor(Math.random() * 10)).join('');
@@ -255,6 +264,7 @@ export async function createDealership(adminApi: Api, prefix = 'E2E Dealer'): Pr
     contactPhone: '403-555-0166',
     contactEmail: `e2e.dealer.${id}@example.com`,
     contactAddress: '6 Roles Road, Calgary, AB',
+    ...registrationDetails(),
   });
   await expectStatus(res, 201);
   return (await res.json()) as TestDealership;

@@ -1,6 +1,6 @@
 import type { APIRequestContext, Locator, Page } from '@playwright/test';
 import { test, expect } from '../../support/fixtures';
-import { Api, apiLogin, bindOwner, expectStatus, uniqueSuffix } from '../../support/api';
+import { Api, apiLogin, bindOwner, expectStatus, registrationDetails, uniqueSuffix } from '../../support/api';
 import { env } from '../../support/env';
 
 // Admin member management on /admin (UI-12, UI-13, AUTH-03/04/05/14, AUTH-16 pending binding).
@@ -27,6 +27,7 @@ async function createDealer(adminApi: Api): Promise<Dealer> {
     contactPhone: '403-555-0177',
     contactEmail: `e2e.admin.dealer.${id}@example.com`,
     contactAddress: '3 Admin Way, Calgary, AB',
+    ...registrationDetails(),
   });
   await expectStatus(res, 201);
   return (await res.json()) as Dealer;

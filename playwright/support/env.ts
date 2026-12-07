@@ -31,6 +31,10 @@ export type SeedDealer = {
   contactPhone: string;
   contactEmail: string;
   contactAddress: string;
+  // Admin registration details, required when a dealership is created (DLR-01–DLR-03).
+  dealerNumber: string;
+  hstNumber: string;
+  mailingAddress: string;
   staff: Account[];
 };
 
@@ -61,6 +65,9 @@ const dealerA: SeedDealer = {
   contactPhone: '403-555-0199',
   contactEmail: 'e2e.dealer@example.com',
   contactAddress: '1 Test Street, Calgary, AB',
+  dealerNumber: 'E2E-MOTORS',
+  hstNumber: '123456789RT0001',
+  mailingAddress: 'PO Box 1, Calgary, AB',
   staff: [
     { ...staff(process.env.E2E_STAFF_USER ?? 'e2e.staff', 'E2E Staff'), dealerRole: 'OWNER' },
     staff('e2e.staff2', 'E2E Staff Two'),
@@ -73,6 +80,9 @@ const dealerB: SeedDealer = {
   contactPhone: '403-555-0288',
   contactEmail: 'e2e.rival@example.com',
   contactAddress: '2 Other Road, Calgary, AB',
+  dealerNumber: 'E2E-RIVAL',
+  hstNumber: '987654321RT0001',
+  mailingAddress: 'PO Box 2, Calgary, AB',
   staff: [{ ...staff('e2e.rival', 'E2E Rival Staff'), dealerRole: 'OWNER' }],
 };
 

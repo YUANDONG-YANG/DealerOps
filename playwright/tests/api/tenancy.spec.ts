@@ -1,5 +1,5 @@
 import { test, expect } from '../../support/fixtures';
-import { Api, apiLogin, expectError, expectStatus, uniqueSuffix } from '../../support/api';
+import { Api, apiLogin, expectError, expectStatus, registrationDetails, uniqueSuffix } from '../../support/api';
 import { env } from '../../support/env';
 
 // Requirements §2 (AUTH-01..15) and acceptance cases AT-01..AT-04, AT-23.
@@ -143,6 +143,7 @@ test('AUTH-02: creating a dealership validates the email and field lengths, and 
     contactPhone: '403-555-0388',
     contactEmail: `trim.${uniqueSuffix()}@example.com`,
     contactAddress: '8 Trim Road, Calgary, AB',
+    ...registrationDetails(),
   };
   await expectError(await adminApi.post('/api/v1/admin/dealers', { ...valid, contactEmail: 'not-an-email' }), 400, 'VALIDATION');
   await expectError(await adminApi.post('/api/v1/admin/dealers', { ...valid, legalName: 'x'.repeat(201) }), 400, 'VALIDATION');

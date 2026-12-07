@@ -32,6 +32,27 @@ public class DealerEntity
     [Required]
     public string ContactAddress { get; set; } = "";
 
+    // Admin-only registration details (DLR-01–DLR-05). Null on dealerships created before they existed.
+    [Column("dealer_number")]
+    [MaxLength(20)]
+    public string? DealerNumber { get; set; }
+
+    [Column("hst_number")]
+    [MaxLength(15)]
+    public string? HstNumber { get; set; }
+
+    [Column("mailing_address")]
+    [MaxLength(300)]
+    public string? MailingAddress { get; set; }
+
+    // The headcount the admin enters; the number of DealerOps logins is counted from membership.
+    [Column("employee_count")]
+    public int? EmployeeCount { get; set; }
+
+    [Column("admin_notes")]
+    [MaxLength(2000)]
+    public string? AdminNotes { get; set; }
+
     [Column("logo_data_url", TypeName = "MEDIUMTEXT")]
     public string? LogoDataUrl { get; set; }
 

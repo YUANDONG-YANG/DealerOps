@@ -278,10 +278,8 @@ test.describe('with the real AI', () => {
     test.skip((await publishAd(owner.api, v, current)) === 502, 'AI provider unavailable during check');
     expect((await (await owner.api.get(`/api/v1/vehicles/${v.id}`)).json()).listedOnBuyerSite).toBe(true);
 
-    await expectStatus(await adminApi.patch(`/api/v1/admin/dealers/${dealer.id}`, {
-      version: current.version, legalName: current.legalName, contactPhone: current.contactPhone,
-      contactEmail: current.contactEmail, contactAddress: current.contactAddress, active: false,
-    }), 200);
+    // PATCH replaces the whole record, so the stored registration details are sent back unchanged.
+    await expectStatus(await adminApi.patch(`/api/v1/admin/dealers/${dealer.id}`, { ...current, active: false }), 200);
 
     // The DMS flag and the share API agree: no Share button, and sharing is refused.
     expect((await (await owner.api.get(`/api/v1/vehicles/${v.id}`)).json()).listedOnBuyerSite).toBe(false);

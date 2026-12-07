@@ -153,6 +153,10 @@ UI is English. Failures **must not look like empty tables**. Optimistic lock `40
 
 FE-01–FE-06 match the menu: Admin **renders** Admin only; staff **renders** the four business pages only. Unauthorized access is blocked by the route first, not by hiding buttons.
 
+### Iteration-3 acceptance (DLR-01–DLR-07, AD-18)
+
+Acceptance for the 2026-12-07 client request is in [requirements/iteration-3/CR-Admin-Dealer-Profile-Search-Rules-2026-12-07.md](../requirements/iteration-3/CR-Admin-Dealer-Profile-Search-Rules-2026-12-07.md) §6. The automated cases are `playwright/tests/api/admin-dealer-profile.spec.ts`, `playwright/tests/ui/admin-dealers.spec.ts` and the `platform` project files `compliance-custom-rules.platform.spec.ts` and `admin-rules.platform.spec.ts`. The behavior follows the default answers until the client answers questions Q1–Q7.
+
 ---
 
 ## 5. Three Reviews: which items must be live-demoed (align 08 + cloud demo)

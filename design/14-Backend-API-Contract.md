@@ -247,9 +247,11 @@ Soft-deletes the caller's own account in one transaction: memberships are deacti
 
 Who: `Platform.Admin` only. Staff hitting these URLs → **403** `FORBIDDEN`.
 
+**Iteration 3 (2026-12-07):** the admin dealership responses carry the admin-only registration details, `q` also matches the phone, and dealerships have attachments (§3.4b). Requirements DLR-01–DLR-07 are in [design/21 §7.1](21-Feature-Extensions.md#71-iteration-3-dealership-registration-details-search-and-admin-defined-rules).
+
 ### 3.1 `GET /api/v1/admin/dealers`
 
-Query: `q` (matches `legalName`), `page`, `size`.
+Query: `q`, `page`, `size`. `q` matches any part of `legalName`; when it holds at least three digits it also matches the contact phone compared digits only (spaces, hyphens, brackets, `+` and dots removed), so `4035550100`, `403-555-0100`, `403.555.0100` and `(403) 555 0100` find the same dealership (DLR-07).
 
 ```json
 {
@@ -263,7 +265,13 @@ Query: `q` (matches `legalName`), `page`, `size`.
       "logoDataUrl": null,
       "active": true,
       "staffCount": 2,
-      "version": 0
+      "version": 0,
+      "dealerNumber": "4512378",
+      "hstNumber": "123456789RT0001",
+      "mailingAddress": "PO Box 100, Calgary",
+      "employeeCount": 14,
+      "adminNotes": "Signed the platform agreement in person.",
+      "attachmentCount": 1
     }
   ],
   "page": 0,
@@ -272,7 +280,7 @@ Query: `q` (matches `legalName`), `page`, `size`.
 }
 ```
 
-`staffCount`: count of that dealership's **active memberships** (derived; column definition is in 15). `logoDataUrl`: the dealership logo as an image data URL, or `null` (set only through 3.4).
+`staffCount`: count of that dealership's **active memberships** (derived; column definition is in 15). `logoDataUrl`: the dealership logo as an image data URL, or `null` (set only through 3.4). The registration details (DLR-01–DLR-05) are admin-only: `dealerNumber`, `hstNumber` (stored as `123456789RT0001`), `mailingAddress`, `employeeCount` (the headcount the admin enters, unrelated to `staffCount`) and `adminNotes`; `attachmentCount` counts the files in §3.4b. They appear only in §3.1–§3.4 responses, never in the owner's §5.8 profile, the public dealership list or the ad check. Like every null field, a missing value is omitted from the JSON; dealerships created before 2026-12-07 have none until an admin fills them in.
 
 ### 3.2 `POST /api/v1/admin/dealers` → 201
 
@@ -281,11 +289,16 @@ Query: `q` (matches `legalName`), `page`, `size`.
   "legalName": "Prairie Auto Ltd.",
   "contactPhone": "403-555-0100",
   "contactEmail": "desk@prairie.example",
-  "contactAddress": "100 1 Ave SW, Calgary"
+  "contactAddress": "100 1 Ave SW, Calgary",
+  "dealerNumber": "4512378",
+  "hstNumber": "123456789 RT 0001",
+  "mailingAddress": "PO Box 100, Calgary",
+  "employeeCount": 14,
+  "adminNotes": "Signed the platform agreement in person."
 }
 ```
 
-The four contact fields are non-empty. Response matches 3.3. Errors: `400 VALIDATION`, `403`.
+The four contact fields, `dealerNumber` (≤ 20), `hstNumber` and `mailingAddress` (≤ 300) are non-blank. `hstNumber` is stored with spaces and hyphens removed and letters upper-cased and must then be nine digits, `RT` and four digits, else `400 VALIDATION` with `fieldErrors.hstNumber` = "Enter a valid HST number (123456789 RT 0001).". `employeeCount` is optional, 0–9999. `adminNotes` is optional, ≤ 2000, blank stored as `null`. A `dealerNumber` already used by another dealership that is not deleted → `409 DUP_DEALER_NUMBER` with `fieldErrors.dealerNumber`. Response matches 3.3. Errors: `400 VALIDATION`, `403`, `409 DUP_DEALER_NUMBER`. Audit `DEALER`/`CREATE` records every field by value except `adminNotes`, which is recorded only as `true`/`false` (whether notes are set) because the dealership's own log (§9.3) shows `DEALER` rows.
 
 ### 3.3 `GET /api/v1/admin/dealers/{id}`
 
@@ -301,7 +314,13 @@ The handbook has no single-dealership GET. **New ruling:** add this read-only en
   "logoDataUrl": null,
   "active": true,
   "staffCount": 2,
-  "version": 0
+  "version": 0,
+  "dealerNumber": "4512378",
+  "hstNumber": "123456789RT0001",
+  "mailingAddress": "PO Box 100, Calgary",
+  "employeeCount": 14,
+  "adminNotes": "Signed the platform agreement in person.",
+  "attachmentCount": 1
 }
 ```
 
@@ -317,15 +336,33 @@ The handbook has no update. **New ruling:** allow changing the four contact fiel
   "contactEmail": "desk@prairie.example",
   "contactAddress": "100 1 Ave SW, Calgary",
   "active": true,
-  "logoDataUrl": "data:image/png;base64,iVBORw0KGgo..."
+  "logoDataUrl": "data:image/png;base64,iVBORw0KGgo...",
+  "dealerNumber": "4512378",
+  "hstNumber": "123456789RT0001",
+  "mailingAddress": "PO Box 100, Calgary",
+  "employeeCount": 14,
+  "adminNotes": null
 }
 ```
 
-Every field in the example except `logoDataUrl` is required (full replacement; the four strings are non-blank). `logoDataUrl` is optional: `null` or missing removes the logo. When present it must be a `data:image/(png|jpeg|webp);base64,...` URL of at most 200,000 characters, else `400 VALIDATION`. The logo is stored in the database (no file storage service); the web client downscales the uploaded file to at most 160 px on the long side and sends PNG. Response matches 3.3. Errors: `400`, `404`, `409 VERSION_CONFLICT`. Ignore body.`id`.
+The registration details replace the stored values with the same rules as §3.2, except that `dealerNumber`, `hstNumber` and `mailingAddress` may stay blank while nothing is stored, so a dealership created before 2026-12-07 can be saved first. Once stored, blank → `400 VALIDATION` "Must not be blank." on that field. `employeeCount` and `adminNotes` are cleared by `null` or blank. Every other field in the example except `logoDataUrl` is required (full replacement; the four strings are non-blank). `logoDataUrl` is optional: `null` or missing removes the logo. When present it must be a `data:image/(png|jpeg|webp);base64,...` URL of at most 200,000 characters, else `400 VALIDATION`. The logo is stored in the database (no file storage service); the web client downscales the uploaded file to at most 160 px on the long side and sends PNG. Response matches 3.3. Errors: `400`, `404`, `409 VERSION_CONFLICT`. Ignore body.`id`.
 
 ### 3.4a `DELETE /api/v1/admin/dealers/{id}` → 204
 
 Change request A5. Soft delete: the row keeps its id and gets `deleted_at` and `active = false`, so vehicles, sales, customers and audit rows keep their dealership. In the same transaction every active membership is unbound (as §3.7), each member's `app_user.dealer_id` is cleared, and pending join requests to the dealership (`requested_dealer_id`) are cleared; the unbound members appear under §3.8 and can be bound elsewhere. A deleted dealership is absent from §3.1, the public dealership list and buyer site, join-request targets and sign-in tenancy; §3.3, §3.4, §3.4a and every `/admin/dealers/{id}/members` route answer `404 NOT_FOUND` for it. Already deleted or missing → 404. Audit `DEALER`/`DELETE` `{legalName, deleted:true, unboundMembers}` plus one `MEMBERSHIP`/`UPDATE` `{username, unbound:true}` per member. There is no undelete. The Admin page asks for the dealership name to be typed before it sends the request; the server does not require it.
+
+### 3.4b Dealership attachments (DLR-06)
+
+Files the admin keeps on a dealership, such as its OMVIC certificate or HST registration. `Platform.Admin` only (others → 403); a missing or deleted dealership → 404.
+
+| Method and path | Result |
+|---|---|
+| `GET /api/v1/admin/dealers/{id}/attachments` | `[{id, dealerId, fileName, contentType, sizeBytes, uploadedBy, createdAt}]`, newest first |
+| `POST /api/v1/admin/dealers/{id}/attachments` (multipart, part `file`) → 201 | the new item. The type is read from the content: PDF (`%PDF-` header), JPEG or PNG, else `415 UNSUPPORTED_MEDIA_TYPE` "Attach a PDF, JPEG or PNG file.". Empty → `400` "Choose a file to attach."; over `DealerAttachments:MaxFileSizeMb` (10) → `400`; a dealership already holding `DealerAttachments:MaxPerDealer` (10) → `400`. The file name is reduced to its last path segment and at most 255 characters |
+| `GET /api/v1/admin/dealers/{id}/attachments/{attachmentId}/content` | the bytes with the stored content type, `Content-Disposition: attachment` with the file name, `Cache-Control: no-store` |
+| `DELETE /api/v1/admin/dealers/{id}/attachments/{attachmentId}` → 204 | soft delete; the item leaves the list and its content is 404 |
+
+The bytes live in `dealer_attachment.data` (`MEDIUMBLOB`) and never reach audit rows or logs. Upload and delete are audited `DEALER_ATTACHMENT`/`CREATE` `{dealerId, fileName, sizeBytes}` and `DELETE` `{dealerId, fileName, deleted:true}`. These rows carry no row-level dealership id, so they appear only in the platform log (§9.2), never in the dealership's own log (§9.3).
 
 ### 3.5 `GET /api/v1/admin/dealers/{id}/members`
 
@@ -437,6 +474,16 @@ Platform.Admin only (design/21 AUTH-28). Soft delete, same as `DELETE /me` (§2.
 ### 3.9 Compliance rule configuration
 
 Platform.Admin only; dealer users and unbound accounts receive **403**. `GET /api/v1/admin/compliance-rules` returns the built-in catalog with effective `enabled`, `severity`, and message values. `PUT /api/v1/admin/compliance-rules/{ruleId}` accepts `{enabled, severity?, message?}`; severity is `BLOCK` or `REVIEW`, and message is at most 500 characters. The listed default severity is the one the engine raises; the default message summarizes the rule, and the engine may word individual findings more specifically. A submitted severity or message equal to the default is not stored, so the engine's own value and wording keep applying. A successful update invalidates prior compliance checks across dealerships; ads must be checked again before Ready or export. Only `contentVersion` is incremented; each listing's `version` is unchanged, so an ad page that is already open can run the new check without `409 VERSION_CONFLICT`. Rule logic remains in the OMVIC engine. Each update is audited `RULE_OVERRIDE` / `UPDATE` by the admin with the changed keys and their previous values (AUD-14).
+
+**Admin-defined rules (AD-18).** The admin can also add rules without a code change. The list returns them after the built-in rules with `custom: true`, `ruleId` `CUSTOM_<id>`, `name`, `matchType`, `phrases` and `adKind` (omitted for every ad); built-in rules have `custom: false`.
+
+| Method and path | Result |
+|---|---|
+| `POST /api/v1/admin/compliance-rules/custom` → 201 | creates a rule from `{name, matchType, phrases, adKind, severity, message, enabled}` |
+| `PUT /api/v1/admin/compliance-rules/custom/{id}` | replaces it with the same body; unknown id → 404 |
+| `DELETE /api/v1/admin/compliance-rules/custom/{id}` → 204 | deletes it; unknown id → 404. Built-in rules cannot be deleted, only disabled |
+
+Body rules, each failure a `400 VALIDATION` field error: `name` non-blank, ≤ 120; `matchType` `MUST_CONTAIN` (the ad must contain at least one phrase) or `MUST_NOT_CONTAIN` (it must contain none); `phrases` 1–20 non-blank entries of ≤ 100 characters, trimmed, case-insensitive duplicates dropped; `adKind` `CASH`, `FINANCE`, `LEASE` or `null` for every ad; `severity` `BLOCK` or `REVIEW`; `message` non-blank, ≤ 500; `enabled` defaults to true. The check (§8.2) evaluates every enabled rule whose `adKind` matches against the ad title and body, ignoring case, and adds a finding `{ruleId: "CUSTOM_<id>", severity, passed: false, message}` after the built-in findings; a BLOCK finding skips the AI like any other. Every create, update and delete invalidates prior checks exactly like an override and is audited `CUSTOM_RULE` / `CREATE`, `UPDATE` (changed keys with previous values) or `DELETE` with the rule id as the entity id.
 
 ---
 
@@ -1100,7 +1147,7 @@ Admin → **403** `FORBIDDEN` for every `entityType`, no `fieldSummary` content;
 }
 ```
 
-`action`: `CREATE`\|`UPDATE`\|`SELL`\|`LINK`\|`UNLINK`\|`NOTE`\|`DELETE`\|`LOGIN`\|`LOGIN_FAILED`\|`CHECK`\|`EXPORT`\|`SHARE` (§4.9). Stored `entityType` values: `VEHICLE`\|`CUSTOMER`\|`CUSTOMER_VEHICLE`\|`DEALER`\|`MEMBERSHIP`\|`LEAD`\|`WORK_ORDER`\|`VEHICLE_PHOTO`\|`APP_USER`\|`LISTING`\|`RULE_OVERRIDE`\|`COMMUNITY_CHANNEL`\|`COMMUNITY_MESSAGE` (§12b). Core rejects an unknown type or action at write time, so no such row exists (AUD-16).
+`action`: `CREATE`\|`UPDATE`\|`SELL`\|`LINK`\|`UNLINK`\|`NOTE`\|`DELETE`\|`LOGIN`\|`LOGIN_FAILED`\|`CHECK`\|`EXPORT`\|`SHARE` (§4.9). Stored `entityType` values: `VEHICLE`\|`CUSTOMER`\|`CUSTOMER_VEHICLE`\|`DEALER`\|`MEMBERSHIP`\|`LEAD`\|`WORK_ORDER`\|`VEHICLE_PHOTO`\|`APP_USER`\|`LISTING`\|`RULE_OVERRIDE`\|`CUSTOM_RULE`\|`DEALER_ATTACHMENT`\|`COMMUNITY_CHANNEL`\|`COMMUNITY_MESSAGE` (§12b). Core rejects an unknown type or action at write time, so no such row exists (AUD-16).
 
 `AuditItem` fields:
 
@@ -1246,6 +1293,7 @@ Success: `{ "success": true, "allowed": false, "rule": "PRICE_TERMS" }`. `rule` 
 | `METHOD_NOT_ALLOWED` | 405 | HTTP method not supported on this path |
 | `VERSION_CONFLICT` | 409 | `version` mismatch |
 | `DUP_MEMBER` | 409 | this dealership already has this active member |
+| `DUP_DEALER_NUMBER` | 409 | dealership create or edit with a dealer number another dealership that is not deleted already uses (§3.2) |
 | `LAST_OWNER` | 409 | demote, unbind or delete the dealership's only active owner while it still has another active member (§2.2, §3.7, §3.7b, §3.7d) |
 | `USERNAME_TAKEN` | 409 | sign-up (§1.5–1.7) or new member (§3.6) with a username already in use |
 | `EMAIL_TAKEN` | 409 | same, with an email already in use. A customer email shared inside a dealership is not rejected; it returns `emailWarning` (§5.2) |
@@ -1258,7 +1306,7 @@ Success: `{ "success": true, "allowed": false, "rule": "PRICE_TERMS" }`. `rule` 
 | `SOLD_LOCKED` | 409 | sold purchase edit, sell again, **unlink a sold vehicle**, or delete the buyer of a sold vehicle (§5.4a) |
 | `CHECK_STALE` | 409 | check expired at Ready/Export |
 | `NOT_PASSED` | 409 | not Passed at Ready/Export; or share of a vehicle the buyer site does not list (§4.9) |
-| `UNSUPPORTED_MEDIA_TYPE` | 415 | request body is not `application/json`; or an uploaded photo is not JPEG/PNG (§4.8) |
+| `UNSUPPORTED_MEDIA_TYPE` | 415 | request body is not `application/json`; or an uploaded photo is not JPEG/PNG (§4.8); or a dealership attachment is not PDF/JPEG/PNG (§3.4b) |
 | `INTERNAL_ERROR` | 500 | unexpected server error, or Google/Firebase signing keys unreachable; details are logged server-side only |
 | `AI_UNAVAILABLE` | 502 | ad-check AI failure/timeout |
 | `CATALOG_UNAVAILABLE` | 502 | NHTSA vPIC vehicle catalog unreachable or malformed (§4.6) |

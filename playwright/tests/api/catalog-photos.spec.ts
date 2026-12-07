@@ -1,7 +1,7 @@
 import { deflateSync } from 'node:zlib';
 import type { APIRequestContext, APIResponse } from '@playwright/test';
 import { test, expect } from '../../support/fixtures';
-import { Api, authHeaders, expectError, expectStatus, uniqueSuffix } from '../../support/api';
+import { Api, authHeaders, expectError, expectStatus, registrationDetails, uniqueSuffix } from '../../support/api';
 import { env } from '../../support/env';
 
 // design/14 §4.6 (vehicle catalog, VIN decode, public dealer directory; all anonymous)
@@ -174,6 +174,7 @@ test.describe('catalog (§4.6, anonymous)', () => {
       contactPhone: '403-555-0377',
       contactEmail: `inactive.${uniqueSuffix()}@example.com`,
       contactAddress: '3 Hidden Lane, Calgary, AB',
+      ...registrationDetails(),
     });
     await expectStatus(created, 201);
     const dealer = await created.json();
@@ -181,14 +182,8 @@ test.describe('catalog (§4.6, anonymous)', () => {
     const listed = (await (await anonGet(request, '/dealers')).json()) as { id: number; legalName: string }[];
     expect(listed.map((d) => d.id)).toContain(dealer.id);
 
-    const patched = await adminApi.patch(`/api/v1/admin/dealers/${dealer.id}`, {
-      version: dealer.version,
-      legalName: dealer.legalName,
-      contactPhone: dealer.contactPhone,
-      contactEmail: dealer.contactEmail,
-      contactAddress: dealer.contactAddress,
-      active: false,
-    });
+    // PATCH replaces the whole record, so the stored registration details are sent back unchanged.
+    const patched = await adminApi.patch(`/api/v1/admin/dealers/${dealer.id}`, { ...dealer, active: false });
     await expectStatus(patched, 200);
 
     const after = (await (await anonGet(request, '/dealers')).json()) as { id: number }[];

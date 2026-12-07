@@ -548,6 +548,62 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
 
+  /api/v1/admin/compliance-rules/custom:
+    post:
+      tags: [AdminCompliance]
+      operationId: createCustomComplianceRule
+      summary: Add an admin-defined rule (AD-18)
+      description: Makes every prior ad check out of date. Audited `CUSTOM_RULE` / `CREATE`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CustomRuleRequest" }
+      responses:
+        "201":
+          description: Created rule
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ComplianceRule" }
+        "400": { $ref: "#/components/responses/Validation" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /api/v1/admin/compliance-rules/custom/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+    put:
+      tags: [AdminCompliance]
+      operationId: updateCustomComplianceRule
+      summary: Replace an admin-defined rule
+      description: Makes every prior ad check out of date. Audited `CUSTOM_RULE` / `UPDATE`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CustomRuleRequest" }
+      responses:
+        "200":
+          description: Updated rule
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ComplianceRule" }
+        "400": { $ref: "#/components/responses/Validation" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    delete:
+      tags: [AdminCompliance]
+      operationId: deleteCustomComplianceRule
+      summary: Delete an admin-defined rule; built-in rules can only be disabled
+      description: Makes every prior ad check out of date. Audited `CUSTOM_RULE` / `DELETE`. Success **204**.
+      responses:
+        "204":
+          description: Deleted, no body
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
   /api/v1/admin/dealers:
     get:
       tags: [AdminDealers]
@@ -584,13 +640,19 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Dealer"
+                $ref: "#/components/schemas/AdminDealer"
         "400":
           $ref: "#/components/responses/Validation"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "409":
+          description: Another dealership that is not deleted uses this dealer number. code=`DUP_DEALER_NUMBER`
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 
   /api/v1/admin/dealers/{id}:
     parameters:
@@ -605,7 +667,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Dealer"
+                $ref: "#/components/schemas/AdminDealer"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -615,8 +677,12 @@ paths:
     patch:
       tags: [AdminDealers]
       operationId: patchDealer
-      summary: Patch four contact fields, active, and logo
-      description: Every field except `logoDataUrl`, including `version` and `active`, is required; a null or missing `logoDataUrl` removes the logo. Ignore body.`id`.
+      summary: Patch the contact fields, registration details, active, and logo
+      description: |
+        Every contact field, `version` and `active` is required; a null or missing `logoDataUrl` removes the logo.
+        The registration details follow the create rules, except that `dealerNumber`, `hstNumber` and
+        `mailingAddress` may stay blank while nothing is stored (dealerships created before 2026-12-07); once
+        stored, blank → 400 "Must not be blank.". Ignore body.`id`.
       requestBody:
         required: true
         content:
@@ -629,7 +695,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Dealer"
+                $ref: "#/components/schemas/AdminDealer"
         "400":
           $ref: "#/components/responses/Validation"
         "401":
@@ -639,7 +705,13 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
-          $ref: "#/components/responses/VersionConflict"
+          description: |
+            `VERSION_CONFLICT` when `version` does not match, or `DUP_DEALER_NUMBER` when another dealership that
+            is not deleted uses the dealer number.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
     delete:
       tags: [AdminDealers]
       operationId: deleteDealer
@@ -658,6 +730,94 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+
+  /api/v1/admin/dealers/{id}/attachments:
+    parameters:
+      - $ref: "#/components/parameters/DealerId"
+    get:
+      tags: [AdminDealers]
+      operationId: listDealerAttachments
+      summary: Files kept on a dealership (DLR-06), newest first
+      responses:
+        "200":
+          description: Attachments
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/DealerAttachment" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    post:
+      tags: [AdminDealers]
+      operationId: uploadDealerAttachment
+      summary: Attach a PDF, JPEG or PNG file
+      description: |
+        The type is read from the bytes. Empty, over `DealerAttachments:MaxFileSizeMb` (10), or a dealership
+        already holding `DealerAttachments:MaxPerDealer` (10) → 400. Audited `DEALER_ATTACHMENT` / `CREATE`.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        "201":
+          description: Stored attachment
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DealerAttachment" }
+        "400": { $ref: "#/components/responses/Validation" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "415":
+          description: Not a PDF, JPEG or PNG file. code=`UNSUPPORTED_MEDIA_TYPE`
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /api/v1/admin/dealers/{id}/attachments/{attachmentId}/content:
+    parameters:
+      - $ref: "#/components/parameters/DealerId"
+      - { name: attachmentId, in: path, required: true, schema: { type: integer, format: int64 } }
+    get:
+      tags: [AdminDealers]
+      operationId: downloadDealerAttachment
+      summary: Download an attachment under its file name (no-store)
+      responses:
+        "200":
+          description: "File bytes with the stored content type and Content-Disposition: attachment"
+          content:
+            application/pdf: { schema: { type: string, format: binary } }
+            image/jpeg: { schema: { type: string, format: binary } }
+            image/png: { schema: { type: string, format: binary } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/v1/admin/dealers/{id}/attachments/{attachmentId}:
+    parameters:
+      - $ref: "#/components/parameters/DealerId"
+      - { name: attachmentId, in: path, required: true, schema: { type: integer, format: int64 } }
+    delete:
+      tags: [AdminDealers]
+      operationId: deleteDealerAttachment
+      summary: Soft-delete an attachment
+      description: Audited `DEALER_ATTACHMENT` / `DELETE`. Success **204** with no body.
+      responses:
+        "204":
+          description: Deleted, no body
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
 
   /api/v1/admin/dealers/{id}/members:
     parameters:
@@ -3332,7 +3492,7 @@ components:
       in: query
       schema:
         type: string
-      description: Matches legalName
+      description: Matches any part of legalName; with at least three digits it also matches the contact phone compared digits only
     QMember:
       name: q
       in: query
@@ -3499,14 +3659,35 @@ components:
   schemas:
     ComplianceRule:
       type: object
-      required: [ruleId, enabled, severity, message, updatedBy, updatedAt]
+      required: [ruleId, enabled, severity, message, updatedBy, custom]
+      description: A built-in rule, or an admin-defined one (`custom`, AD-18) with its name, match type, phrases and ad type. Null fields are omitted.
       properties:
-        ruleId: { type: string }
+        ruleId: { type: string, description: "Built-in code, or CUSTOM_<id>" }
         enabled: { type: boolean }
         severity: { type: string, enum: [BLOCK, REVIEW] }
         message: { type: string }
         updatedBy: { type: string }
         updatedAt: { type: string, format: date-time, nullable: true }
+        custom: { type: boolean }
+        name: { type: string, nullable: true }
+        matchType: { type: string, enum: [MUST_CONTAIN, MUST_NOT_CONTAIN], nullable: true }
+        phrases: { type: array, items: { type: string }, nullable: true }
+        adKind: { type: string, enum: [CASH, FINANCE, LEASE], nullable: true, description: Omitted when the rule applies to every ad }
+
+    CustomRuleRequest:
+      type: object
+      required: [name, matchType, phrases, severity, message]
+      description: |
+        MUST_CONTAIN fails an ad whose title and body contain none of the phrases; MUST_NOT_CONTAIN fails one that
+        contains any. Matching ignores case. Phrases are trimmed and case-insensitive duplicates dropped.
+      properties:
+        name: { type: string, maxLength: 120 }
+        matchType: { type: string, enum: [MUST_CONTAIN, MUST_NOT_CONTAIN] }
+        phrases: { type: array, minItems: 1, maxItems: 20, items: { type: string, maxLength: 100 } }
+        adKind: { type: string, enum: [CASH, FINANCE, LEASE], nullable: true, description: Null applies the rule to every ad }
+        severity: { type: string, enum: [BLOCK, REVIEW] }
+        message: { type: string, maxLength: 500 }
+        enabled: { type: boolean, default: true }
 
     ComplianceRuleUpdate:
       type: object
@@ -3569,6 +3750,7 @@ components:
         | METHOD_NOT_ALLOWED | 405 | HTTP method not supported on this path |
         | VERSION_CONFLICT | 409 | version mismatch |
         | DUP_MEMBER | 409 | This dealership already has this active member |
+        | DUP_DEALER_NUMBER | 409 | Another dealership that is not deleted uses this dealer number |
         | LAST_OWNER | 409 | Demote, unbind or delete the dealership's only active owner while it still has another active member |
         | USERNAME_TAKEN | 409 | Sign-up (password, Google, Firebase) or new member with a username already in use |
         | EMAIL_TAKEN | 409 | Sign-up or new member with an email already in use. Customer email is not rejected; a shared customer email is `emailWarning` on the saved detail |
@@ -3581,7 +3763,7 @@ components:
         | SOLD_LOCKED | 409 | Sold purchase edit, sell again, unlink a sold vehicle, or delete the buyer of a sold vehicle |
         | CHECK_STALE | 409 | Check is stale on Ready/Export |
         | NOT_PASSED | 409 | Check is not Passed on Ready/Export, or share of a vehicle the buyer site does not list |
-        | UNSUPPORTED_MEDIA_TYPE | 415 | Request body is not `application/json`, or an uploaded photo is not JPEG/PNG |
+        | UNSUPPORTED_MEDIA_TYPE | 415 | Request body is not `application/json`, an uploaded photo is not JPEG/PNG, or a dealership attachment is not PDF/JPEG/PNG |
         | INTERNAL_ERROR | 500 | Unexpected server error, or Google/Firebase signing keys unreachable; details are logged server-side only |
         | AI_UNAVAILABLE | 502 | Ad-check AI failed/timed out (check row already written) |
         | CATALOG_UNAVAILABLE | 502 | NHTSA vPIC unreachable or malformed |
@@ -3596,6 +3778,7 @@ components:
         - METHOD_NOT_ALLOWED
         - VERSION_CONFLICT
         - DUP_MEMBER
+        - DUP_DEALER_NUMBER
         - LAST_OWNER
         - USERNAME_TAKEN
         - EMAIL_TAKEN
@@ -3691,7 +3874,7 @@ components:
 
     AuditEntityType:
       type: string
-      enum: [VEHICLE, CUSTOMER, CUSTOMER_VEHICLE, LISTING, DEALER, MEMBERSHIP, LEAD, WORK_ORDER, VEHICLE_PHOTO, APP_USER, RULE_OVERRIDE, COMMUNITY_CHANNEL, COMMUNITY_MESSAGE]
+      enum: [VEHICLE, CUSTOMER, CUSTOMER_VEHICLE, LISTING, DEALER, MEMBERSHIP, LEAD, WORK_ORDER, VEHICLE_PHOTO, APP_USER, RULE_OVERRIDE, CUSTOM_RULE, DEALER_ATTACHMENT, COMMUNITY_CHANNEL, COMMUNITY_MESSAGE]
 
     AuditAction:
       type: string
@@ -3967,10 +4150,39 @@ components:
           type: integer
           format: int64
 
+    AdminDealer:
+      description: The admin's view of a dealership, with the admin-only registration details (DLR-01–DLR-06). Missing values are omitted.
+      allOf:
+        - $ref: "#/components/schemas/Dealer"
+        - type: object
+          required: [attachmentCount]
+          properties:
+            dealerNumber: { type: string, nullable: true }
+            hstNumber: { type: string, nullable: true, example: 123456789RT0001 }
+            mailingAddress: { type: string, nullable: true }
+            employeeCount: { type: integer, nullable: true, description: Headcount the admin enters; unrelated to staffCount }
+            adminNotes: { type: string, nullable: true }
+            attachmentCount: { type: integer }
+
+    DealerAttachment:
+      type: object
+      required: [id, dealerId, fileName, contentType, sizeBytes, uploadedBy, createdAt]
+      properties:
+        id: { type: integer, format: int64 }
+        dealerId: { type: integer, format: int64 }
+        fileName: { type: string }
+        contentType: { type: string, enum: [application/pdf, image/jpeg, image/png] }
+        sizeBytes: { type: integer, format: int64 }
+        uploadedBy: { type: string }
+        createdAt: { type: string, format: date-time }
+
     DealerCreate:
       type: object
-      required: [legalName, contactPhone, contactEmail, contactAddress]
-      description: Four contact fields are required and non-blank. Values are trimmed before they are stored; an invalid email or an over-long value returns 400 VALIDATION.
+      required: [legalName, contactPhone, contactEmail, contactAddress, dealerNumber, hstNumber, mailingAddress]
+      description: |
+        The contact fields, dealer number, HST number and mailing address are required and non-blank. Values are
+        trimmed before they are stored; an invalid email or an over-long value returns 400 VALIDATION. The HST
+        number is stored without spaces or hyphens, upper-cased, and must then be nine digits, RT and four digits.
       properties:
         legalName:
           type: string
@@ -3985,6 +4197,11 @@ components:
         contactAddress:
           type: string
           maxLength: 300
+        dealerNumber: { type: string, maxLength: 20 }
+        hstNumber: { type: string, maxLength: 30, example: "123456789 RT 0001" }
+        mailingAddress: { type: string, maxLength: 300 }
+        employeeCount: { type: integer, minimum: 0, maximum: 9999, nullable: true }
+        adminNotes: { type: string, maxLength: 2000, nullable: true }
 
     DealerPatch:
       type: object
@@ -4015,6 +4232,11 @@ components:
           maxLength: 200000
           pattern: "^data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$"
           description: PNG, JPEG, or WebP data URL. The web client downscales the uploaded file before sending it.
+        dealerNumber: { type: string, maxLength: 20, nullable: true }
+        hstNumber: { type: string, maxLength: 30, nullable: true }
+        mailingAddress: { type: string, maxLength: 300, nullable: true }
+        employeeCount: { type: integer, minimum: 0, maximum: 9999, nullable: true }
+        adminNotes: { type: string, maxLength: 2000, nullable: true }
 
     PageDealer:
       allOf:
@@ -4024,7 +4246,7 @@ components:
             items:
               type: array
               items:
-                $ref: "#/components/schemas/Dealer"
+                $ref: "#/components/schemas/AdminDealer"
 
     Member:
       type: object

@@ -209,6 +209,7 @@ builder.Services.AddSingleton<FirebaseIdTokenVerifier>();
 builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<NewAccountRules>();
 builder.Services.AddScoped<DealerAdminService>();
+builder.Services.AddScoped<DealerAttachmentService>();
 builder.Services.AddScoped<MembershipService>();
 builder.Services.AddScoped<JoinRequestService>();
 builder.Services.AddScoped<DealerOps.Core.Notifications.NotificationService>();
@@ -293,6 +294,20 @@ using (var scope = app.Services.CreateScope())
             updated_at DATETIME(6) NOT NULL,
             updated_by VARCHAR(64) NOT NULL
         )");
+    // Admin-defined ad rules (AD-18): phrases the ad title and body must or must not contain.
+    db.Database.ExecuteSqlRaw(@"
+        CREATE TABLE IF NOT EXISTS compliance_custom_rule (
+            id BIGINT PRIMARY KEY AUTO_INCREMENT,
+            name VARCHAR(120) NOT NULL,
+            match_type VARCHAR(16) NOT NULL,
+            phrases VARCHAR(2100) NOT NULL,
+            ad_kind VARCHAR(16) NULL,
+            severity VARCHAR(16) NOT NULL,
+            message VARCHAR(500) NOT NULL,
+            enabled BOOLEAN NOT NULL DEFAULT TRUE,
+            updated_at DATETIME(6) NOT NULL,
+            updated_by VARCHAR(64) NOT NULL
+        )");
     // EnsureCreated does nothing when the table already exists, so columns added after the first
     // create need an idempotent patch. MySQL 8 rejects IF NOT EXISTS on ADD COLUMN, so the
     // duplicate-column error (1060) is swallowed.
@@ -333,6 +348,11 @@ using (var scope = app.Services.CreateScope())
         "ALTER TABLE vehicle ADD COLUMN acquired_from_address VARCHAR(255) NULL",
         "ALTER TABLE customer ADD COLUMN deleted_at DATETIME(6) NULL",
         "ALTER TABLE dealer ADD COLUMN deleted_at DATETIME(6) NULL",
+        "ALTER TABLE dealer ADD COLUMN dealer_number VARCHAR(20) NULL",
+        "ALTER TABLE dealer ADD COLUMN hst_number VARCHAR(15) NULL",
+        "ALTER TABLE dealer ADD COLUMN mailing_address VARCHAR(300) NULL",
+        "ALTER TABLE dealer ADD COLUMN employee_count INT NULL",
+        "ALTER TABLE dealer ADD COLUMN admin_notes VARCHAR(2000) NULL",
         "ALTER TABLE customer ADD COLUMN notes VARCHAR(2000) NULL",
         "ALTER TABLE listing ADD COLUMN prior_use VARCHAR(32) NULL",
         "ALTER TABLE listing ADD COLUMN warranty_terms TEXT NULL",
@@ -514,6 +534,20 @@ using (var scope = app.Services.CreateScope())
             KEY idx_vehicle_photo_vehicle (dealer_id, vehicle_id),
             CONSTRAINT fk_vehicle_photo_dealer FOREIGN KEY (dealer_id) REFERENCES dealer (id),
             CONSTRAINT fk_vehicle_photo_vehicle FOREIGN KEY (vehicle_id) REFERENCES vehicle (id)
+        )");
+    EnsureTable(db, @"
+        CREATE TABLE IF NOT EXISTS dealer_attachment (
+            id BIGINT PRIMARY KEY AUTO_INCREMENT,
+            dealer_id BIGINT NOT NULL,
+            file_name VARCHAR(255) NOT NULL,
+            content_type VARCHAR(32) NOT NULL,
+            size_bytes BIGINT NOT NULL,
+            data MEDIUMBLOB NOT NULL,
+            uploaded_by VARCHAR(64) NOT NULL,
+            created_at DATETIME(6) NOT NULL,
+            deleted_at DATETIME(6) NULL,
+            KEY idx_dealer_attachment_dealer (dealer_id),
+            CONSTRAINT fk_dealer_attachment_dealer FOREIGN KEY (dealer_id) REFERENCES dealer (id)
         )");
     EnsureTable(db, @"
         CREATE TABLE IF NOT EXISTS vehicle_payment (

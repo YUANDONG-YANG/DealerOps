@@ -285,6 +285,28 @@ AD-15 is implemented as a platform-admin editor for the existing OMVIC rule cata
 | `GET /api/v1/admin/compliance-rules` | Platform-admin catalog with effective settings |
 | `PUT /api/v1/admin/compliance-rules/{ruleId}` | Save `enabled`, `severity`, and `message`; unknown rule → 404, invalid severity → 400 |
 
+### 7.1 Iteration 3: dealership registration details, search and admin-defined rules
+
+The client asked for three Admin-level changes on 2026-12-07. The analysis is in [requirements/iteration-3/CR-Admin-Dealer-Profile-Search-Rules-2026-12-07.md](../requirements/iteration-3/CR-Admin-Dealer-Profile-Search-Rules-2026-12-07.md). Robin authorized implementation the same day with that document's default answers; the client has not yet confirmed them (questions Q1–Q7 there). API: design/14 §3.1–§3.4b and §3.9.
+
+| ID | Requirement |
+|---|---|
+| DLR-01 | Dealer number (the OMVIC registration number): required on create, ≤ 20, unique among dealerships that are not deleted (409 `DUP_DEALER_NUMBER`) |
+| DLR-02 | HST number: required on create; spaces and hyphens removed and letters upper-cased, then nine digits + `RT` + four digits |
+| DLR-03 | Mailing address: required on create, ≤ 300, separate from the contact address that the ad check and buyer site use. The form can copy the contact address |
+| DLR-04 | Number of staff: optional headcount 0–9999 entered by the admin. The list's **Logins** column keeps showing active memberships |
+| DLR-05 | Notes: optional internal notes, ≤ 2000. Audited only as a set/unset flag, so the dealership's own log never shows them |
+| DLR-06 | Attachments: PDF, JPEG or PNG, ≤ 10 MB each, ≤ 10 per dealership; upload, download and delete. Files picked on the create form are uploaded once the dealership exists |
+| DLR-07 | The dealership search box (**Dealership name or phone**) matches the legal name, or the phone compared digits only when the query has at least three digits |
+| AD-18 | The admin adds, edits, disables and deletes rules that require the ad title and body to contain one of a list of phrases (`MUST_CONTAIN`) or none of them (`MUST_NOT_CONTAIN`), for every ad or one ad type, as BLOCK or REVIEW with the admin's message. Changes make prior checks out of date, like AD-15 |
+
+Common rules:
+
+- DLR-01–DLR-06 are admin-only: the admin dealership responses carry them, but the owner's profile, the public dealership list, the ad check and the ad export do not.
+- Dealerships created before these fields existed may be edited while the fields are still blank. Once a registration field is stored, it cannot be cleared.
+- Custom rules are stored in `compliance_custom_rule` and evaluated by `ComplianceRuleService.CustomFindings` after the OMVIC engine. Their findings show in the result panel's Rule findings list, not in the disclosure checklist, which maps only built-in codes.
+- Playwright: `tests/api/admin-dealer-profile.spec.ts` and `tests/ui/admin-dealers.spec.ts` (DLR), and `tests/api/compliance-custom-rules.platform.spec.ts` and `tests/ui/admin-rules.platform.spec.ts` (AD-18). The `.platform.spec.ts` files run in the `platform` project after the parallel specs, because a rule change makes every check out of date.
+
 ## 8. Manual acceptance
 
 The full, current steps are [16-Acceptance-and-Test.md](16-Acceptance-and-Test.md) §5a (EXT-01–EXT-10); this table is the summary.

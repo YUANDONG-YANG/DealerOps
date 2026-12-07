@@ -86,6 +86,8 @@ public class ComplianceCheckService
             .Select(f => overrides.TryGetValue(f.RuleId, out var rule)
                 ? f with { Severity = rule.Severity ?? f.Severity, Message = rule.Message ?? f.Message }
                 : f)
+            .Concat(_ruleSettings.CustomFindings(EnumSnakeCaseConverter<AdKind>.ToWire(listing.AdKind),
+                listing.Title, listing.Body))
             .ToList();
         var hardBlocked = findings.Any(f => string.Equals(f.Severity, "BLOCK", StringComparison.OrdinalIgnoreCase));
         if (hardBlocked)

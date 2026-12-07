@@ -9,6 +9,7 @@ import PageState from '../components/PageState';
 import PendingAccounts from '../components/PendingAccounts';
 import ComplianceRulesPanel from '../components/ComplianceRulesPanel';
 import AuditLogPanel from '../components/AuditLogPanel';
+import DealerAttachmentsField from '../components/DealerAttachmentsField';
 import { adminApi, isJoinRequestSent, type Dealer, type Member } from '../api/admin';
 import { auditApi } from '../api/audit';
 import { apiError, codeOf, collectAllPages, fieldErrorsOf, statusOf } from '../api/http';
@@ -29,7 +30,18 @@ const DEALER_FIELDS = [
   ['legalName', 'Legal name'], ['contactPhone', 'Contact phone'],
   ['contactEmail', 'Contact email'], ['contactAddress', 'Contact address'],
 ] as const;
-const DEALER_LABELS: Record<string, string> = Object.fromEntries(DEALER_FIELDS);
+// Required on create; on edit only once stored, so an older dealership can be saved before they are filled in.
+const REGISTRATION_FIELDS = [
+  ['dealerNumber', 'Dealer number'], ['hstNumber', 'HST number'], ['mailingAddress', 'Mailing address'],
+] as const;
+const DEALER_LABELS: Record<string, string> = Object.fromEntries([
+  ...DEALER_FIELDS, ...REGISTRATION_FIELDS, ['employeeCount', 'Number of staff'], ['adminNotes', 'Notes'],
+]);
+
+const EMPTY_DEALER_FORM = {
+  legalName: '', contactPhone: '', contactEmail: '', contactAddress: '',
+  dealerNumber: '', hstNumber: '', mailingAddress: '', employeeCount: '', adminNotes: '',
+};
 
 // Field errors name what to fix; the generic "Validation failed." message is shown only without them.
 function serverDetail(error: unknown): string | undefined {
@@ -92,12 +104,14 @@ export default function AdminPage() {
   const [membersForbidden, setMembersForbidden] = useState(false);
 
   const [drawer, setDrawer] = useState(false);
-  const [form, setForm] = useState({ legalName: '', contactPhone: '', contactEmail: '', contactAddress: '' });
+  const [form, setForm] = useState(EMPTY_DEALER_FORM);
+  // Files picked on the create form; they are uploaded once the dealership exists.
+  const [pendingFiles, setPendingFiles] = useState<File[]>([]);
   const [formError, setFormError] = useState('');
   const [creating, setCreating] = useState(false);
   const [editingDealer, setEditingDealer] = useState<Dealer | null>(null);
   const [logoDataUrl, setLogoDataUrl] = useState<string | null>(null);
-  const dealerBaseline = useFormBaseline({ ...form, logoDataUrl });
+  const dealerBaseline = useFormBaseline({ ...form, logoDataUrl, pendingFiles: pendingFiles.length });
 
   const [staffDealer, setStaffDealer] = useState<Dealer | null>(null);
   // One table at a time in the staff drawer: its members or the accounts waiting to be bound.
@@ -301,15 +315,19 @@ export default function AdminPage() {
 
   const openDealer = () => {
     setEditingDealer(null);
-    const empty = { legalName: '', contactPhone: '', contactEmail: '', contactAddress: '' };
-    setForm(empty); dealerBaseline.reset({ ...empty, logoDataUrl: null });
+    setForm(EMPTY_DEALER_FORM); setPendingFiles([]);
+    dealerBaseline.reset({ ...EMPTY_DEALER_FORM, logoDataUrl: null, pendingFiles: 0 });
     setFormError(''); setLogoDataUrl(null); setDrawer(true);
   };
 
   const openEdit = (row: Dealer) => {
     setEditingDealer(row);
-    const values = { legalName: row.legalName, contactPhone: row.contactPhone, contactEmail: row.contactEmail, contactAddress: row.contactAddress };
-    setForm(values); dealerBaseline.reset({ ...values, logoDataUrl: row.logoDataUrl });
+    const values = {
+      legalName: row.legalName, contactPhone: row.contactPhone, contactEmail: row.contactEmail, contactAddress: row.contactAddress,
+      dealerNumber: row.dealerNumber ?? '', hstNumber: row.hstNumber ?? '', mailingAddress: row.mailingAddress ?? '',
+      employeeCount: row.employeeCount == null ? '' : String(row.employeeCount), adminNotes: row.adminNotes ?? '',
+    };
+    setForm(values); setPendingFiles([]); dealerBaseline.reset({ ...values, logoDataUrl: row.logoDataUrl, pendingFiles: 0 });
     setLogoDataUrl(row.logoDataUrl); setFormError(''); setDrawer(true);
   };
 
@@ -334,26 +352,42 @@ export default function AdminPage() {
 
   const createDealer = async () => {
     setFormError('');
-    const empty = DEALER_FIELDS.filter(([key]) => !form[key].trim()).map(([, label]) => label);
+    const required = [...DEALER_FIELDS, ...REGISTRATION_FIELDS.filter(([key]) => !editingDealer || editingDealer[key] != null)];
+    const empty = required.filter(([key]) => !form[key].trim()).map(([, label]) => label);
     if (empty.length) {
-      setFormError(`Check required contact fields: ${empty.join(', ')} ${empty.length > 1 ? 'are' : 'is'} empty.`); return;
+      setFormError(`Check required fields: ${empty.join(', ')} ${empty.length > 1 ? 'are' : 'is'} empty.`); return;
     }
+    const staff = form.employeeCount.trim();
+    if (staff && !/^\d{1,4}$/.test(staff)) { setFormError('Number of staff: Enter a number from 0 to 9999.'); return; }
+    const body = {
+      ...form,
+      dealerNumber: form.dealerNumber.trim() || null, hstNumber: form.hstNumber.trim() || null,
+      mailingAddress: form.mailingAddress.trim() || null, adminNotes: form.adminNotes.trim() || null,
+      employeeCount: staff ? Number(staff) : null,
+    };
     if (creating) return; setCreating(true);
     try {
+      let attachNotice = '';
       if (editingDealer) {
         await adminApi.patchDealer(editingDealer.id, {
-          ...form, version: editingDealer.version, active: editingDealer.active, logoDataUrl,
+          ...body, version: editingDealer.version, active: editingDealer.active, logoDataUrl,
         });
       } else {
-        await adminApi.createDealer(form);
+        const created = await adminApi.createDealer(body);
+        const failed: string[] = [];
+        for (const file of pendingFiles) {
+          try { await adminApi.uploadAttachment(created.data.id, file); }
+          catch (e) { failed.push(`${file.name} (${errorReason(e)})`); }
+        }
+        if (failed.length) attachNotice = ` These files were not attached: ${failed.join(', ')}. Click Edit to try again.`;
       }
-      setDrawer(false); setEditingDealer(null); setTab('dealers');
-      setAccountNotice(`${form.legalName.trim()} was ${editingDealer ? 'saved' : 'created'}.`);
+      setDrawer(false); setEditingDealer(null); setTab('dealers'); setPendingFiles([]);
+      setAccountNotice(`${form.legalName.trim()} was ${editingDealer ? 'saved' : 'created'}.${attachNotice}`);
       if (!editingDealer) setPage(0);
       await loadDealers();
     } catch (e) {
       const code = codeOf(e);
-      if (code === 'VALIDATION' || statusOf(e) === 400)
+      if (code === 'VALIDATION' || statusOf(e) === 400 || code === 'DUP_DEALER_NUMBER')
         setFormError(serverDetail(e) || errorReason(e));
       else if (code === 'VERSION_CONFLICT' || statusOf(e) === 409) {
         setFormError('This dealership was changed by someone else after you opened it. Close this form and click Edit again to load the latest details.');
@@ -589,11 +623,11 @@ export default function AdminPage() {
         {tab === 'dealers' && (
           <>
             <div className="filters">
-              <SearchSuggest value={q} placeholder="Dealership name" ariaLabel="Dealership name"
+              <SearchSuggest value={q} placeholder="Dealership name or phone" ariaLabel="Dealership name or phone"
                 onChange={(v) => setQ(v)}
                 suggest={async (text) => {
                   const r = await adminApi.dealers({ q: text, size: SUGGEST_LIMIT });
-                  return (r.data.items || []).map((d) => ({ value: d.legalName, label: d.legalName, hint: d.contactEmail }));
+                  return (r.data.items || []).map((d) => ({ value: d.legalName, label: d.legalName, hint: d.contactPhone }));
                 }}
                 onPick={(s) => { setQ(s.value); setPage(0); }}
                 onEnter={() => { setPage(0); loadDealers(); }} />
@@ -610,8 +644,9 @@ export default function AdminPage() {
                   { label: 'Name', render: (r) => (
                     <>{r.logoDataUrl && <img src={r.logoDataUrl} alt="" className="dealer-logo-sm" />}{r.legalName}</>
                   )},
+                  { label: 'Dealer no.', render: (r) => r.dealerNumber ?? '—' },
                   { label: 'Contact', render: (r) => `${r.contactPhone} / ${r.contactEmail}` },
-                  { label: 'Staff count', render: (r) => String(r.staffCount ?? 0) },
+                  { label: 'Logins', render: (r) => String(r.staffCount ?? 0) },
                   { label: 'Owner', render: (r) => (ownerlessDealers.has(r.id)
                     ? <span className="tag" title="Bind the first owner from the Staff drawer; nobody inside the dealership can approve a join request yet.">No owner</span>
                     : <span className="tag tag-success">Owner set</span>) },
@@ -697,6 +732,29 @@ export default function AdminPage() {
         <div className="form-item"><label className="form-label form-required">Contact address</label>
           <input className="input" value={form.contactAddress} onChange={(e) => setForm((f) => ({ ...f, contactAddress: e.target.value }))} />
         </div>
+        {REGISTRATION_FIELDS.map(([key, label]) => (
+          <div className="form-item" key={key}>
+            <label className={`form-label${!editingDealer || editingDealer[key] != null ? ' form-required' : ''}`} htmlFor={`dealer-${key}`}>{label}</label>
+            <input id={`dealer-${key}`} className="input" value={form[key]}
+              placeholder={key === 'hstNumber' ? '123456789 RT 0001' : undefined}
+              onChange={(e) => setForm((f) => ({ ...f, [key]: e.target.value }))} />
+            {key === 'mailingAddress' && (
+              <button className="btn-link" type="button" onClick={() => setForm((f) => ({ ...f, mailingAddress: f.contactAddress }))}>
+                Same as contact address
+              </button>
+            )}
+          </div>
+        ))}
+        <div className="form-item"><label className="form-label" htmlFor="dealer-employeeCount">Number of staff</label>
+          <input id="dealer-employeeCount" className="input" inputMode="numeric" value={form.employeeCount}
+            onChange={(e) => setForm((f) => ({ ...f, employeeCount: e.target.value }))} />
+        </div>
+        <div className="form-item"><label className="form-label" htmlFor="dealer-adminNotes">Notes</label>
+          <textarea id="dealer-adminNotes" className="input" maxLength={2000} value={form.adminNotes}
+            onChange={(e) => setForm((f) => ({ ...f, adminNotes: e.target.value }))} />
+          <p className="muted">Only platform admins see the dealer number, HST number, mailing address, staff number, notes and attachments.</p>
+        </div>
+        <DealerAttachmentsField dealerId={editingDealer?.id ?? null} pending={pendingFiles} onPending={setPendingFiles} />
         {editingDealer && (
           <div className="form-item"><label className="form-label">Logo</label>
             <div className="logo-field">
