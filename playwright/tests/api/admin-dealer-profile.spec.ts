@@ -143,14 +143,20 @@ test.describe('Admin dealership registration details', () => {
     });
     expect(saved).not.toHaveProperty('adminNotes');
 
+    // The number of staff, like the notes, can be cleared.
+    const cleared = await adminApi.patch(`${DEALERS}/${dealer.id}`, patchBody(saved, { employeeCount: null }));
+    await expectStatus(cleared, 200);
+    expect(await cleared.json()).not.toHaveProperty('employeeCount');
+    const latest = (await (await adminApi.get(`${DEALERS}/${dealer.id}`)).json()) as AdminDealer;
+
     for (const field of ['dealerNumber', 'hstNumber', 'mailingAddress']) {
       const errors = await fieldErrors(
-        await adminApi.patch(`${DEALERS}/${dealer.id}`, patchBody(saved, { [field]: '  ' })), 400, 'VALIDATION');
+        await adminApi.patch(`${DEALERS}/${dealer.id}`, patchBody(latest, { [field]: '  ' })), 400, 'VALIDATION');
       expect(errors[field], field).toBe('Must not be blank.');
     }
   });
 
-  test('DLR-01–DLR-06: the owner profile and the dealership audit log never show the admin-only details', async ({ adminApi, staffApi }) => {
+  test('DLR-01–DLR-06: the owner profile and the dealership audit log and the buyer site never show the admin-only details', async ({ request, adminApi, staffApi }) => {
     const profile = await staffApi.get('/api/v1/dealer/profile');
     await expectStatus(profile, 200);
     const body = (await profile.json()) as Record<string, unknown>;
@@ -162,6 +168,17 @@ test.describe('Admin dealership registration details', () => {
     const dealer = await createDealer(adminApi, { adminNotes: `Private note ${uniqueSuffix()}` });
     const audit = await adminApi.get('/api/v1/admin/audit', { entityType: 'DEALER', entityId: dealer.id, size: 10 });
     expect(JSON.stringify(await audit.json())).not.toContain('Private note');
+
+    // The public buyer-site card of the dealership carries none of them either.
+    const shop = await request.get(`${env.gatewayUrl}/api/v1/public/dealers/${dealer.id}/inventory`);
+    await expectStatus(shop, 200);
+    const card = await shop.text();
+    for (const value of [dealer.dealerNumber!, dealer.hstNumber!, dealer.mailingAddress!, 'Private note']) {
+      expect(card, value).not.toContain(value);
+    }
+    for (const key of ['dealerNumber', 'hstNumber', 'mailingAddress', 'employeeCount', 'adminNotes', 'attachmentCount']) {
+      expect(card, key).not.toContain(`"${key}"`);
+    }
   });
 
   test('DLR-01–DLR-07: dealer users cannot read or change the admin dealership endpoints', async ({ request, adminApi, staffApi }) => {
@@ -187,6 +204,8 @@ test.describe('Admin dealership search', () => {
     }
     // Other digits do not match this phone.
     expect(await found(`999${digits}1`)).toBe(false);
+    // Fewer than three digits never trigger the phone match, only the name.
+    expect(await found(digits.slice(0, 2).split('').join('-'))).toBe(false);
   });
 });
 
@@ -284,6 +303,18 @@ test.describe('Admin dealership edge cases', () => {
     const download = await adminApi.get(`${DEALERS}/${dealer.id}/attachments/${file.id}/content`);
     await expectStatus(download, 200);
     expect(download.headers()['content-disposition']).toContain(`filename*=UTF-8''${encodeURIComponent(name)}`);
+  });
+
+  test('DLR-06: a stored file name drops any folder path and keeps its last 255 characters', async ({ request, adminApi }) => {
+    const dealer = await createDealer(adminApi);
+    const longName = `${'a'.repeat(300)}-end.pdf`;
+    const long = await upload(request, adminApi, dealer.id, pdf(), longName, 'application/pdf');
+    await expectStatus(long, 201);
+    expect(((await long.json()) as Attachment).fileName).toBe(longName.slice(-255));
+
+    const nested = await upload(request, adminApi, dealer.id, pdf(), 'scans/2026/licence.pdf', 'application/pdf');
+    await expectStatus(nested, 201);
+    expect(((await nested.json()) as Attachment).fileName).toBe('licence.pdf');
   });
 
   test('DLR-06: a deleted dealership has no attachment routes; a bad id is 404 in the error envelope', async ({ request, adminApi }) => {

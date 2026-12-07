@@ -1,5 +1,6 @@
 import { test, expect } from '../../support/fixtures';
-import { Api, expectError, expectStatus, ruleIds, uniqueSuffix } from '../../support/api';
+import { Api, aiAvailable, expectError, expectStatus, ruleIds, uniqueSuffix } from '../../support/api';
+import { env } from '../../support/env';
 
 // Rules the platform admin adds (AD-18, requirements/iteration-3/CR-Admin-Dealer-Profile-Search-Rules-2026-12-07.md).
 // Rules are platform-wide and every change makes earlier checks stale, so this file runs in the
@@ -33,6 +34,20 @@ async function adWith(staffApi: Api, body: string, adKind: 'CASH' | 'FINANCE' | 
   return staffApi.saveListing(vehicle.id, { title: `Used ${vehicle.make}`, body, adKind, medium: 'ONLINE' });
 }
 
+// A cash ad that passes every built-in rule (the same text publishAd uses), plus extra text.
+async function compliantAd(staffApi: Api, extra: string) {
+  const v = await staffApi.createVehicle({ modelYear: 2020, conditionCode: 'AS_IS' });
+  const d = env.dealerA;
+  return staffApi.saveListing(v.id, {
+    title: `Used ${v.modelYear} ${v.make} ${v.model}`,
+    body: `Used ${v.modelYear} ${v.make} ${v.model}, sold as-is. Price $16,995 plus HST and licensing. `
+      + 'Not used as a taxi, police vehicle, or daily rental. No extended warranty offered. '
+      + `${d.legalName}, ${d.contactPhone}, ${d.contactEmail}, ${d.contactAddress}. ${extra}`,
+    adKind: 'CASH',
+    medium: 'ONLINE',
+  });
+}
+
 test.describe('Admin-defined ad compliance rules', () => {
   test('AD-18: the admin adds a rule; it is listed with the built-in rules and audited', async ({ adminApi }) => {
     const body = ruleBody({ phrases: ['  guaranteed approval ', 'Guaranteed Approval', '', 'no credit check'] });
@@ -59,6 +74,22 @@ test.describe('Admin-defined ad compliance rules', () => {
     }
   });
 
+  test('AD-18: the create and delete audit rows carry the rule summary', async ({ adminApi }) => {
+    const body = ruleBody({ phrases: ['first phrase', 'second phrase'] });
+    const rule = await createRule(adminApi, body);
+    await expectStatus(await adminApi.delete(`${RULES}/custom/${idOf(rule)}`), 204);
+
+    const audit = await adminApi.get('/api/v1/admin/audit', { entityType: 'CUSTOM_RULE', entityId: Number(idOf(rule)), size: 10 });
+    const rows = ((await audit.json()) as { items: { action: string; fieldSummary: Record<string, unknown> }[] }).items;
+    // Phrases are joined with "|", and a rule for every ad type is recorded as ALL.
+    expect(rows.find((r) => r.action === 'CREATE')?.fieldSummary).toMatchObject({
+      name: body.name, matchType: 'MUST_NOT_CONTAIN', phrases: 'first phrase|second phrase', adKind: 'ALL', enabled: true,
+    });
+    expect(rows.find((r) => r.action === 'DELETE')?.fieldSummary).toMatchObject({
+      ruleId: rule.ruleId, name: body.name, deleted: true,
+    });
+  });
+
   test('AD-18: a MUST_NOT_CONTAIN rule blocks an ad that uses the phrase, ignoring case', async ({ adminApi, staffApi }) => {
     const phrase = `Zero-Down-${uniqueSuffix()}`;
     const rule = await createRule(adminApi, { phrases: [phrase], message: 'Do not promise zero down.' });
@@ -69,6 +100,42 @@ test.describe('Admin-defined ad compliance rules', () => {
       expect(ruleIds(check, 'BLOCK')).toContain(rule.ruleId);
       expect(check.ruleFindings.find((f) => f.ruleId === rule.ruleId)?.message).toBe('Do not promise zero down.');
       expect(check.recommendation).toBe('BLOCKED');
+    } finally {
+      await expectStatus(await adminApi.delete(`${RULES}/custom/${idOf(rule)}`), 204);
+    }
+  });
+
+  test('AD-18: a BLOCK custom rule alone stops Ready and Export of an otherwise compliant ad', async ({ adminApi, staffApi }) => {
+    const phrase = `guaranteed approval ${uniqueSuffix()}`;
+    const rule = await createRule(adminApi, { phrases: [phrase], adKind: 'CASH', message: 'Remove this phrase.' });
+    try {
+      const listing = await compliantAd(staffApi, `Ask about ${phrase}.`);
+      const { httpStatus, check } = await staffApi.runCheck(listing);
+      expect(httpStatus).toBe(200);
+      // The custom rule is the only BLOCK finding, so it alone blocks the ad and the AI is skipped.
+      expect(ruleIds(check, 'BLOCK')).toEqual([rule.ruleId]);
+      expect(check.recommendation).toBe('BLOCKED');
+      const fresh = await staffApi.getListing(listing.vehicleId);
+      await expectError(await staffApi.post(`/api/v1/listings/${fresh.id}/ready`, { version: fresh.version }), 409, 'NOT_PASSED');
+      await expectError(await staffApi.post(`/api/v1/listings/${fresh.id}/exports`, { version: fresh.version }), 409, 'NOT_PASSED');
+    } finally {
+      await expectStatus(await adminApi.delete(`${RULES}/custom/${idOf(rule)}`), 204);
+    }
+  });
+
+  test('AD-18: a REVIEW custom rule warns but lets a compliant ad pass and go Ready', async ({ request, adminApi, staffApi }) => {
+    test.skip(!(await aiAvailable(request)), 'AI service is not UP');
+    const phrase = `review-phrase-${uniqueSuffix()}`;
+    const rule = await createRule(adminApi, { phrases: [phrase], adKind: 'CASH', severity: 'REVIEW', message: 'Check this phrase.' });
+    try {
+      const listing = await compliantAd(staffApi, `Note: ${phrase}.`);
+      const { httpStatus, check } = await staffApi.runCheck(listing);
+      test.skip(httpStatus === 502, 'AI provider unavailable during the check');
+      expect(ruleIds(check, 'REVIEW')).toContain(rule.ruleId);
+      expect(check.ruleFindings.find((f) => f.ruleId === rule.ruleId)?.message).toBe('Check this phrase.');
+      expect(check.checkStatus, JSON.stringify(check)).toBe('PASSED');
+      const fresh = await staffApi.getListing(listing.vehicleId);
+      await expectStatus(await staffApi.post(`/api/v1/listings/${fresh.id}/ready`, { version: fresh.version }), 200);
     } finally {
       await expectStatus(await adminApi.delete(`${RULES}/custom/${idOf(rule)}`), 204);
     }
