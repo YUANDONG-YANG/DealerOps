@@ -1,6 +1,6 @@
 # Admin dealership profile, dealership search and new ad rule (2026-12-07)
 
-Status: **implemented 2026-12-07** with the default answers in §4, which the client has not confirmed yet. Canonical requirements: design/21 §7.1; API: design/14 §3.1–§3.4b and §3.9.
+Status: **implemented 2026-12-07**; the default answers in §4 were confirmed as the final rulings the same day (§7 D5). Canonical requirements: design/21 §7.1; API: design/14 §3.1–§3.4b and §3.9.
 
 ## 1. Client feedback (verbatim)
 
@@ -38,7 +38,7 @@ All three items are about the platform admin (`AppRole.ADMIN`) pages: **Dealersh
 Common rules:
 - Existing dealerships have none of these values, so every new column is `NULL`able. A startup schema patch in Core adds them, in the same way as DMS-20.
 - On **create**, the client says "we need to include". Built: dealer number, HST number and mailing address are **required on create**. Number of staff, notes and attachments are optional. Edits of older dealerships may leave the three required fields blank until someone fills them in, but once one is stored it cannot be cleared (400 "Must not be blank."). Number of staff and notes can be cleared. This matches the DMS-19.7 legacy pattern.
-- Create and edit are audited like the current profile fields, except that notes are recorded only as a set/unset flag, because the dealership's own audit log shows `DEALER` rows. Attachments are audited as `DEALER_ATTACHMENT` `CREATE` / `DELETE` with the dealership id, file name and size in the summary, never the content, and without a row-level dealership id, so only the platform log shows them.
+- Create and edit are audited like the current profile fields, except that notes are recorded only as a set/unset flag. The platform audit log shows the values. The dealership's own audit log, which its owner and managers read, removes the dealer number, HST number, mailing address, number of staff and notes from `DEALER` rows when it is read, so older rows are hidden too (Q3). Attachments are audited as `DEALER_ATTACHMENT` `CREATE` / `DELETE` with the dealership id, file name and size in the summary, never the content, and without a row-level dealership id, so only the platform log shows them.
 - **Visibility:** the client wrote "Admin level", so all six fields are admin-only. The admin endpoints return `AdminDealerResponse`; the owner's profile keeps `DealerResponse`, and its edit (`PatchDealerProfileRequest`) does not change. `DealerPublic` (buyer site, ad check) never exposes any of them.
 - Attachments cannot travel in the JSON create body. The create form saves the dealership first, then uploads the files to the new id.
 
@@ -69,7 +69,7 @@ The item sits in the "Admin level" list, so **B is the more likely reading**, an
 
 ## 4. Questions for the client
 
-| # | Question | Default (built) |
+| # | Question | Ruling (built) |
 |---|---|---|
 | Q1 | Is "dealer number" the OMVIC registration number or a number of your own? Must it be unique? | OMVIC number, unique |
 | Q2 | Which of the new fields are mandatory when a dealership is created? | Dealer number, HST and mailing address required; the rest optional |
@@ -94,13 +94,13 @@ The item sits in the "Admin level" list, so **B is the more likely reading**, an
 
 | Case | Steps | Expected |
 |---|---|---|
-| DLR-A1 | Create a dealership with all new fields | Saved; detail shows them; the `DEALER` `CREATE` audit row lists the values, with notes only as `true`/`false` |
+| DLR-A1 | Create a dealership with all new fields | Saved; detail shows them; the platform log's `DEALER` `CREATE` row lists the values, with notes only as `true`/`false` |
 | DLR-A2 | Create without dealer number / HST / mailing address | 400 `VALIDATION` per field |
 | DLR-A3 | HST `123456789 rt 0001` / `12345RT0001` | First stored as `123456789RT0001`; second 400 |
 | DLR-A4 | Two dealerships with the same dealer number, also in another letter case | Second → 409 `DUP_DEALER_NUMBER`; after the first is deleted the number can be used again |
 | DLR-A5 | Edit an older dealership with the new fields blank | Saved. Manual only: the API cannot create such a dealership any more, so check it against a seeded or cloud dealership |
 | DLR-A6 | Upload a PDF, download it, delete it; upload an empty file, a file over 10 MB, an 11th file, a `.exe` and a text file named `.pdf` | Round trip works; empty, oversized and 11th file → 400 `VALIDATION`; `.exe` and fake PDF → 415 `UNSUPPORTED_MEDIA_TYPE` |
-| DLR-A7 | Owner opens their profile and the dealership's own audit log; the buyer site dealer data is read | None shows the dealer number, HST number, mailing address, number of staff, notes or attachments |
+| DLR-A7 | The admin edits the details; the owner opens their profile and the dealership's own activity log; the buyer site dealer data is read | None shows the dealer number, HST number, mailing address, number of staff, notes or attachments, old or new |
 | DLR-A8 | Search `4165550100`, `(416) 555`, and part of the name | Each finds the dealership; `0100` alone (3+ digits) also matches |
 | DLR-A9 | Non-admin calls the new endpoints | 403 |
 | DLR-A10 | A stored dealer number, HST number or mailing address is cleared on edit | 400 "Must not be blank." on that field |
@@ -116,4 +116,5 @@ The item sits in the "Admin level" list, so **B is the more likely reading**, an
 | D1 | Build before the client answers Q1–Q7? | Yes, with the default answers in §4. Change the behavior if the client answers differently |
 | D2 | Item 3: one rule or an editor? | The admin editor (reading B). It covers any specific rule the client names, which a single built-in rule could not ("more, never less") |
 | D3 | Where do custom findings appear? | In the result panel's Rule findings list and the stored check. The disclosure checklist maps only built-in codes |
+| D5 | Final client rulings Q1–Q7 | Confirmed as the defaults in §4 (2026-12-07). Q3 led to removing the admin-only details from `DEALER` rows in the dealership's own audit log; the platform log keeps them |
 | D4 | How do rule tests avoid breaking parallel ad specs? | `*.platform.spec.ts` files run in the `platform` Playwright project, which depends on `chromium`; run one alone with `--no-deps` |

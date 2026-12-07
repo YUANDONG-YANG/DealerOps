@@ -298,7 +298,7 @@ Query: `q`, `page`, `size`. `q` matches any part of `legalName`; when it holds a
 }
 ```
 
-The four contact fields, `dealerNumber` (≤ 20), `hstNumber` and `mailingAddress` (≤ 300) are non-blank. `hstNumber` is stored with spaces and hyphens removed and letters upper-cased and must then be nine digits, `RT` and four digits, else `400 VALIDATION` with `fieldErrors.hstNumber` = "Enter a valid HST number (123456789 RT 0001).". `employeeCount` is optional, 0–9999. `adminNotes` is optional, ≤ 2000, blank stored as `null`. A `dealerNumber` already used by another dealership that is not deleted, compared ignoring case → `409 DUP_DEALER_NUMBER` with `fieldErrors.dealerNumber`; a deleted dealership's number is free again. Response matches 3.3. Errors: `400 VALIDATION`, `403`, `409 DUP_DEALER_NUMBER`. Audit `DEALER`/`CREATE` records every field by value except `adminNotes`, which is recorded only as `true`/`false` (whether notes are set) because the dealership's own log (§9.3) shows `DEALER` rows.
+The four contact fields, `dealerNumber` (≤ 20), `hstNumber` and `mailingAddress` (≤ 300) are non-blank. `hstNumber` is stored with spaces and hyphens removed and letters upper-cased and must then be nine digits, `RT` and four digits, else `400 VALIDATION` with `fieldErrors.hstNumber` = "Enter a valid HST number (123456789 RT 0001).". `employeeCount` is optional, 0–9999. `adminNotes` is optional, ≤ 2000, blank stored as `null`. A `dealerNumber` already used by another dealership that is not deleted, compared ignoring case → `409 DUP_DEALER_NUMBER` with `fieldErrors.dealerNumber`; a deleted dealership's number is free again. Response matches 3.3. Errors: `400 VALIDATION`, `403`, `409 DUP_DEALER_NUMBER`. Audit `DEALER`/`CREATE` records every field by value except `adminNotes`, which is recorded only as `true`/`false` (whether notes are set). The platform log (§9.2) shows these values; the dealership's own log (§9.3) removes the admin-only fields from `DEALER` rows (Q3).
 
 ### 3.3 `GET /api/v1/admin/dealers/{id}`
 
@@ -345,7 +345,7 @@ The handbook has no update. **New ruling:** allow changing the four contact fiel
 }
 ```
 
-The registration details replace the stored values with the same rules as §3.2, except that `dealerNumber`, `hstNumber` and `mailingAddress` may stay blank while nothing is stored, so a dealership created before 2026-12-07 can be saved first. Once stored, blank → `400 VALIDATION` "Must not be blank." on that field. `employeeCount` and `adminNotes` are cleared by `null` or blank. Every other field in the example except `logoDataUrl` is required (full replacement; the four strings are non-blank). `logoDataUrl` is optional: `null` or missing removes the logo. When present it must be a `data:image/(png|jpeg|webp);base64,...` URL of at most 200,000 characters, else `400 VALIDATION`. The logo is stored in the database (no file storage service); the web client downscales the uploaded file to at most 160 px on the long side and sends PNG. Response matches 3.3. Errors: `400`, `404`, `409 VERSION_CONFLICT`. Ignore body.`id`.
+The registration details replace the stored values with the same rules as §3.2, and are audited the same way, except that `dealerNumber`, `hstNumber` and `mailingAddress` may stay blank while nothing is stored, so a dealership created before 2026-12-07 can be saved first. Once stored, blank → `400 VALIDATION` "Must not be blank." on that field. `employeeCount` and `adminNotes` are cleared by `null` or blank. Every other field in the example except `logoDataUrl` is required (full replacement; the four strings are non-blank). `logoDataUrl` is optional: `null` or missing removes the logo. When present it must be a `data:image/(png|jpeg|webp);base64,...` URL of at most 200,000 characters, else `400 VALIDATION`. The logo is stored in the database (no file storage service); the web client downscales the uploaded file to at most 160 px on the long side and sends PNG. Response matches 3.3. Errors: `400`, `404`, `409 VERSION_CONFLICT`. Ignore body.`id`.
 
 ### 3.4a `DELETE /api/v1/admin/dealers/{id}` → 204
 
@@ -1169,7 +1169,7 @@ Query (all optional): `entityType`, `entityId`, `action`, `actor` (any part of t
 
 ### 9.3 `GET /api/v1/dealer/audit`
 
-Dealership audit log (AUD-11). The dealership owner or a manager (§5.8) only; a sales member → **403** `FORBIDDEN` (`Only a dealership owner or manager can do this.`); Admin → **403**. Returns every row whose `dealerId` is the caller's dealership. Same query as §9.2 except that `dealerId` is ignored. Each item carries the same fields as §9.2.
+Dealership audit log (AUD-11). The dealership owner or a manager (§5.8) only; a sales member → **403** `FORBIDDEN` (`Only a dealership owner or manager can do this.`); Admin → **403**. Returns every row whose `dealerId` is the caller's dealership. Same query as §9.2 except that `dealerId` is ignored. Each item carries the same fields as §9.2, except that `DEALER` rows have the admin-only keys `dealerNumber`, `hstNumber`, `mailingAddress`, `employeeCount` and `adminNotes` removed from `fieldSummary` and `previous` (Q3, DLR-01–DLR-05). The removal happens when the log is read, so rows written before it existed are covered too; a summary left empty is `null`.
 
 ---
 

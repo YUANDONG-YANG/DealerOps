@@ -50,6 +50,12 @@ ports (5174, 8080, 8081, 8082), even when remote seeding is enabled.
 | `npm run codegen` | Record a new flow in the browser and generate code |
 | `npm run autofix` | Run the suite and let Claude Code fix failures (see below) |
 
+The suite runs in three projects after `setup`. `chromium` runs the specs in parallel. After it,
+`platform` runs the `*.platform.spec.ts` files, which change platform-wide settings such as the ad
+compliance rules, and `serial` runs the tests tagged `@serial`, which need a real AI verdict that the
+AI provider's rate limit can skip under parallel load. Both run on one worker. Run one of them alone
+with `--project=<name> --no-deps`.
+
 Failed tests keep a trace, screenshot and video under `test-results/`.
 Open a trace with `npx playwright show-trace <path>/trace.zip`.
 

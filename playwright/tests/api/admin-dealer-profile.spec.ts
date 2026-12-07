@@ -1,7 +1,7 @@
 import type { APIRequestContext } from '@playwright/test';
 import { test, expect } from '../../support/fixtures';
 import {
-  Api, authHeaders, expectError, expectStatus, randomDigits, registrationDetails, uniqueSuffix,
+  Api, authHeaders, addMember, bindOwner, expectError, expectStatus, randomDigits, registrationDetails, uniqueSuffix,
 } from '../../support/api';
 import { env } from '../../support/env';
 
@@ -81,6 +81,7 @@ test.describe('Admin dealership registration details', () => {
     const audit = await adminApi.get('/api/v1/admin/audit', { entityType: 'DEALER', entityId: created.id, size: 10 });
     await expectStatus(audit, 200);
     const row = ((await audit.json()) as { items: AuditRow[] }).items.find((r) => r.action === 'CREATE');
+    // The platform log keeps the values (notes only as a flag); the dealership log hides them (Q3).
     expect(row?.fieldSummary).toMatchObject({
       dealerNumber: body.dealerNumber, hstNumber: created.hstNumber, mailingAddress: body.mailingAddress,
       employeeCount: 12, adminNotes: true,
@@ -178,6 +179,42 @@ test.describe('Admin dealership registration details', () => {
     }
     for (const key of ['dealerNumber', 'hstNumber', 'mailingAddress', 'employeeCount', 'adminNotes', 'attachmentCount']) {
       expect(card, key).not.toContain(`"${key}"`);
+    }
+  });
+
+  test('DLR-01–DLR-05 / Q3: the dealership activity log redacts admin-only registration details, including old values', async ({ request, adminApi }) => {
+    const dealer = await createDealer(adminApi, {
+      employeeCount: 12,
+      adminNotes: `Private note ${uniqueSuffix()}`,
+    });
+    const owner = await bindOwner(request, adminApi, dealer.id, 'e2e.audit-owner');
+    const manager = await addMember(request, adminApi, dealer.id, owner, 'MANAGER', 'e2e.audit-manager');
+    const updated = registrationDetails();
+    await expectStatus(await adminApi.patch(`${DEALERS}/${dealer.id}`, patchBody(dealer, {
+      ...updated,
+      employeeCount: 18,
+      adminNotes: `New private note ${uniqueSuffix()}`,
+    })), 200);
+
+    for (const member of [owner, manager]) {
+      const response = await member.api.get('/api/v1/dealer/audit', { entityType: 'DEALER', entityId: dealer.id, size: 50 });
+      await expectStatus(response, 200);
+      const body = (await response.json()) as { items: { fieldSummary?: Record<string, unknown>; previous?: Record<string, unknown> }[] };
+      for (const row of body.items) {
+        for (const summary of [row.fieldSummary, row.previous]) {
+          expect(summary ?? {}).not.toHaveProperty('dealerNumber');
+          expect(summary ?? {}).not.toHaveProperty('hstNumber');
+          expect(summary ?? {}).not.toHaveProperty('mailingAddress');
+          expect(summary ?? {}).not.toHaveProperty('employeeCount');
+          expect(summary ?? {}).not.toHaveProperty('adminNotes');
+        }
+      }
+      expect(JSON.stringify(body)).not.toContain(dealer.dealerNumber);
+      expect(JSON.stringify(body)).not.toContain(dealer.hstNumber);
+      expect(JSON.stringify(body)).not.toContain(dealer.mailingAddress);
+      expect(JSON.stringify(body)).not.toContain(updated.dealerNumber);
+      expect(JSON.stringify(body)).not.toContain(updated.hstNumber);
+      expect(JSON.stringify(body)).not.toContain(updated.mailingAddress);
     }
   });
 

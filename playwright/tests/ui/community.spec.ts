@@ -429,7 +429,8 @@ test('COMM-11: the admin has no Reply action but deletes a reply', async ({ page
   await expect(thread).toBeVisible();
 });
 
-test('COMM-12: a message against the community rules is refused under the composer and not posted', async ({
+// Tagged @serial like the API refusal cases: it needs the AI verdict, which the parallel run's rate limit can skip.
+test('COMM-12: a message against the community rules is refused under the composer and not posted', { tag: '@serial' }, async ({
   page, adminApi,
 }) => {
   const channel = await createChannel(adminApi);

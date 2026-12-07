@@ -287,7 +287,7 @@ AD-15 is implemented as a platform-admin editor for the existing OMVIC rule cata
 
 ### 7.1 Iteration 3: dealership registration details, search and admin-defined rules
 
-The client asked for three Admin-level changes on 2026-12-07. The analysis is in [requirements/iteration-3/CR-Admin-Dealer-Profile-Search-Rules-2026-12-07.md](../requirements/iteration-3/CR-Admin-Dealer-Profile-Search-Rules-2026-12-07.md). Robin authorized implementation the same day with that document's default answers; the client has not yet confirmed them (questions Q1–Q7 there). API: design/14 §3.1–§3.4b and §3.9.
+The client asked for three Admin-level changes on 2026-12-07. The analysis is in [requirements/iteration-3/CR-Admin-Dealer-Profile-Search-Rules-2026-12-07.md](../requirements/iteration-3/CR-Admin-Dealer-Profile-Search-Rules-2026-12-07.md). Robin authorized implementation the same day with that document's default answers, which were then ruled final for questions Q1–Q7. API: design/14 §3.1–§3.4b and §3.9.
 
 | ID | Requirement |
 |---|---|
@@ -302,7 +302,7 @@ The client asked for three Admin-level changes on 2026-12-07. The analysis is in
 
 Common rules:
 
-- DLR-01–DLR-06 are admin-only: the admin dealership responses carry them, but the owner's profile, the public dealership list, the ad check and the ad export do not.
+- DLR-01–DLR-06 are admin-only: the admin dealership responses carry them, but the owner's profile, the public dealership list, the ad check and the ad export do not. The platform audit log keeps DLR-01–DLR-04 by value (notes only as a set/unset flag); the dealership's own activity log, which its owner and managers read, removes DLR-01–DLR-05 from `DEALER` rows, including rows written before the removal existed.
 - Dealerships created before these fields existed may be edited while the fields are still blank. Once a registration field is stored, it cannot be cleared.
 - Custom rules are stored in `compliance_custom_rule` and evaluated by `ComplianceRuleService.CustomFindings` after the OMVIC engine, which itself does not change. Deleting a custom rule removes its row. Their findings show in the result panel's Rule findings list, not in the disclosure checklist, which maps only built-in codes.
 - Playwright: `tests/api/admin-dealer-profile.spec.ts` and `tests/ui/admin-dealers.spec.ts` (DLR), and `tests/api/compliance-custom-rules.platform.spec.ts` and `tests/ui/admin-rules.platform.spec.ts` (AD-18). The `.platform.spec.ts` files run in the `platform` project after the parallel specs, because a rule change makes every check out of date.

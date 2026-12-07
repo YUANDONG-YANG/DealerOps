@@ -155,7 +155,7 @@ FE-01–FE-06 match the menu: Admin **renders** Admin only; staff **renders** th
 
 ### Iteration-3 acceptance (DLR-01–DLR-07, AD-18)
 
-Acceptance for the 2026-12-07 client request is in [requirements/iteration-3/CR-Admin-Dealer-Profile-Search-Rules-2026-12-07.md](../requirements/iteration-3/CR-Admin-Dealer-Profile-Search-Rules-2026-12-07.md) §6. The automated cases are `playwright/tests/api/admin-dealer-profile.spec.ts`, `playwright/tests/ui/admin-dealers.spec.ts` and the `platform` project files `compliance-custom-rules.platform.spec.ts` and `admin-rules.platform.spec.ts`. The behavior follows the default answers until the client answers questions Q1–Q7.
+Acceptance for the 2026-12-07 client request is in [requirements/iteration-3/CR-Admin-Dealer-Profile-Search-Rules-2026-12-07.md](../requirements/iteration-3/CR-Admin-Dealer-Profile-Search-Rules-2026-12-07.md) §6. The automated cases are `playwright/tests/api/admin-dealer-profile.spec.ts`, `playwright/tests/ui/admin-dealers.spec.ts` and the `platform` project files `compliance-custom-rules.platform.spec.ts` and `admin-rules.platform.spec.ts`. Questions Q1–Q7 were ruled on 2026-12-07 as the defaults in that document. DLR-A7 also verifies that Platform Admin retains the admin-only audit values while Owner and Manager Activity responses redact them, including `previous` values from older rows.
 
 ---
 

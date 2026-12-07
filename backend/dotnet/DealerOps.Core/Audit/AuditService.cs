@@ -16,6 +16,11 @@ namespace DealerOps.Core.Audit;
 /// </summary>
 public class AuditService : IAuditService
 {
+    private static readonly HashSet<string> AdminOnlyDealerFields = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "dealerNumber", "hstNumber", "mailingAddress", "employeeCount", "adminNotes"
+    };
+
     private static readonly Dictionary<string, EntityType> EntityTypeMap =
         Enum.GetValues<EntityType>().ToDictionary(t => EnumWireName.Of(t), StringComparer.OrdinalIgnoreCase);
 
@@ -130,7 +135,7 @@ public class AuditService : IAuditService
     {
         var tenant = TenantGuard.RequireTeamAccess().TenantDealerId!.Value;
         return PageOfLog(Sorted(Filtered(_db.AuditEvents.Where(e => e.DealerId == tenant), filter), filter.Sort),
-            page, size, ToItem);
+            page, size, ToDealershipItem);
     }
 
     private static IQueryable<AuditEventEntity> Filtered(IQueryable<AuditEventEntity> query, AuditLogFilter filter)
@@ -414,6 +419,32 @@ public class AuditService : IAuditService
             DeserializeSummary(e.FieldSummary, e.Id, "fieldSummary"), e.ActorUsername,
             DateTime.SpecifyKind(e.CreatedAt, DateTimeKind.Utc),
             DeserializeSummary(e.PreviousValues, e.Id, "previousValues"));
+
+    /// <summary>
+    /// Registration details are platform-admin data. They remain in the platform audit log, but
+    /// are removed from the dealership log, including rows written before this redaction existed.
+    /// </summary>
+    private AuditItem ToDealershipItem(AuditEventEntity e)
+    {
+        var item = ToItem(e);
+        if (!string.Equals(item.EntityType, "DEALER", StringComparison.OrdinalIgnoreCase))
+            return item;
+
+        return item with
+        {
+            FieldSummary = RedactAdminOnlyDealerFields(item.FieldSummary),
+            Previous = RedactAdminOnlyDealerFields(item.Previous)
+        };
+    }
+
+    private static Dictionary<string, object>? RedactAdminOnlyDealerFields(Dictionary<string, object>? summary)
+    {
+        if (summary == null) return null;
+        var visible = summary
+            .Where(pair => !AdminOnlyDealerFields.Contains(pair.Key))
+            .ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal);
+        return visible.Count == 0 ? null : visible;
+    }
 
     /// <summary>
     /// Reads one stored JSON object. A blob that cannot be parsed is omitted and logged once;

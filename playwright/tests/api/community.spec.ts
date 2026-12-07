@@ -462,11 +462,13 @@ test('COMM-11: a reply takes its parent\'s topic, so the topic filter keeps the 
 });
 
 // COMM-12: the AI service checks every message and reply against the community rules before it is
-// stored. The texts break a rule plainly, so the model's verdict does not hinge on wording.
+// stored. The texts break a rule plainly, so the model's verdict does not hinge on wording. The
+// refusal cases are tagged @serial: under the parallel run the AI provider rate-limits, the check
+// falls back to posting unchecked, and the refusal could not be seen, so they run in the `serial` project.
 const CUSTOMER_INFO = 'This message breaks the community rules: do not post customer personal information.';
 const PRICE_TERMS = 'This message breaks the community rules: do not discuss prices or terms with other dealerships.';
 
-test('COMM-12: a message with customer personal information is refused and not stored', async ({
+test('COMM-12: a message with customer personal information is refused and not stored', { tag: '@serial' }, async ({
   adminApi, staffApi,
 }) => {
   const channel = await createChannel(adminApi);
@@ -477,7 +479,7 @@ test('COMM-12: a message with customer personal information is refused and not s
   expect((await messages(staffApi, channel.id)).map((m) => m.body)).not.toContain(text);
 });
 
-test('COMM-12: a message about prices or terms with other dealerships is refused, as a message and as a reply', async ({
+test('COMM-12: a message about prices or terms with other dealerships is refused, as a message and as a reply', { tag: '@serial' }, async ({
   adminApi, staffApi, rivalApi,
 }) => {
   const channel = await createChannel(adminApi);
