@@ -17,6 +17,7 @@ HTML copy under `html/` and a PDF exported from that HTML under `html/pdf/`, all
 | 9 – 15 Nov | [weekly_report_11.9-11.15](weekly_report_11.9-11.15.md) | Sprint 2 / Iteration 3 | 16 | DMS-19 and DMS-20, audit snapshots, acceptance coverage, seed refresh |
 | 16 – 22 Nov | [weekly_report_11.16-11.22](weekly_report_11.16-11.22.md) | Sprint 3 | 20 | Sprint 3 status report, project plan, presentation deck, self-contained system design page and user manual |
 | 23 – 29 Nov | [weekly_report_11.23-11.29](weekly_report_11.23-11.29.md) | Sprint 3 close | 15 | Design page traceability and corrections, Status Report 3 reconciled, three spec fixes, delivery page |
+| 30 Nov – 6 Dec | [weekly_report_11.30-12.6](weekly_report_11.30-12.6.md) | Iteration 3 | 11 | Vehicle sharing and dealer community built as a client-review demo, AI rules check, deploy `--seed` guide |
 
 ## How these reports were produced
 
@@ -24,7 +25,7 @@ They are reconstructed from the repository's own record — commits, their chang
 dated artefacts under `design/`, `requirements/`, `review/` and `project-plan/`. The reports from 21
 September to 8 November were backfilled after the fact on 6 November 2026 and rewritten with their
 HTML and PDF copies on 8 November; from 9–15 November onwards each report is written on the Monday
-after its week (16, 23 and 30 November). Three limits follow from
+after its week (16, 23 and 30 November, 7 December). Three limits follow from
 that and apply to every week:
 
 - **The record shows what was done, not what was planned.** Where a report says what carried into
@@ -36,8 +37,11 @@ that and apply to every week:
   (4 November) and is noted in the week where it appears, but it is not merged into the mainline.
 - **Some commit messages are only "update".** Those commits are described here by the files they
   changed. The habit mostly stops after 16 October; the later exceptions are `b7f3f1e`
-  (16 November) and `04ebb9f` (23 November). The second one does not touch a weekly report at all:
-  it deletes the two PDF exports under `output/pdf`, and its week's report describes it that way.
+  (16 November), `04ebb9f` (23 November), and `5b889e3`, `2223ce6`, `94b9725` and `570ae13`
+  (30 November and 2 December). None of the later ones touches a weekly report: `04ebb9f` deletes
+  the two PDF exports under `output/pdf`, the two 30 November commits add CPRG-305-B coursework, and
+  the two 2 December commits carry the vehicle-sharing and dealer-community feature. Each week's
+  report describes them by the files they changed.
 
 Counts are commits reachable from the relevant report branch at the time of reconstruction. The
 11–15 November report uses `V3` through 16 November 2026; no commits were recorded on 11–15

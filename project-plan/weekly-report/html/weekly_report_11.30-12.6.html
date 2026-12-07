@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Weekly report — 30 November – 6 December 2026 (ISO week 49)</title>
+  <style>
+    :root { --ink:#1a2332; --muted:#5a6577; --line:#d8dee8; --surface:#fff; --page:#f0f3f7; --accent:#1f4e79; --accent-soft:#e8eef5; --good:#1b5e3b; --good-bg:#e8f5ee; --warn:#8a5a00; --warn-bg:#fff6e5; --next-bg:#eef3f9; }
+    * { box-sizing:border-box; }
+    body { margin:0; color:var(--ink); background:var(--page); font:16px/1.55 "Segoe UI","Helvetica Neue",Arial,sans-serif; }
+    .wrap { max-width:920px; margin:0 auto; padding:2.5rem 1.25rem 3.5rem; }
+    header, section { background:var(--surface); border:1px solid var(--line); border-radius:10px; box-shadow:0 8px 24px rgba(26,35,50,.06); padding:1.5rem 1.6rem; margin-bottom:1.15rem; }
+    .eyebrow { color:var(--accent); font-size:.75rem; font-weight:700; letter-spacing:.08em; text-transform:uppercase; }
+    h1 { margin:.35rem 0; font-size:clamp(1.45rem,2.4vw,1.85rem); line-height:1.25; }
+    h2 { margin:0 0 1rem; padding-bottom:.55rem; border-bottom:1px solid var(--line); color:var(--accent); font-size:1.15rem; }
+    h3 { margin:0 0 .4rem; font-size:1rem; }
+    p { margin:0 0 .85rem; }
+    .subtitle { margin:0; color:var(--muted); font-size:.95rem; }
+    .meta { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:.75rem; margin-top:1.25rem; }
+    .meta-item { padding:.7rem .85rem; border-radius:8px; background:var(--accent-soft); }
+    .label { display:block; margin-bottom:.2rem; color:var(--muted); font-size:.72rem; font-weight:700; letter-spacing:.06em; text-transform:uppercase; }
+    .value { font-size:.92rem; font-weight:600; }
+    .note { margin-top:1rem; padding:.75rem .9rem; border-left:3px solid var(--accent); border-radius:0 8px 8px 0; background:#f7f9fc; color:var(--muted); font-size:.9rem; }
+    .activity { padding:.95rem 0; border-top:1px solid var(--line); }
+    .activity:first-of-type { border-top:0; padding-top:0; }
+    .activity-num { display:inline-flex; align-items:center; justify-content:center; width:1.55rem; height:1.55rem; margin-right:.45rem; border-radius:50%; background:var(--accent); color:#fff; font-size:.78rem; font-weight:700; vertical-align:middle; }
+    .activity h3 { display:inline; vertical-align:middle; }
+    .activity p { margin-top:.45rem; color:#2a3444; }
+    code { padding:.08em .35em; border-radius:4px; background:#eef1f6; color:#243247; font: .86em "Cascadia Code",Consolas,"Courier New",monospace; }
+    ul { margin:0; padding-left:1.25rem; }
+    li { margin:.5rem 0; }
+    .callout { margin-bottom:.75rem; padding:.9rem 1rem; border-radius:8px; }
+    .callout:last-child { margin-bottom:0; }
+    .good { border:1px solid #b7dfc8; background:var(--good-bg); }
+    .good h3 { color:var(--good); }
+    .warn { border:1px solid #f0d9a8; background:var(--warn-bg); }
+    .warn h3 { color:var(--warn); }
+    .next { border:1px solid #c5d4e8; background:var(--next-bg); }
+    .next h3 { color:var(--accent); }
+    footer { margin-top:.5rem; color:var(--muted); font-size:.8rem; text-align:center; }
+    @media (max-width:700px) { .wrap { padding:1.5rem .85rem 2.5rem; } header,section { padding-left:1.1rem; padding-right:1.1rem; } }
+    @media print { body { background:#fff; } .wrap { max-width:none; padding:0; } header,section { box-shadow:none; break-inside:avoid; } }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="eyebrow">DealerOps · Iteration 3</div>
+      <h1>Weekly report — 30 November – 6 December 2026</h1>
+      <p class="subtitle">ISO week 49</p>
+      <div class="meta" role="list">
+        <div class="meta-item"><span class="label">Phase</span><span class="value">Iteration 3 — client change requests</span></div>
+        <div class="meta-item"><span class="label">Active days</span><span class="value">30 November and 2 December</span></div>
+        <div class="meta-item"><span class="label">Commits</span><span class="value">11 (<code>d52d0f5</code> … <code>0638ba1</code>)</span></div>
+        <div class="meta-item"><span class="label">Branch</span><span class="value"><code>V3</code> / <code>origin/V3</code></span></div>
+        <div class="meta-item"><span class="label">Contributors</span><span class="value">Yuandong Yang (Robin)</span></div>
+        <div class="meta-item"><span class="label">Volume</span><span class="value">+5,238 / −118 text lines over 70 files, plus 30 binary files</span></div>
+        <div class="meta-item"><span class="label">Milestones</span><span class="value">Vehicle sharing and dealer community built as a client-review demo and accepted locally 2 December; AI rules check added the same day; no commits 3–6 December</span></div>
+      </div>
+      <p class="note">Put together from the Git history and the dated files in the repository. Work stopped after 2 December and nothing was committed over the rest of the week.</p>
+    </header>
+
+    <section>
+      <h2>Progress against the plan</h2>
+      <p>Last week closed Sprint 3 with the documents matching the running system, and left client acceptance and the open client requests as the next steps. This week the client's second review produced two new requests: a share button on each inventory vehicle for Facebook and Instagram, and a community where managers and salespeople of all dealerships can exchange information. Both were analysed, built on 2 December as a demo the client can try before answering the open questions, covered by Playwright, and accepted locally by Robin the same day. An AI check of community messages against the community rules was added on top. The delivery page, design page and deploy guide were brought in step. Client acceptance is still pending, and the scope questions for the new features are still open.</p>
+    </section>
+
+    <section>
+      <h2>Summary of activities</h2>
+      <div class="activity"><span class="activity-num">1</span><h3>Analysed the two client requests and recorded the open questions.</h3><p><code>requirements/iteration-3/CR-Community-and-Social-Share-2026-12-02.md</code> sets out what exists today, the platform limits (Facebook accepts a share link; Instagram accepts no post from a web link), the risks of a cross-dealership space (competitors discussing prices, customer personal information, moderation) and three delivery options for the community: a polled forum, realtime chat, or an external Slack or Discord space. It ends with six questions for the client (Q1–Q6). A separate fastest-path review sits beside it (<code>REVIEW-Community-and-Social-Share-2026-12-02.md</code>). Both were added in <code>94b9725</code>.</p></div>
+      <div class="activity"><span class="activity-num">2</span><h3>Built vehicle sharing (SHOP-06 – SHOP-10).</h3><p>A public vehicle page <code>/shop/{slug}/vehicles/{vehicleId}</code> shows one listed vehicle with its photo, the dealership card and the inquiry form. A server-rendered share route returns Open Graph tags so Facebook shows a preview. The DMS list shows <b>Share</b> only on a vehicle the buyer site lists, so a social post cannot bypass the OMVIC ad check, and the shared content carries no list price, VIN or cost. The dialog offers Facebook, Instagram through the device share sheet, copy link and download photo, and every share writes an audit row with its channel. Core gained <code>Share:WebOrigin</code> and <code>Share:GatewayOrigin</code>, set by Terraform in the cloud and by <code>e2e-stack.sh</code> in tests. Automatic posting as the dealership's page is not built: it needs Meta app review and each dealership's credentials (<code>94b9725</code>).</p></div>
+      <div class="activity"><span class="activity-num">3</span><h3>Built the dealer community (COMM-01 – COMM-11).</h3><p><code>/community</code> is one platform-wide forum for the owners, managers and salespeople of every active dealership. It has three starter channels, and the platform admin moderates: it creates channels and deletes any message but cannot post. Each message shows the author, dealership, logo and role as at posting time. Text only, up to 2,000 characters; the page refreshes every 10 seconds and is not a realtime chat. After the first demo review the same day, <code>Market talk</code> and <code>Tips and tools</code> gained fixed topic lists with a filter (COMM-10), and every message gained a one-level reply thread (COMM-11) (<code>94b9725</code>, <code>570ae13</code>). This is the first data shared across dealerships, so <code>design/15-Data-Auth-and-Gateway.md</code> §2.6 records it as a narrow exception to the tenant rule, and the Gateway now lets the platform admin reach <code>/api/v1/community</code>. Edit, report, member suspension and recorded terms acceptance are later scope.</p></div>
+      <div class="activity"><span class="activity-num">4</span><h3>Added an AI check of community messages (COMM-12).</h3><p>Before a message or reply is stored, Core sends its text to the AI service, which judges it against the community rules. A message that posts customer personal information, or discusses prices or terms with other dealerships, is rejected with a 400 that names the rule, and nothing is stored or audited. When the AI service is unavailable the message is posted unchecked and left to moderation, so an AI outage never stops the community. The message text is never logged (<code>0638ba1</code>).</p></div>
+      <div class="activity"><span class="activity-num">5</span><h3>Accepted the demo locally and brought the delivery material in step.</h3><p>The community docs, README and API summary were corrected to mention topics, replies and logos (<code>2d5950b</code>). The delivery page and the system design page gained the iteration-3 work, with the share and community demo marked "accepted locally" and client review "pending" (<code>09871e2</code>). <code>bf549c4</code> recorded Robin's local acceptance in <code>design/21-Feature-Extensions.md</code> and the CR files, and fixed requirement ranges that still read COMM-01–10. The iteration-3 Playwright run on the private e2e stack at <code>570ae13</code> executed 67 cases and passed all 67, with one skip (SRC-06, guarded by a legacy-data condition the API cannot create). It covered the six iteration-3 specs, not the full suite. The Status Report 3 document and deck were updated in the same commit as the feature (<code>94b9725</code>).</p></div>
+      <div class="activity"><span class="activity-num">6</span><h3>Made the deploy guide say when to use <code>--seed</code>.</h3><p><code>deploy/README.md</code> now gives two commands by the state of Azure: <code>--apply --seed</code> for a new or emptied environment, and plain <code>--apply</code> for one that already holds demo data. It also shows how to load data into an environment that was deployed without <code>--seed</code> without redeploying the apps (<code>ec13e14</code>).</p></div>
+      <div class="activity"><span class="activity-num">7</span><h3>Separate CPRG-305-B coursework.</h3><p>The Assignment 3 templates and their analysis were added (<code>5b889e3</code>). The final submission followed: test execution report, defect tracking workbook, functional test evidence with twelve screenshots of DealerOps, and a peer assessment (<code>2223ce6</code>). The test execution report was then rewritten to fill the rubric gaps (<code>137adec</code>). This work belongs to a different class and changes nothing in DealerOps. The weekly report README was brought up to date in <code>d52d0f5</code>.</p></div>
+    </section>
+
+    <section>
+      <h2>What was delivered</h2>
+      <div class="callout good"><h3>Completed</h3><ul><li>A change-request analysis and delivery review for vehicle sharing and the dealer community, with six open client questions.</li><li>Vehicle sharing to Facebook and Instagram, limited to vehicles the buyer site lists and audited per share.</li><li>A platform-wide dealer community with channels, topics, replies, dealership identity on each message and admin moderation.</li><li>An AI rules check on community messages that fails open when the AI service is down.</li><li>API and UI Playwright specs for share and community; the iteration-3 run passed 67 of 67 executed cases.</li><li>Updated contract (<code>design/14</code>, <code>openapi.yaml</code>), tenancy (<code>design/15</code>), requirements (<code>design/21</code>), delivery page, design page and deploy guide.</li></ul></div>
+    </section>
+
+    <section>
+      <h2>Impediments and how they were handled</h2>
+      <div class="callout warn"><h3>The community breaks the tenant rule</h3><p>Every other record belongs to one dealership. The community was kept narrow: it holds no business data, the dealership on a message is a snapshot that never scopes a read, and the exception is written into <code>design/15</code> §2.6 with its own isolation cases.</p></div>
+      <div class="callout warn"><h3>Instagram has no web share link</h3><p>Phones use the browser's share sheet with the photo and caption; desktops copy the caption and download the photo. Automatic posting was left out because it depends on Meta app review the team does not control.</p></div>
+      <div class="callout warn"><h3>The scope is not settled</h3><p>Price on shared posts, live chat versus forum, who may join, who moderates and how long messages are kept are still the client's call. The demo was built so the client can answer with something to try, and the unbuilt items are listed as later scope instead of being guessed.</p></div>
+      <div class="callout warn"><h3>Two commit messages say only "update weekly report"</h3><p><code>94b9725</code> and <code>570ae13</code> carry the share and community feature, not a weekly report. They are described here by the files they changed.</p></div>
+    </section>
+
+    <section>
+      <h2>What went well</h2>
+      <p>Both requests went from client feedback to a working, tested demo in one day, because they reused what was already there: the buyer-site listing rule, the OMVIC gate, the public photo route, the audit service and the AI service's internal endpoint pattern. Each feature landed with its contract, tenancy notes, requirements and Playwright cases in the same change. The delivery page keeps "accepted locally" apart from client acceptance, so nothing claims more than has happened.</p>
+    </section>
+
+    <section>
+      <h2>Carried into the next week</h2>
+      <div class="callout next"><ol><li>Show the share and community demo to the client and get answers to Q1–Q6 in the change request.</li><li>Hold the client acceptance session that is still pending from Sprint 3.</li><li>Settle the open dealership-inquiry request; on 7 December it became the dealership registration details, phone search and admin-defined ad rules work (DLR-01 – DLR-07, AD-18).</li><li>Run the full Playwright suite after COMM-12, since the 67-case run predates it.</li><li>Back up Azure to the seed before the next deployment that uses <code>--seed</code>.</li></ol></div>
+    </section>
+
+    <footer>DealerOps weekly reports · written from the repository history · 7 December 2026</footer>
+  </div>
+</body>
+</html>
