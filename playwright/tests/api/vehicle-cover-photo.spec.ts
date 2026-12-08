@@ -6,7 +6,8 @@ import { expectStatus, uniqueSuffix, type Api } from '../../support/api';
 // requirements/iteration-3/CR-Shared-Inventory-and-Customer-Files-2026-12-07.md).
 // Dealer A's owner (staffApi) owns the own-list vehicles and reads dealer B's (rivalApi) shared ones.
 
-type CoverRow = { id: number; coverPhotoId: number | null };
+// The API omits null fields, so an absent coverPhotoId reads as null.
+type CoverRow = { id: number; coverPhotoId?: number | null };
 
 // A make unique to one test, so searching for it returns only this test's vehicles.
 function uniqueMake() {
@@ -22,13 +23,13 @@ async function listRows(api: Api, path: string, make: string) {
 async function coverInList(api: Api, path: string, make: string, vehicleId: number) {
   const row = (await listRows(api, path, make)).find((r) => r.id === vehicleId);
   expect(row, `vehicle ${vehicleId} in ${path}`).toBeDefined();
-  return row!.coverPhotoId;
+  return row!.coverPhotoId ?? null;
 }
 
 async function coverInDetail(api: Api, path: string) {
   const res = await api.get(path);
   await expectStatus(res, 200);
-  return ((await res.json()) as CoverRow).coverPhotoId;
+  return ((await res.json()) as CoverRow).coverPhotoId ?? null;
 }
 
 test.describe('DMS-23 vehicle cover photo', () => {
@@ -36,7 +37,7 @@ test.describe('DMS-23 vehicle cover photo', () => {
     const make = uniqueMake();
     const vehicle = await staffApi.createVehicle({ make });
 
-    expect(vehicle).toHaveProperty('coverPhotoId', null);
+    expect((vehicle as { coverPhotoId?: number | null }).coverPhotoId ?? null).toBeNull();
     expect(await coverInList(staffApi, '/api/v1/vehicles', make, vehicle.id)).toBeNull();
     expect(await coverInDetail(staffApi, `/api/v1/vehicles/${vehicle.id}`)).toBeNull();
   });
@@ -71,7 +72,7 @@ test.describe('DMS-23 vehicle cover photo', () => {
     const photo = await staffApi.uploadPhoto(withPhoto.id);
 
     const rows = await listRows(staffApi, '/api/v1/vehicles', make);
-    expect(rows.map((r) => [r.id, r.coverPhotoId]).sort()).toEqual(
+    expect(rows.map((r) => [r.id, r.coverPhotoId ?? null]).sort()).toEqual(
       [[withPhoto.id, photo.id], [withoutPhoto.id, null]].sort());
   });
 
