@@ -81,4 +81,35 @@ test.describe('DMS-23 inventory row photo', () => {
     await expectThumbnail(page, withPhoto.vin, ymm);
     await expectPlaceholder(page, withoutPhoto.vin, ymm);
   });
+
+  test('DMS-23 / INV-05: the thumbnail and the text start at the same place on every row', async ({
+    staffPage: page, staffApi,
+  }) => {
+    const make = uniqueMake();
+    // Model names of very different lengths: a centred cell would indent the shorter row.
+    const short = await staffApi.createVehicle({ make, model: 'Q5', modelYear: 2019 });
+    const long = await staffApi.createVehicle({ make, model: 'Transit Connect Cargo', modelYear: 2019 });
+    await staffApi.uploadPhoto(short.id);
+
+    await page.goto('/dms');
+    await expect(page.getByRole('heading', { name: 'DMS' })).toBeVisible();
+    await searchBox(page).fill(make);
+    await expect(page.locator('table.table tbody tr')).toHaveCount(2);
+
+    const shortCell = await ymmCell(page, short.vin);
+    const longCell = await ymmCell(page, long.vin);
+    const shortThumb = shortCell.locator('.vehicle-thumb');
+    const longThumb = longCell.locator('.vehicle-thumb');
+    await expect(shortThumb).toBeVisible();
+    await expect(longThumb).toBeVisible();
+
+    const a = await shortThumb.boundingBox();
+    const b = await longThumb.boundingBox();
+    expect(a, 'thumbnail box').toBeTruthy();
+    expect(b, 'thumbnail box').toBeTruthy();
+    // Same left edge and same size, so the text after the fixed thumbnail lines up as well.
+    expect(Math.abs(a!.x - b!.x)).toBeLessThanOrEqual(1);
+    expect(Math.abs(a!.width - b!.width)).toBeLessThanOrEqual(1);
+    expect(Math.abs(a!.height - b!.height)).toBeLessThanOrEqual(1);
+  });
 });

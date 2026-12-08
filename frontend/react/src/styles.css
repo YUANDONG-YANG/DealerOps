@@ -1822,7 +1822,9 @@ button.landing-preview-row { width: 100%; border: 0; font: inherit; text-align: 
 }
 
 /* Inventory row photo (DMS-23) and the vehicle View pop-up (DMS-22) */
-.vehicle-cell { display: inline-flex; align-items: center; gap: 10px; white-space: nowrap; }
+/* Left aligned and full width, so the thumbnail and the text start at the same place on every
+   row; an inline-flex cell would be centred by `.table td` and shift with the text length. */
+.vehicle-cell { display: flex; align-items: center; gap: 10px; white-space: nowrap; text-align: left; }
 .vehicle-thumb {
   width: 48px;
   height: 36px;
