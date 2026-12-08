@@ -1,7 +1,10 @@
 import { readFile } from 'node:fs/promises';
-import type { Page } from '@playwright/test';
+import type { APIRequestContext, Page } from '@playwright/test';
 import { test, expect } from '../../support/fixtures';
-import { addMember, bindOwner, createDealership, customerBody, uniqueSuffix } from '../../support/api';
+import {
+  addMember, authHeaders, bindOwner, createDealership, customerBody, expectStatus, uniqueSuffix,
+} from '../../support/api';
+import { env } from '../../support/env';
 
 // CRM-18 / CUS-02 and CUS-03: the ID documents field of the customer drawer
 // (requirements/iteration-3/CR-Shared-Inventory-and-Customer-Files-2026-12-07.md). Each test uses a
@@ -27,6 +30,35 @@ async function openCrmAs(page: Page, token: string) {
 const drawerOf = (page: Page) => page.getByRole('dialog', { name: 'Customer' });
 const idDocuments = (page: Page) => drawerOf(page).getByRole('group', { name: 'ID documents' });
 const fileList = (page: Page) => idDocuments(page).getByRole('list', { name: 'ID document files' });
+
+const attachmentsPath = (customerId: number) => `/api/v1/customers/${customerId}/attachments`;
+
+async function seedFile(request: APIRequestContext, token: string, customerId: number, name: string) {
+  const res = await request.post(`${env.gatewayUrl}${attachmentsPath(customerId)}`, {
+    headers: authHeaders(token),
+    multipart: { file: { name, mimeType: 'application/pdf', buffer: pdf } },
+  });
+  await expectStatus(res, 201);
+}
+
+/**
+ * Holds the page's GET or POST of a customer's attachments: the server answers at once
+ * (`answered`), but the page only sees that answer once the test calls `release`.
+ */
+async function holdAttachments(page: Page, customerId: number, method: 'GET' | 'POST') {
+  let release!: () => void;
+  let answer!: () => void;
+  const released = new Promise<void>((resolve) => { release = resolve; });
+  const answered = new Promise<void>((resolve) => { answer = resolve; });
+  await page.route(`**${attachmentsPath(customerId)}`, async (route) => {
+    if (route.request().method() !== method) return route.fallback();
+    const response = await route.fetch();
+    answer();
+    await released;
+    await route.fulfill({ response });
+  });
+  return { answered, release };
+}
 
 async function openCustomer(page: Page, email: string) {
   await page.getByPlaceholder('Name / Email / Phone').fill(email);
@@ -100,4 +132,65 @@ test('CRM-18 / CUS-03: a picked file of the wrong type or over 5 MB is refused b
   await expect(idDocuments(page)).toContainText('huge.pdf: a file must be 5 MB or smaller.');
   expect(posts, 'no upload for a refused file').toBe(0);
   await expect(fileList(page).getByRole('listitem')).toHaveCount(0);
+});
+
+test('CRM-18 / CUS-02: an upload made while the list is loading stays listed', async ({ page, request, adminApi }) => {
+  const dealer = await createDealership(adminApi, 'E2E ID Files Dealer');
+  const owner = await bindOwner(request, adminApi, dealer.id);
+  const customer = await owner.api.createCustomer({ homeAddress: `${uniqueSuffix()} Birch Lane, Calgary, AB` });
+  await seedFile(request, owner.token, customer.id, 'passport.pdf');
+
+  // The list is read before the upload but reaches the page only after it.
+  await openCrmAs(page, owner.token);
+  const list = await holdAttachments(page, customer.id, 'GET');
+  await openCustomer(page, customer.email);
+  await list.answered;
+  await idDocuments(page).locator('input[type=file]').setInputFiles({ name: 'driver-licence.png', mimeType: 'image/png', buffer: png });
+  await expect(idDocuments(page).getByRole('status')).toHaveText('1 file uploaded.');
+  list.release();
+
+  // The late list adds the earlier file below the new one instead of replacing it.
+  await expect(fileList(page).getByRole('listitem')).toHaveText([/driver-licence\.png/, /passport\.pdf/], LOAD);
+  await expect(idDocuments(page).getByRole('status')).toHaveText('1 file uploaded.');
+});
+
+test("CRM-18 / CUS-02: switching customers never shows the previous customer's ID documents", async ({ page, request, adminApi }) => {
+  const dealer = await createDealership(adminApi, 'E2E ID Files Dealer');
+  const owner = await bindOwner(request, adminApi, dealer.id);
+  const first = await owner.api.createCustomer({ homeAddress: `${uniqueSuffix()} Birch Lane, Calgary, AB` });
+  const second = await owner.api.createCustomer({ homeAddress: `${uniqueSuffix()} Birch Lane, Calgary, AB` });
+  await seedFile(request, owner.token, first.id, 'first-licence.pdf');
+  await seedFile(request, owner.token, second.id, 'second-licence.pdf');
+
+  // The first customer's list and an upload to it are both still on their way to the page.
+  await openCrmAs(page, owner.token);
+  const firstList = await holdAttachments(page, first.id, 'GET');
+  const firstUpload = await holdAttachments(page, first.id, 'POST');
+  await openCustomer(page, first.email);
+  await firstList.answered;
+  await idDocuments(page).locator('input[type=file]').setInputFiles({ name: 'first-insurance.pdf', mimeType: 'application/pdf', buffer: pdf });
+  await firstUpload.answered;
+
+  // Open the second customer in the same drawer, as an in-app /crm?customerId= link does.
+  await page.evaluate((url) => {
+    window.history.pushState({ ...window.history.state, idx: (window.history.state?.idx ?? 0) + 1 }, '', url);
+    window.dispatchEvent(new PopStateEvent('popstate', { state: window.history.state }));
+  }, `/crm?customerId=${second.id}`);
+  await expect(drawerOf(page).getByLabel('Email', { exact: true })).toHaveValue(second.email, LOAD);
+  await expect(fileList(page).getByRole('listitem')).toHaveText([/second-licence\.pdf/], LOAD);
+
+  // The first customer's late list, then its finished upload, leave the second customer's files alone.
+  const firstListed = page.waitForResponse((r) => r.url().endsWith(attachmentsPath(first.id)) && r.request().method() === 'GET');
+  firstList.release();
+  await (await firstListed).finished();
+  firstUpload.release();
+  await expect(idDocuments(page).getByText('Add files')).toBeVisible(LOAD);
+  await expect(fileList(page).getByRole('listitem')).toHaveText([/second-licence\.pdf/]);
+  await expect(idDocuments(page).getByRole('status')).toHaveCount(0);
+
+  // The upload still went to the customer it was made for.
+  const res = await owner.api.get(attachmentsPath(first.id));
+  await expectStatus(res, 200);
+  const names = ((await res.json()) as { fileName: string }[]).map((f) => f.fileName).sort();
+  expect(names).toEqual(['first-insurance.pdf', 'first-licence.pdf']);
 });

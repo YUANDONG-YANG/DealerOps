@@ -18,3 +18,4 @@ The earlier requirements remain the baseline: `requirements/iteration-1/DealerOp
 | `CR-Shared-Inventory-and-Customer-Files-2026-12-07.md` | A photo of the vehicle beside year, make and model in the inventory table | DMS-23 (design/21 §11) | Implemented 2026-12-07 |
 | `CR-Shared-Inventory-and-Customer-Files-2026-12-07.md` | The owner exports customers to a downloadable sheet | CRM-17 (design/21 §11) | Implemented 2026-12-07 |
 | `CR-Shared-Inventory-and-Customer-Files-2026-12-07.md` | Attach an ID document when adding or editing a customer | CRM-18 (design/21 §11) | Implemented 2026-12-07 |
+| `CLIENT-UPDATE-Shared-Inventory-and-Customer-Files-2026-12-07.md` | For the client: how DMS-21–DMS-23, CRM-17 and CRM-18 work and how to check them on the cloud demo, with two open questions | DMS-21–DMS-23, CRM-17, CRM-18 | Sent with the 2026-12-08 deployment |

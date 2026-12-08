@@ -127,6 +127,26 @@ test.describe('Customer ID documents', () => {
     await expectStatus(await upload(request, staffApi, customer.id, png(), 'replacement.png', 'image/png'), 201);
   });
 
+  test('CRM-18 / CUS-03: concurrent uploads cannot pass the three-file limit', async ({ request, staffApi }) => {
+    const customer = await staffApi.createCustomer();
+    for (let i = 0; i < 2; i++)
+      await expectStatus(await upload(request, staffApi, customer.id, png(), `id-${i}.png`, 'image/png'), 201);
+
+    // Four uploads at once race for the one free place; the server must let exactly one through.
+    const results = await Promise.all(
+      [0, 1, 2, 3].map((i) => upload(request, staffApi, customer.id, png(), `race-${i}.png`, 'image/png')));
+    const created = results.filter((r) => r.status() === 201);
+    expect(created, results.map((r) => r.status()).join(',')).toHaveLength(1);
+    for (const res of results.filter((r) => r.status() !== 201)) {
+      await expectFileError(res);
+      expect(((await res.json()) as { fieldErrors: Record<string, string> }).fieldErrors.file)
+        .toBe('A customer can have at most 3 ID documents.');
+    }
+
+    const list = (await (await staffApi.get(attachments(customer.id))).json()) as Attachment[];
+    expect(list).toHaveLength(3);
+  });
+
   test("CRM-18: another dealership's or a deleted customer is 404", async ({ request, staffApi, rivalApi }) => {
     const customer = await staffApi.createCustomer();
     const file = (await (await upload(request, staffApi, customer.id, png(), 'id.png', 'image/png')).json()) as Attachment;

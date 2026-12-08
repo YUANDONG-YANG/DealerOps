@@ -4,6 +4,7 @@ using DealerOps.Core.Common.Tenant;
 using DealerOps.Core.Customer.Dto;
 using DealerOps.Core.Data;
 using DealerOps.Core.Photo;
+using Microsoft.EntityFrameworkCore;
 
 namespace DealerOps.Core.Customer;
 
@@ -59,9 +60,6 @@ public class CustomerAttachmentService
             throw Reject(tenant, customerId, "empty", "Choose a file to upload.");
         if (file.Length > MaxBytes)
             throw Reject(tenant, customerId, "size", $"A file must be {MaxFileSizeMb} MB or smaller.");
-        if (_db.CustomerAttachments.Count(a => a.DealerId == tenant && a.CustomerId == customerId) >= MaxPerCustomer)
-            throw Reject(tenant, customerId, "count", $"A customer can have at most {MaxPerCustomer} ID documents.");
-
         using var ms = new MemoryStream();
         file.CopyTo(ms);
         var data = ms.ToArray();
@@ -83,6 +81,13 @@ public class CustomerAttachmentService
             CreatedAt = DateTime.UtcNow
         };
         using var tx = _db.Database.BeginTransaction();
+        // Lock the customer row first, so two uploads at the same time cannot both pass the count
+        // check. It must be the transaction's first read: MySQL takes the snapshot for the count
+        // below only after the lock is granted.
+        _db.Database.ExecuteSqlInterpolated(
+            $"SELECT id FROM customer WHERE id = {customerId} AND dealer_id = {tenant} FOR UPDATE");
+        if (_db.CustomerAttachments.Count(a => a.DealerId == tenant && a.CustomerId == customerId) >= MaxPerCustomer)
+            throw Reject(tenant, customerId, "count", $"A customer can have at most {MaxPerCustomer} ID documents.");
         _db.CustomerAttachments.Add(attachment);
         _db.SaveChanges();
         _audit.Record("CUSTOMER_ATTACHMENT", attachment.Id, "CREATE", tenant, actor, AuditFields(attachment));

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { customersApi, type CustomerAttachment } from '../api/customers';
 import { describeError } from '../api/errors';
 import { fieldErrorsOf } from '../api/http';
@@ -30,12 +30,22 @@ export default function CustomerAttachmentsField({ customerId, isOwner, pending,
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
+  // The customer on screen, so a late upload for a previous customer is not shown under this one.
+  const shownId = useRef(customerId);
 
   useEffect(() => {
+    shownId.current = customerId;
     setItems([]); setError(''); setNotice('');
     if (customerId == null || !isOwner) return;
-    customersApi.attachments(customerId).then((r) => setItems(r.data))
-      .catch((e) => setError(describeError(e, 'load ID documents')));
+    let cancelled = false;
+    // Files uploaded while the list loaded are newer than it, so they stay on top.
+    customersApi.attachments(customerId)
+      .then((r) => {
+        if (cancelled) return;
+        setItems((current) => [...current.filter((i) => !r.data.some((d) => d.id === i.id)), ...r.data]);
+      })
+      .catch((e) => { if (!cancelled) setError(describeError(e, 'load ID documents')); });
+    return () => { cancelled = true; };
   }, [customerId, isOwner]);
 
   const pick = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -51,13 +61,13 @@ export default function CustomerAttachmentsField({ customerId, isOwner, pending,
       for (const file of ok) {
         const r = await customersApi.uploadAttachment(customerId, file);
         uploaded++;
-        if (isOwner) setItems((current) => [r.data, ...current]);
+        if (isOwner && shownId.current === customerId) setItems((current) => [r.data, ...current]);
       }
     } catch (reason) {
-      setError([...problems, uploadError(reason)].join(' '));
+      if (shownId.current === customerId) setError([...problems, uploadError(reason)].join(' '));
     } finally {
       setBusy(false);
-      if (uploaded) setNotice(uploadedNotice(uploaded));
+      if (uploaded && shownId.current === customerId) setNotice(uploadedNotice(uploaded));
     }
   };
 
