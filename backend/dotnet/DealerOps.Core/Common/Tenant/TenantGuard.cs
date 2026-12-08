@@ -55,6 +55,23 @@ public static class TenantGuard
         return user;
     }
 
+    /// <summary>The refusal of the shared inventory (DMS-21), for a wrong role or an inactive own dealership.</summary>
+    public const string SharedInventoryDenied = "Only a dealership owner or manager can see other dealerships' inventory.";
+
+    /// <summary>
+    /// The read-only view of other dealerships' inventory (DMS-21): a bound dealer user whose
+    /// membership is OWNER or MANAGER. Sales members are refused with their own message.
+    /// </summary>
+    /// <returns>The signed-in owner or manager.</returns>
+    /// <exception cref="ApiException">Forbidden when the caller is not a bound dealership owner or manager.</exception>
+    public static CurrentUser RequireSharedInventoryAccess()
+    {
+        var user = RequireDealerUser();
+        if (user.DealerRole is not (DealerRole.Owner or DealerRole.Manager))
+            throw Deny("not_shared_inventory_role", SharedInventoryDenied, user.Username, user.TenantDealerId);
+        return user;
+    }
+
     /// <summary>The bound dealership id of a dealer user.</summary>
     /// <returns>The caller's dealership id.</returns>
     /// <exception cref="ApiException">Forbidden when <see cref="RequireDealerUser"/> rejects the caller.</exception>

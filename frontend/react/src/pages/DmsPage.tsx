@@ -14,6 +14,9 @@ import PhotoStudioPanel from '../components/PhotoStudioPanel';
 import PaymentPanel from '../components/PaymentPanel';
 import StatusTag from '../components/StatusTag';
 import VehicleShareDialog from '../components/VehicleShareDialog';
+import VehicleThumb from '../components/VehicleThumb';
+import VehicleViewDialog from '../components/VehicleViewDialog';
+import SharedInventoryView from '../components/SharedInventoryView';
 import { vehiclesApi } from '../api/vehicles';
 import { customersApi } from '../api/customers';
 import { cad, dateTimeLocal, enumLabel, MONEY_PATTERN } from '../format';
@@ -179,10 +182,18 @@ const OTHER_BUYER = 'OTHER';
 
 const yearOptions = Array.from({ length: new Date().getFullYear() + 2 - 1900 }, (_, i) => new Date().getFullYear() + 1 - i);
 
-/** Dealership inventory: search, add, edit, and sell vehicles, with workshop, photos, and payments. */
+/**
+ * Dealership inventory: search, add, edit, and sell vehicles, with workshop, photos, and payments. An
+ * owner or manager can switch to the read-only inventory of other dealerships (DMS-21).
+ */
 export default function DmsPage() {
   // Record history is for the owner and managers (AUD-17); a sales member never calls the audit API.
+  // The same roles see other dealerships' inventory (DMS-21).
   const canManage = isTeamAdmin(useSessionStore().dealerRole);
+  const [inventoryView, setInventoryView] = useState<'mine' | 'shared'>('mine');
+  // The vehicle in the read-only View pop-up (DMS-22); shared marks another dealership's vehicle.
+  const [viewing, setViewing] = useState<{ id: number; shared: boolean } | null>(null);
+  const closeView = useCallback(() => setViewing(null), []);
   const [searchParams] = useSearchParams();
   const [rows, setRows] = useState<any[]>([]);
   const [total, setTotal] = useState(0);
@@ -595,7 +606,17 @@ export default function DmsPage() {
     : 'Sell vehicle';
 
   const columns = [
-    { key: 'ymm', label: 'Year Make Model', render: (row: any) => `${row.modelYear} ${row.make} ${row.model}` },
+    {
+      key: 'ymm', label: 'Year Make Model', render: (row: any) => {
+        const ymm = `${row.modelYear} ${row.make} ${row.model}`;
+        return (
+          <span className="vehicle-cell">
+            <VehicleThumb vehicleId={row.id} photoId={row.coverPhotoId ?? null} label={ymm} />
+            {ymm}
+          </span>
+        );
+      },
+    },
     { key: 'vin', label: 'VIN' },
     { key: 'stockNumber', label: 'Stock #', sortable: true, render: (row: any) => row.stockNumber || <span className="muted">Not set</span> },
     { key: 'bodyType', label: 'Body', sortable: true, render: (row: any) => enumLabel(row.bodyType) },
@@ -614,6 +635,7 @@ export default function DmsPage() {
 
   const actions = (row: any) => (
     <>
+      <button className="btn-link" onClick={() => setViewing({ id: row.id, shared: false })}>View</button>
       <button className="btn-link" onClick={() => openEdit(row.id)}>Edit</button>
       {row.status !== 'SOLD' && <button className="btn-link" onClick={() => openSell(row.id)}>Sell</button>}
       {/* Only a vehicle the buyer site lists can be shared (SHOP-08); a sold vehicle is never listed. */}
@@ -649,8 +671,18 @@ export default function DmsPage() {
             <h1>DMS</h1>
             <span className="muted">Vehicle inventory</span>
           </div>
-          <button className="btn btn-primary" onClick={openCreate}>Add vehicle</button>
+          {inventoryView === 'mine' && <button className="btn btn-primary" onClick={openCreate}>Add vehicle</button>}
         </div>
+        {canManage && (
+          <div className="tab-bar">
+            <button className={`tab-btn ${inventoryView === 'mine' ? 'active' : ''}`} onClick={() => setInventoryView('mine')}>My inventory</button>
+            <button className={`tab-btn ${inventoryView === 'shared' ? 'active' : ''}`} onClick={() => setInventoryView('shared')}>Other dealerships</button>
+          </div>
+        )}
+        {inventoryView === 'shared' ? (
+          <SharedInventoryView onView={id => setViewing({ id, shared: true })} />
+        ) : (
+        <>
         <div className="filters">
           <SearchSuggest placeholder="Search VIN, stock #, make or model" ariaLabel="Search VIN, stock #, make or model" value={drafts.q}
             onChange={v => setDrafts(d => ({ ...d, q: v }))}
@@ -705,6 +737,8 @@ export default function DmsPage() {
             rowClassName={row => row.status === 'SOLD' ? 'sold-row' : ''} onPage={p => { setPage(p); void load(p); }}
             sort={sort} onSort={(key, dir) => { setSort({ key, dir }); setPage(0); }} />
         </PageState>
+        </>
+        )}
       </div>
 
       <FormDrawer title={edit ? 'Edit vehicle' : 'Add vehicle'} open={drawer} dirty={vehicleBaseline.dirty} onClose={() => { if (!sellOpen) setDrawer(false); }}>
@@ -986,6 +1020,7 @@ export default function DmsPage() {
         {sellError && <p className="danger-text">{sellError}</p>}
       </ConfirmDialog>
       <VehicleShareDialog vehicleId={shareId} onClose={closeShare} />
+      <VehicleViewDialog vehicleId={viewing?.id ?? null} shared={viewing?.shared ?? false} onClose={closeView} />
     </AppLayout>
   );
 }

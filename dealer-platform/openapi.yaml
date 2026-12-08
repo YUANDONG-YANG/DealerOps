@@ -2928,6 +2928,118 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
 
+  /api/v1/vehicles/shared:
+    get:
+      tags: [Vehicles]
+      operationId: listSharedVehicles
+      summary: Other dealerships' inventory, read only (DMS-21)
+      description: |
+        In-stock and sold, non-deleted vehicles of every other active dealership; never the caller's own.
+        Owner or Manager only: a Sales member → **403** `Only a dealership owner or manager can see other dealerships' inventory.`
+        Items carry no cost, source, acquired-from, sale-price, buyer, seller, customer, lead, payment, work-order or audit data.
+        Default `createdAt` descending.
+      parameters:
+        - name: q
+          in: query
+          schema: { type: string }
+          description: Substring of VIN / make / model / stock number
+        - name: status
+          in: query
+          schema:
+            $ref: "#/components/schemas/VehicleStatus"
+        - name: dealerId
+          in: query
+          schema: { type: integer, format: int64 }
+          description: Only this dealership's vehicles; the caller's own id returns nothing
+        - name: sort
+          in: query
+          schema: { type: string, example: "dealerName,asc" }
+          description: |
+            `field,asc|desc` (direction defaults to asc), newest first breaking ties; field is one of dealerName, stockNumber,
+            bodyType, conditionCode, listPrice, addedOn, status, soldOn. Blank values sort last. Other values → 400 VALIDATION.
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/Size"
+      responses:
+        "200":
+          description: Paged shared vehicles
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PageSharedVehicle"
+        "400": { $ref: "#/components/responses/Validation" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /api/v1/vehicles/shared/{id}:
+    parameters:
+      - $ref: "#/components/parameters/VehicleId"
+    get:
+      tags: [Vehicles]
+      operationId: getSharedVehicle
+      summary: One vehicle of another dealership, for the View pop-up (DMS-22)
+      description: The caller's own vehicle, a deleted vehicle, or one of an inactive dealership → **404**. Sales → **403**.
+      responses:
+        "200":
+          description: Same as list item
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SharedVehicle"
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/v1/vehicles/shared/{id}/photos:
+    parameters:
+      - $ref: "#/components/parameters/VehicleId"
+    get:
+      tags: [Photos]
+      operationId: listSharedVehiclePhotos
+      summary: Photo metadata of another dealership's vehicle (oldest first, no bytes; DMS-22)
+      description: Same 403 and 404 rules as `getSharedVehicle`.
+      responses:
+        "200":
+          description: Photos
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SharedPhoto"
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/v1/vehicles/shared/{id}/photos/{photoId}/content:
+    parameters:
+      - $ref: "#/components/parameters/VehicleId"
+      - $ref: "#/components/parameters/PhotoId"
+    get:
+      tags: [Photos]
+      operationId: getSharedVehiclePhotoContent
+      summary: Image bytes of another dealership's vehicle photo (DMS-22)
+      description: "Same variants and `Cache-Control: no-store` as `getPhotoContent`; same 403 and 404 rules as `getSharedVehicle`."
+      parameters:
+        - name: variant
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [original, enhanced]
+            default: original
+      responses:
+        "200":
+          description: Image
+          content:
+            image/jpeg:
+              schema: { type: string, format: binary }
+            image/png:
+              schema: { type: string, format: binary }
+        "400": { $ref: "#/components/responses/Validation" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
   /api/v1/leads/report/funnel:
     get:
       tags: [Leads]
@@ -4429,6 +4541,11 @@ components:
         listedOnBuyerSite:
           type: boolean
           description: True while the buyer site lists the vehicle (SHOP-01 rule); the DMS shows Share only then (SHOP-08)
+        coverPhotoId:
+          type: integer
+          format: int64
+          nullable: true
+          description: The vehicle's first photo in gallery order (oldest first), for the row thumbnail; null without photos (DMS-23)
         version:
           type: integer
           format: int64
@@ -4804,6 +4921,54 @@ components:
               type: array
               items:
                 $ref: "#/components/schemas/Vehicle"
+
+    SharedVehicle:
+      type: object
+      description: |
+        A vehicle of another dealership in the shared inventory (DMS-21, DMS-22), with the owning dealership's name and
+        public contact card. It never carries purchaseCost, repairCost, source, sourceOther, acquiredFromName,
+        acquiredFromAddress, soldPrice, soldBy, soldToName, or customer, lead, payment, work-order or audit data.
+      required: [id, dealerId, dealerName, dealerContactPhone, dealerContactEmail, dealerContactAddress, vin, make, model,
+        modelYear, addedOn, conditionCode, bodyType, status]
+      properties:
+        id: { type: integer, format: int64 }
+        dealerId: { type: integer, format: int64 }
+        dealerName: { type: string, description: Legal name of the owning dealership }
+        dealerContactPhone: { type: string }
+        dealerContactEmail: { type: string }
+        dealerContactAddress: { type: string }
+        vin: { type: string }
+        make: { type: string }
+        model: { type: string }
+        modelYear: { type: integer }
+        addedOn: { type: string, format: date }
+        conditionCode: { $ref: "#/components/schemas/ConditionCode" }
+        bodyType: { $ref: "#/components/schemas/VehicleBodyType" }
+        carfaxUrl: { type: string, nullable: true }
+        mileageKm: { type: integer, nullable: true }
+        exteriorColor: { type: string, nullable: true }
+        fuelType:
+          allOf: [{ $ref: "#/components/schemas/FuelType" }]
+          nullable: true
+        stockNumber: { type: string, nullable: true }
+        listPrice: { type: number, nullable: true }
+        soldOn: { type: string, format: date, nullable: true }
+        status: { $ref: "#/components/schemas/VehicleStatus" }
+        coverPhotoId:
+          type: integer
+          format: int64
+          nullable: true
+          description: First photo in gallery order; null without photos (DMS-23)
+
+    PageSharedVehicle:
+      allOf:
+        - $ref: "#/components/schemas/PageMeta"
+        - type: object
+          properties:
+            items:
+              type: array
+              items:
+                $ref: "#/components/schemas/SharedVehicle"
 
     LinkedVehicleSummary:
       type: object
@@ -5342,6 +5507,20 @@ components:
             - $ref: "#/components/schemas/PhotoPreset"
           nullable: true
         uploadedBy: { type: string }
+        createdAt: { type: string, format: date-time }
+
+    SharedPhoto:
+      type: object
+      description: A photo of another dealership's vehicle (DMS-22); as Photo without the uploading member's username.
+      required: [id, vehicleId, contentType, createdAt]
+      properties:
+        id: { type: integer, format: int64 }
+        vehicleId: { type: integer, format: int64 }
+        contentType: { type: string, enum: [image/jpeg, image/png] }
+        enhancement:
+          allOf:
+            - $ref: "#/components/schemas/PhotoPreset"
+          nullable: true
         createdAt: { type: string, format: date-time }
 
     LeadStage:

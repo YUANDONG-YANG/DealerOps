@@ -31,4 +31,6 @@ public record VehicleResponse(
     int LeadCount,
     // SHOP-08: true while the buyer site shows the vehicle; the DMS offers Share only then.
     bool ListedOnBuyerSite,
+    // DMS-23: the first photo in gallery order, for the row thumbnail; null without photos.
+    long? CoverPhotoId,
     int Version);

@@ -24,12 +24,15 @@ public class VehicleService
     private readonly DealerOps.Core.Notifications.NotificationService _notifications;
     private readonly DealerOps.Core.Catalog.VehicleCatalogService _catalog;
     private readonly DealerOps.Core.BuyerSite.BuyerSiteService _buyerSite;
+    private readonly DealerOps.Core.Photo.VehiclePhotoService _photos;
 
     public VehicleService(AppDbContext db, IAuditService audit, ILogger<VehicleService> logger,
         DealerOps.Core.Notifications.NotificationService notifications,
         DealerOps.Core.Catalog.VehicleCatalogService catalog,
-        DealerOps.Core.BuyerSite.BuyerSiteService buyerSite)
+        DealerOps.Core.BuyerSite.BuyerSiteService buyerSite,
+        DealerOps.Core.Photo.VehiclePhotoService photos)
     {
+        _photos = photos;
         _db = db;
         _audit = audit;
         _logger = logger;
@@ -151,11 +154,7 @@ public class VehicleService
         IQueryable<VehicleEntity> query = _db.Vehicles.Where(v => v.DealerId == tenant);
 
         if (q != null)
-            query = query.Where(v =>
-                EF.Functions.Like(v.Vin, $"%{q}%") ||
-                EF.Functions.Like(v.Make, $"%{q}%") ||
-                EF.Functions.Like(v.Model, $"%{q}%") ||
-                (v.StockNumber != null && EF.Functions.Like(v.StockNumber, $"%{q}%")));
+            query = MatchingSearch(query, q);
 
         if (filter.Status.HasValue)
             query = query.Where(v => v.Status == filter.Status.Value);
@@ -183,16 +182,23 @@ public class VehicleService
         query = ApplyAdFilters(query, filter);
 
         var total = query.LongCount();
-        var items = Sorted(query, filter.Sort)
-            .Skip(p * s).Take(s)
-            // Materialised before projecting: the projection below queries the database
-            // per row, which cannot share the connection with a still-open result set.
-            .ToList()
-            .Select(ToResponse)
-            .ToList();
+        // Materialised before projecting: the projection below queries the database
+        // per row, which cannot share the connection with a still-open result set.
+        var vehicles = Sorted(query, filter.Sort).Skip(p * s).Take(s).ToList();
+        // DMS-23: every row's cover photo in one query for the page.
+        var covers = _photos.CoverPhotoIds(vehicles.Select(v => v.Id).ToList());
+        var items = vehicles.Select(v => ToResponse(v, covers)).ToList();
 
         return new PageResponse<VehicleResponse>(items, p, s, total);
     }
+
+    /// <summary>The list's search box: VIN, make, model or stock number containing the text.</summary>
+    internal static IQueryable<VehicleEntity> MatchingSearch(IQueryable<VehicleEntity> query, string q) =>
+        query.Where(v =>
+            EF.Functions.Like(v.Vin, $"%{q}%") ||
+            EF.Functions.Like(v.Make, $"%{q}%") ||
+            EF.Functions.Like(v.Model, $"%{q}%") ||
+            (v.StockNumber != null && EF.Functions.Like(v.StockNumber, $"%{q}%")));
 
     /// <summary>
     /// DMS-19: the custom source names of this dealer's OTHER-source vehicles, in stock or sold, for
@@ -754,7 +760,11 @@ public class VehicleService
                ?? throw new ApiException(ErrorCode.NotFound, "Not found");
     }
 
-    private VehicleResponse ToResponse(VehicleEntity vehicle)
+    private VehicleResponse ToResponse(VehicleEntity vehicle) =>
+        ToResponse(vehicle, _photos.CoverPhotoIds([vehicle.Id]));
+
+    // covers maps vehicle ids to their cover photo ids (DMS-23); a vehicle without photos is absent.
+    private VehicleResponse ToResponse(VehicleEntity vehicle, IReadOnlyDictionary<long, long> covers)
     {
         var dealerId = vehicle.DealerId;
         var linked = (from cv in _db.CustomerVehicles
@@ -794,6 +804,7 @@ public class VehicleService
             _db.Leads.Count(l => l.VehicleId == vehicle.Id && l.DealerId == dealerId),
             // The buyer site's own listing rule (SHOP-01), so the DMS and /shop never disagree.
             dealerId is { } owner && _buyerSite.ListedAd(owner, vehicle.Id) != null,
+            covers.TryGetValue(vehicle.Id, out var cover) ? cover : null,
             vehicle.Version);
     }
 

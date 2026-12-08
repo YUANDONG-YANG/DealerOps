@@ -63,3 +63,20 @@ export const photosApi = {
   delete: (vehicleId: number, photoId: number) =>
     http.delete(`${base(vehicleId)}/${photoId}`),
 };
+
+/** A photo of another dealership's vehicle (DMS-22): as PhotoItem without the uploader. */
+export type SharedPhotoItem = Omit<PhotoItem, 'uploadedBy'>;
+
+const sharedBase = (vehicleId: number) => `/api/v1/vehicles/shared/${vehicleId}/photos`;
+
+/** Read-only photos of another dealership's vehicle in the shared inventory (DMS-22). */
+export const sharedPhotosApi = {
+  list: (vehicleId: number) => http.get<SharedPhotoItem[]>(sharedBase(vehicleId)),
+
+  /** Image bytes as a blob: an <img> tag cannot send the bearer token. */
+  content: (vehicleId: number, photoId: number, variant: PhotoVariant = 'original') =>
+    http.get<Blob>(`${sharedBase(vehicleId)}/${photoId}/content`, {
+      params: { variant },
+      responseType: 'blob',
+    }),
+};

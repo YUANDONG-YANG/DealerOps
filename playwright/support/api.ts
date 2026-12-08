@@ -133,6 +133,10 @@ export function customerBody(overrides: Record<string, unknown> = {}) {
   };
 }
 
+/** A valid 1x1 PNG, enough for any photo upload that does not inspect the image. */
+export const ONE_PIXEL_PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+
 /** Thin gateway client bound to one signed-in identity. */
 export class Api {
   constructor(private readonly request: APIRequestContext, readonly token: string) {}
@@ -172,6 +176,16 @@ export class Api {
     const res = await this.get(`/api/v1/vehicles/${id}`);
     await expectStatus(res, 200);
     return (await res.json()) as Vehicle;
+  }
+
+  /** Uploads a photo to the vehicle's gallery (IMG-01); a 1x1 PNG unless other bytes are given. */
+  async uploadPhoto(vehicleId: number, buffer: Buffer = ONE_PIXEL_PNG) {
+    const res = await this.request.post(`${env.gatewayUrl}/api/v1/vehicles/${vehicleId}/photos`, {
+      headers: authHeaders(this.token),
+      multipart: { file: { name: 'photo.png', mimeType: 'image/png', buffer } },
+    });
+    await expectStatus(res, 201);
+    return (await res.json()) as { id: number; vehicleId: number };
   }
 
   /** A sale needs a buyer (D8): defaults to "Other" with a typed name. */

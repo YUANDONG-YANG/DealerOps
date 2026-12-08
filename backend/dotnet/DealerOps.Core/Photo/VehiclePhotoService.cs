@@ -3,6 +3,7 @@ using DealerOps.Core.Common.Exceptions;
 using DealerOps.Core.Common.Tenant;
 using DealerOps.Core.Data;
 using DealerOps.Core.Photo.Dto;
+using Microsoft.EntityFrameworkCore;
 
 namespace DealerOps.Core.Photo;
 
@@ -42,12 +43,48 @@ public class VehiclePhotoService
     public List<PhotoItem> List(long vehicleId)
     {
         var tenant = RequireVehicle(vehicleId);
-        return _db.VehiclePhotos
-            .Where(p => p.VehicleId == vehicleId && p.DealerId == tenant)
-            .OrderBy(p => p.CreatedAt).ThenBy(p => p.Id)
+        // Metadata only: the projection keeps the image blobs out of the query.
+        return Gallery(vehicleId, tenant)
+            .Select(p => new { p.Id, p.VehicleId, p.ContentType, p.Enhancement, p.UploadedBy, p.CreatedAt })
             .AsEnumerable()
-            .Select(ToItem)
+            .Select(p => new PhotoItem(p.Id, p.VehicleId, p.ContentType, p.Enhancement, p.UploadedBy,
+                DateTime.SpecifyKind(p.CreatedAt, DateTimeKind.Utc)))
             .ToList();
+    }
+
+    /// <summary>
+    /// The gallery of another dealership's vehicle in the shared inventory (DMS-22), in the same order
+    /// as <see cref="List"/>. The caller has already checked that the vehicle is shared.
+    /// </summary>
+    public List<SharedPhotoItem> SharedGallery(long vehicleId, long dealerId) =>
+        Gallery(vehicleId, dealerId)
+            .Select(p => new { p.Id, p.VehicleId, p.ContentType, p.Enhancement, p.CreatedAt })
+            .AsEnumerable()
+            .Select(p => new SharedPhotoItem(p.Id, p.VehicleId, p.ContentType, p.Enhancement,
+                DateTime.SpecifyKind(p.CreatedAt, DateTimeKind.Utc)))
+            .ToList();
+
+    /// <summary>
+    /// Loads a photo of another dealership's vehicle for streaming (DMS-22); the caller has already
+    /// checked that the vehicle is shared. Reads are not audited.
+    /// </summary>
+    public VehiclePhotoEntity SharedContent(long vehicleId, long dealerId, long photoId) =>
+        Load(photoId, vehicleId, dealerId);
+
+    /// <summary>
+    /// The cover photo id of each vehicle that has one: its first photo in gallery order (DMS-23).
+    /// One query for a whole page of vehicles, reading ids and dates only, never image bytes. The
+    /// caller passes only vehicles it may read.
+    /// </summary>
+    public Dictionary<long, long> CoverPhotoIds(IReadOnlyCollection<long> vehicleIds)
+    {
+        if (vehicleIds.Count == 0) return [];
+        return _db.VehiclePhotos.IgnoreQueryFilters().AsNoTracking()
+            .Where(p => vehicleIds.Contains(p.VehicleId) && p.DeletedAt == null)
+            .Select(p => new { p.VehicleId, p.Id, p.CreatedAt })
+            .AsEnumerable()
+            .GroupBy(p => p.VehicleId)
+            .ToDictionary(g => g.Key, g => g.OrderBy(p => p.CreatedAt).ThenBy(p => p.Id).First().Id);
     }
 
     /// <summary>Validates and stores a JPEG or PNG upload and audits it as VEHICLE_PHOTO CREATE.</summary>
@@ -159,8 +196,18 @@ public class VehiclePhotoService
             photoId, vehicleId, tenant, photo.OriginalData.Length, TenantContext.ActorUsername());
     }
 
-    private VehiclePhotoEntity Load(long photoId, long vehicleId, long tenant) =>
-        _db.VehiclePhotos.FirstOrDefault(p => p.Id == photoId && p.VehicleId == vehicleId && p.DealerId == tenant)
+    // The dealership is named explicitly, so the tenant filter is bypassed and the soft-delete rule
+    // re-applied; this serves the caller's own vehicles and shared ones (DMS-22) alike.
+    private IQueryable<VehiclePhotoEntity> Photos(long vehicleId, long dealerId) =>
+        _db.VehiclePhotos.IgnoreQueryFilters()
+            .Where(p => p.VehicleId == vehicleId && p.DealerId == dealerId && p.DeletedAt == null);
+
+    // Gallery order: oldest upload first, so the first photo is the cover (DMS-23).
+    private IOrderedQueryable<VehiclePhotoEntity> Gallery(long vehicleId, long dealerId) =>
+        Photos(vehicleId, dealerId).OrderBy(p => p.CreatedAt).ThenBy(p => p.Id);
+
+    private VehiclePhotoEntity Load(long photoId, long vehicleId, long dealerId) =>
+        Photos(vehicleId, dealerId).FirstOrDefault(p => p.Id == photoId)
         ?? throw new ApiException(ErrorCode.NotFound, "Not found");
 
     private long RequireVehicle(long vehicleId)

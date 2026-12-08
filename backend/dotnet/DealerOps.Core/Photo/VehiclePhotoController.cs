@@ -35,15 +35,20 @@ public class VehiclePhotoController : ControllerBase
 
     /// <summary>Streams the original or enhanced image bytes without caching.</summary>
     [HttpGet("{photoId}/content")]
-    public IActionResult Content(long vehicleId, long photoId, [FromQuery] string variant = "original")
+    public IActionResult Content(long vehicleId, long photoId, [FromQuery] string variant = "original") =>
+        PhotoFile(this, _photoService.Content(vehicleId, photoId), variant);
+
+    /// <summary>
+    /// Streams one variant of a photo without caching; also serves the shared inventory's photos (DMS-22).
+    /// </summary>
+    internal static IActionResult PhotoFile(ControllerBase controller, VehiclePhotoEntity photo, string variant)
     {
-        var photo = _photoService.Content(vehicleId, photoId);
-        Response.Headers[HeaderNames.CacheControl] = "no-store";
+        controller.Response.Headers[HeaderNames.CacheControl] = "no-store";
         return variant switch
         {
-            "original" => File(photo.OriginalData, photo.ContentType),
+            "original" => controller.File(photo.OriginalData, photo.ContentType),
             "enhanced" => photo.EnhancedData != null
-                ? File(photo.EnhancedData, VehiclePhotoService.EnhancedContentType)
+                ? controller.File(photo.EnhancedData, VehiclePhotoService.EnhancedContentType)
                 : throw new ApiException(ErrorCode.NotFound, "Not found"),
             _ => throw new ApiException(ErrorCode.Validation, "Variant must be original or enhanced.")
         };
