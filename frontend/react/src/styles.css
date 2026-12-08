@@ -1820,3 +1820,50 @@ button.landing-preview-row { width: 100%; border: 0; font: inherit; text-align: 
 @media (max-width: 900px) {
   .community-layout { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Inventory row photo (DMS-23) and the vehicle View pop-up (DMS-22) */
+.vehicle-cell { display: inline-flex; align-items: center; gap: 10px; white-space: nowrap; }
+.vehicle-thumb {
+  width: 48px;
+  height: 36px;
+  flex-shrink: 0;
+  object-fit: cover;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+}
+.vehicle-thumb-placeholder {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: var(--bg, #f5f5f7);
+  color: var(--muted-fg);
+}
+.vehicle-view-dialog { width: 760px; max-height: calc(100vh - 48px); overflow-y: auto; }
+.vehicle-view-dialog:focus { outline: none; }
+.vehicle-view-gallery { margin-bottom: 16px; }
+.vehicle-view-photo {
+  width: 100%;
+  height: 340px;
+  object-fit: contain;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: #000;
+}
+.vehicle-view-photo.vehicle-thumb-placeholder { display: flex; background: var(--bg, #f5f5f7); }
+.vehicle-view-thumb-btn { padding: 0; border: none; background: transparent; cursor: pointer; }
+.vehicle-view-thumb-btn .photo-thumb { width: 80px; height: 60px; }
+.vehicle-view-thumb-btn .photo-thumb.selected { outline: 2px solid var(--accent); outline-offset: 1px; }
+.vehicle-view-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 24px;
+  margin: 0;
+}
+.vehicle-view-fields dt { font-size: 12px; color: var(--muted-fg); }
+.vehicle-view-fields dd { margin: 2px 0 0; word-break: break-word; }
+@media (max-width: 768px) {
+  .vehicle-view-fields { grid-template-columns: 1fr; }
+  .vehicle-view-photo { height: 220px; }
+}

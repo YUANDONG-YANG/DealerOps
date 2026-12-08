@@ -77,6 +77,49 @@ export const vehiclesApi = {
   recordShare: (id: number, channel: ShareChannel) => http.post(`/api/v1/vehicles/${id}/share`, { channel }),
 };
 
+/**
+ * One vehicle of another dealership in the shared inventory (DMS-21, DMS-22): read only, with the
+ * owning dealership's name and contact card, and none of the cost, source or sale fields.
+ */
+export type SharedVehicle = {
+  id: number;
+  dealerId: number;
+  dealerName: string;
+  dealerContactPhone: string;
+  dealerContactEmail: string;
+  dealerContactAddress: string;
+  vin: string;
+  make: string;
+  model: string;
+  modelYear: number;
+  addedOn: string;
+  conditionCode: string;
+  bodyType: string;
+  carfaxUrl: string | null;
+  mileageKm: number | null;
+  exteriorColor: string | null;
+  fuelType: string | null;
+  stockNumber: string | null;
+  listPrice: number | null;
+  soldOn: string | null;
+  status: 'IN_STOCK' | 'SOLD';
+  /** First photo in gallery order, for the row thumbnail (DMS-23). */
+  coverPhotoId: number | null;
+};
+
+/** Other dealerships' inventory for an Owner or Manager (DMS-21); a Sales member gets 403. */
+export const sharedVehiclesApi = {
+  list(p: { q?: string; status?: string; dealerId?: number | null; sort?: string; page?: number; size?: number } = {}) {
+    const params: Record<string, unknown> = { page: p.page ?? 0, size: p.size ?? 10 };
+    if (p.q) params.q = p.q;
+    if (p.status) params.status = p.status;
+    if (p.dealerId) params.dealerId = p.dealerId;
+    if (p.sort) params.sort = p.sort;
+    return http.get<{ items: SharedVehicle[]; totalElements: number }>('/api/v1/vehicles/shared', { params });
+  },
+  get: (id: number) => http.get<SharedVehicle>(`/api/v1/vehicles/shared/${id}`),
+};
+
 /** Public share content for one listed vehicle; carries no price, VIN, cost or customer data. */
 export interface VehicleShare {
   vehicleId: number;

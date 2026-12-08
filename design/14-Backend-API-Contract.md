@@ -526,6 +526,7 @@ List query: `q` (substring of VIN / make / model / stock number), `make` and `mo
       "openWorkOrders": 0,
       "leadCount": 0,
       "listedOnBuyerSite": false,
+      "coverPhotoId": null,
       "version": 0
     }
   ],
@@ -539,7 +540,7 @@ List query: `q` (substring of VIN / make / model / stock number), `make` and `mo
 
 Every vehicle response also carries `soldBy` (username who recorded the sale) and `soldToName` (typed buyer name for an "Other" sale), both placed after `soldPrice` and `null` until sold (§4.5).
 
-Every vehicle response (list, detail, create, patch, sell) also carries `openWorkOrders`: the number of `OPEN` + `IN_PROGRESS` work orders (§4.7, WO-07), placed before `version`, followed by `leadCount`: the number of the vehicle's leads in any stage (CR D-11; shown in the DMS **Leads** column, and the vehicle drawer lists those leads through `GET /api/v1/leads?vehicleId=`). It then carries `listedOnBuyerSite`: `true` while the buyer site lists the vehicle by the §12a rule (never for an inactive dealership); the DMS shows the **Share** action only then (design/21 SHOP-08). `bodyType` is `SEDAN`\|`SUV`\|`TRUCK`\|`MOTORCYCLE`\|`COUPE`\|`HATCHBACK`\|`VAN`\|`OTHER`; it is optional on create (default `OTHER`) and on PATCH (omitted keeps the stored value).
+Every vehicle response (list, detail, create, patch, sell) also carries `openWorkOrders`: the number of `OPEN` + `IN_PROGRESS` work orders (§4.7, WO-07), placed before `version`, followed by `leadCount`: the number of the vehicle's leads in any stage (CR D-11; shown in the DMS **Leads** column, and the vehicle drawer lists those leads through `GET /api/v1/leads?vehicleId=`). It then carries `listedOnBuyerSite`: `true` while the buyer site lists the vehicle by the §12a rule (never for an inactive dealership); the DMS shows the **Share** action only then (design/21 SHOP-08). Last before `version` comes `coverPhotoId`: the id of the vehicle's first photo in gallery order (§4.8, oldest upload first, then lowest id; deleted photos never count), or `null` without photos, for the DMS row thumbnail (design/21 DMS-23). A list computes it for the whole page in one query; the browser reads the image through `GET /api/v1/vehicles/{id}/photos/{coverPhotoId}/content`. The shared inventory's vehicle responses (`GET /api/v1/vehicles/shared` and `GET /api/v1/vehicles/shared/{id}`) carry the same field, read through the shared photo content route. `bodyType` is `SEDAN`\|`SUV`\|`TRUCK`\|`MOTORCYCLE`\|`COUPE`\|`HATCHBACK`\|`VAN`\|`OTHER`; it is optional on create (default `OTHER`) and on PATCH (omitted keeps the stored value).
 
 The listing details (design/21 DMS-18) are optional and nullable: `mileageKm` (integer 0–2,000,000), `exteriorColor` (≤ 40), `fuelType` (`GASOLINE`\|`DIESEL`\|`HYBRID`\|`PLUGIN_HYBRID`\|`ELECTRIC`\|`OTHER`), `stockNumber` (≤ 20, unique among the dealership's active vehicles, else `400 VALIDATION` on `stockNumber`), and `listPrice` (≥ 0, at most two decimals). The list search `q` also matches `stockNumber`.
 
@@ -642,6 +643,18 @@ A sales member may only record payments (PAY-05): reading the ledger and removin
 Creating a payment locks the vehicle row (`SELECT … FOR UPDATE`) before the balance check, so concurrent payments on the same vehicle cannot together exceed the balance due.
 
 Adding and removing write `VEHICLE`/`UPDATE` audit rows `{paymentAdded, paymentMethod, paidOn}` and `{paymentRemoved, paidOn}`. The removal row's `previous` keeps the removed payment as `{amount, paymentMethod, paidOn, hasNote}`; the note body is never copied into the audit.
+
+### 4.3d Shared inventory: `GET /api/v1/vehicles/shared` and `GET /api/v1/vehicles/shared/{id}`
+
+Other dealerships' vehicles, read only ([21](21-Feature-Extensions.md) DMS-21, DMS-22; the tenancy exception is [15](15-Data-Auth-and-Gateway.md) §2.7). A bound Owner or Manager only: a Sales member → **403** `FORBIDDEN` with the message `Only a dealership owner or manager can see other dealerships' inventory.`; admin → **403**; unbound → **403**; an Owner or Manager whose own dealership is inactive → **403** with the same message. The ids are numeric route constraints, so these routes never shadow §4.3.
+
+`GET /api/v1/vehicles/shared` lists the in-stock and sold, non-deleted vehicles of every other active (not deleted) dealership; the caller's own dealership is never included. Query: `q` (as §4: VIN, make, model or stock number), `status`=`IN_STOCK`\|`SOLD`, `dealerId` (one dealership; the caller's own id matches nothing), `page`, `size` (default 10, at most 100). Default `createdAt` descending; optional `sort=field,asc|desc` with `field` one of `dealerName`, `stockNumber`, `bodyType`, `conditionCode`, `listPrice`, `addedOn`, `status`, `soldOn` (anything else → `400 VALIDATION` on `sort`). Returns the §1.1 page envelope of `SharedVehicleResponse`.
+
+`GET /api/v1/vehicles/shared/{id}` returns one `SharedVehicleResponse`; the caller's own vehicle, a deleted vehicle, a vehicle of an inactive or deleted dealership, or an unknown id → **404** `NOT_FOUND`. `GET /api/v1/vehicles/shared/{id}/photos` and `GET /api/v1/vehicles/shared/{id}/photos/{photoId}/content?variant=original|enhanced` serve that vehicle's gallery (`id`, `vehicleId`, `contentType`, `enhancement`, `createdAt`, without the uploader) and image bytes for the DMS-22 pop-up and the DMS-23 thumbnail, under the same checks. The gallery is oldest first as in §4.8; the content route has §4.8's variants and `Cache-Control: no-store`, and a photo of another vehicle, a deleted photo or an unknown photo id → **404** `NOT_FOUND`.
+
+`SharedVehicleResponse`: `id`, `dealerId`, `dealerName`, `dealerContactPhone`, `dealerContactEmail`, `dealerContactAddress`, `vin`, `make`, `model`, `modelYear`, `addedOn`, `conditionCode`, `bodyType`, `carfaxUrl`, `mileageKm`, `exteriorColor`, `fuelType`, `stockNumber`, `listPrice`, `soldOn`, `status`, `coverPhotoId`. It never has the keys `purchaseCost`, `repairCost`, `source`, `sourceOther`, `acquiredFromName`, `acquiredFromAddress`, `soldPrice`, `soldToName` or `soldBy`, nor any customer, lead, payment, work-order, listing or audit data, and no `version` (nothing can be written). Reads are not audited.
+
+The own-inventory routes (§4.1–§4.8) are unchanged: another dealership's vehicle id there is still **404**.
 
 ### 4.5 `POST /api/v1/vehicles/{id}/sell`
 

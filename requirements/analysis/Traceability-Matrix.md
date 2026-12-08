@@ -44,6 +44,9 @@ Source item → requirement ID → design doc → acceptance case. Design docs a
 | DOC2 / SCOPE erratum 9 | Firebase Auth sign-in | AUTH-24 | 21 §5, 14 §1.7 | — (see known gaps) |
 | SCOPE erratum 10 | Dealership members approve join requests | AUTH-25 | 21 §5, 14 | — (see known gaps) |
 | DOC2 | Image Studio | IMG-01–05, AD-17 | 21 §6, 14 §4.8 | EXT-08–10 (16 §5a) |
+| Client review 2026-12-07 | Shared inventory (other dealerships, read only) | DMS-21 (Must) | 21 §11, 15 §2.7, 14 §4.3d | INV-01–INV-03 (`requirements/iteration-3/CR-Shared-Inventory-and-Customer-Files-2026-12-07.md`, 16 §5a); `playwright/tests/api/shared-inventory.spec.ts`, `playwright/tests/ui/dms-shared-inventory.spec.ts` |
+| Client review 2026-12-07 | Vehicle view pop-up with photos | DMS-22 (Must) | 21 §11, 14 §4.3d, 12 §2 | INV-04 (`requirements/iteration-3/CR-Shared-Inventory-and-Customer-Files-2026-12-07.md`, 16 §5a); `playwright/tests/api/shared-inventory-photos.spec.ts`, `playwright/tests/ui/dms-vehicle-view.spec.ts` |
+| Client review 2026-12-07 | Inventory row photo | DMS-23 (Should) | 21 §11, 14 §4 | INV-05 (`requirements/iteration-3/CR-Shared-Inventory-and-Customer-Files-2026-12-07.md`); `playwright/tests/api/vehicle-cover-photo.spec.ts`, `playwright/tests/ui/dms-row-photo.spec.ts` |
 | DOC | Sales-funnel reports | CRM-15 (Must) | 21 §3 / Reports | Current reports page; acceptance coverage to confirm |
 | DOC | Marketplace publishing | AD-16 (Must; simulated where live authorization is unavailable) | 21 / Ads | Simulated publishing acceptance to confirm |
 | Derived / delivery goals | Phone-width layout; rate limits, SLOs, privacy retention | NFR-06 (Could), NFR-07 (Must) | 19, 20, 15 | Existing responsive and configuration coverage; runtime acceptance to confirm |

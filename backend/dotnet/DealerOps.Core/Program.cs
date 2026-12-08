@@ -215,6 +215,7 @@ builder.Services.AddScoped<JoinRequestService>();
 builder.Services.AddScoped<DealerOps.Core.Notifications.NotificationService>();
 builder.Services.AddScoped<MemberDirectoryService>();
 builder.Services.AddScoped<VehicleService>();
+builder.Services.AddScoped<SharedInventoryService>();
 builder.Services.AddScoped<CustomerService>();
 builder.Services.AddScoped<LeadService>();
 builder.Services.AddScoped<WorkOrderService>();

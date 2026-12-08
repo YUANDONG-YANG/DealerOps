@@ -199,6 +199,22 @@ EXT-11–EXT-19 (listing details, payments and bill of sale, reports and dashboa
 
 EXT-20–EXT-22 (vehicle sharing and the dealer community) are listed in [21](21-Feature-Extensions.md) §10 and automated in `playwright/tests/api/` (`vehicle-share`, `community`) and `playwright/tests/ui/` (`vehicle-share`, `community`); the share cases that need a listed vehicle skip when the AI service is down.
 
+INV-01–INV-03 (DMS-21 shared inventory) come from the same 2026-12-07 change request and are automated in `playwright/tests/api/shared-inventory.spec.ts` and `playwright/tests/ui/dms-shared-inventory.spec.ts`:
+
+| Case | Steps | Expected |
+|---|---|---|
+| **INV-01** Other dealerships | Manager of A opens `/dms` → **Other dealerships**; filters by dealership, status and B's VIN; calls `GET /api/v1/vehicles/shared` | B's in-stock and sold vehicles are listed with B's name and View as the only action; none of A's; deleted vehicles and inactive dealerships never appear; no `purchaseCost`, `repairCost`, `source`, `sourceOther`, `acquiredFromName`, `acquiredFromAddress`, `soldPrice`, `soldToName` or `soldBy` key in the response |
+| **INV-02** Sales and admin refused | Sales of A opens `/dms` and calls the shared list; the admin calls it | Sales sees no switch and gets **403** `Only a dealership owner or manager can see other dealerships' inventory.`; admin → **403** |
+| **INV-03** Own routes still isolated | Manager of A calls `GET /api/v1/vehicles/{B's id}` (and its photos, PATCH, DELETE) | **404**, as before |
+
+INV-04 (DMS-22 vehicle view) comes from the same change request and is automated in `playwright/tests/api/shared-inventory-photos.spec.ts` and `playwright/tests/ui/dms-vehicle-view.spec.ts`:
+
+| Case | Steps | Expected |
+|---|---|---|
+| **INV-04** Vehicle view | Owner of A opens **View** on an own vehicle with two photos, switches the thumbnail and presses Escape; opens **View** on an own vehicle without photos and presses **Close**; opens **Other dealerships** → **View** on B's vehicle; Sales of A and Owner of A (on an own vehicle) call `GET /api/v1/vehicles/shared/{id}/photos` and its content route | Own: every field including source, acquired-from, purchase and repair cost, the large photo and clickable thumbnails, the `No photos` placeholder without photos; the pop-up closes on Escape and Close and its object URLs are revoked. B's: the restricted fields with B's name, phone, e-mail and address and B's photo, no cost, source, acquired-from or sale field or value. Shared photo API: oldest first without `uploadedBy`, bytes unchanged with `Cache-Control: no-store`; Sales → **403**; own, deleted or unknown vehicle and another vehicle's photo → **404** |
+
+INV-05 (DMS-23 row photo: open the inventory list; rows with photos show a thumbnail, rows without show the placeholder, in My inventory and in Other dealerships) comes from the 2026-12-07 change request (`requirements/iteration-3/CR-Shared-Inventory-and-Customer-Files-2026-12-07.md`, [21](21-Feature-Extensions.md) §11) and is automated in `playwright/tests/api/vehicle-cover-photo.spec.ts` and `playwright/tests/ui/dms-row-photo.spec.ts`.
+
 ---
 
 ## 6. Explicitly out of scope (anti-regression)

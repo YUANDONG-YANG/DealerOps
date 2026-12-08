@@ -196,6 +196,16 @@ The dealer community ([21](21-Feature-Extensions.md) §10, built as a demo for c
 - The platform admin moderates: it reads every channel, creates channels and deletes any message, but cannot post. This is the one place besides the platform audit log where the admin reads content written by dealership members; it still reads no business rows.
 - Deletion is soft (`deleted_at`, `deleted_by`), consistent with §8.6.
 
+### 2.7 Shared inventory: the controlled cross-dealership vehicle read (DMS-21, 2026-12-07)
+
+The shared inventory ([21](21-Feature-Extensions.md) §11, DMS-21/DMS-22) is the one place where a dealership reads another dealership's business rows. It is a second deliberate exception to the tenant rule, kept read only and narrow:
+
+- Only `/api/v1/vehicles/shared/**` (`SharedInventoryController`, `SharedInventoryService`) crosses the boundary. Every own-inventory route (`/api/v1/vehicles/{id}`, its photos, ad, sale, work orders, payments) keeps the tenant filter and still answers **404** for another dealership's vehicle.
+- The caller must be a bound dealer user whose membership is `OWNER` or `MANAGER` (`TenantGuard.RequireSharedInventoryAccess`). A Sales member → **403** `Only a dealership owner or manager can see other dealerships' inventory.`; the platform admin → **403** at the Gateway (AUTH-08) and in Core. The caller's own dealership must be active and not deleted; otherwise every shared route → **403** with the same message. Each denial is logged at Warning before it is thrown.
+- The service bypasses the vehicle tenant filter explicitly (`IgnoreQueryFilters`) and re-applies the rest by hand: the vehicle is not soft-deleted, its dealership is active and not deleted, and it is not the caller's dealership. Anything else, including the caller's own vehicle on the shared detail, → **404**.
+- The response is a separate DTO (`SharedVehicleResponse`) that never carries purchase cost, repair cost, source, custom source, acquired-from name and address, sold price, sold-to name or sold-by, and no customer, lead, payment, work-order or audit data. Photos are served by vehicle and photo id only, without the uploader.
+- Reads are logged at Debug with the caller's dealership id and username and are not audited; nothing can be written through these routes.
+
 ---
 
 ## 3. `vehicle.status`, sold lock, sell as a pair
