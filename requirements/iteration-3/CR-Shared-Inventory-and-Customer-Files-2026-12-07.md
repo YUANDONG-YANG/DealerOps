@@ -2,7 +2,7 @@
 
 Requirement IDs: **DMS-21–DMS-23** (inventory) and **CRM-17–CRM-18** (customers).
 
-**Status (2026-12-07): decided by Robin and scheduled for the iteration-3 demo.** The canonical requirements are in `design/21-Feature-Extensions.md` §11 once built; the API is in `design/14-Backend-API-Contract.md` and `dealer-platform/openapi.yaml`.
+**Status (2026-12-07): decided by Robin and implemented the same day.** The canonical requirements are in `design/21-Feature-Extensions.md` §11; the API is in `design/14-Backend-API-Contract.md` (§4.3d shared inventory, §5.2b export, §5.4b ID documents) and `dealer-platform/openapi.yaml`; the cross-dealership read exception is in `design/15-Data-Auth-and-Gateway.md` §2.7; the acceptance cases are automated in Playwright (`design/16-Acceptance-and-Test.md` §5a). Two later additions from review: the shared inventory also refuses the Owner or Manager of an inactive dealership, and a request over 11 MiB to the ID document upload returns 413.
 
 ## 1. Client requests
 

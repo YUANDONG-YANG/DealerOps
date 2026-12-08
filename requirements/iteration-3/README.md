@@ -13,8 +13,8 @@ The earlier requirements remain the baseline: `requirements/iteration-1/DealerOp
 | `CR-Community-and-Social-Share-2026-12-02.md` | Community chat for managers and salespeople of all dealerships | COMM-01–COMM-11 (design/21) | Demo built and accepted locally by Robin 2026-12-02; client review pending |
 | `CR-Admin-Dealer-Profile-Search-Rules-2026-12-07.md` | Admin: dealer number, HST number, mailing address, staff count, notes and attachments on a dealership; search dealerships by phone as well as name; add a new ad compliance rule | DLR-01–DLR-07, AD-18 (design/21 §7.1) | Implemented 2026-12-07; Q1–Q7 ruled the same day as the defaults |
 | `CLIENT-VERIFICATION-2026-12-07.md` | Steps for the client to verify DLR-01–DLR-07 and AD-18 on the cloud demo, with questions Q1–Q7 | DLR-01–DLR-07, AD-18 | Sent with the 2026-12-07 deployment |
-| `CR-Shared-Inventory-and-Customer-Files-2026-12-07.md` | Owners and managers see other dealerships' inventory, read only | DMS-21 (design/21 §11) | In development 2026-12-07 |
-| `CR-Shared-Inventory-and-Customer-Files-2026-12-07.md` | A pop-up with a vehicle's full details and photos | DMS-22 (design/21 §11) | In development 2026-12-07 |
-| `CR-Shared-Inventory-and-Customer-Files-2026-12-07.md` | A photo of the vehicle beside year, make and model in the inventory table | DMS-23 (design/21 §11) | In development 2026-12-07 |
-| `CR-Shared-Inventory-and-Customer-Files-2026-12-07.md` | The owner exports customers to a downloadable sheet | CRM-17 (design/21 §11) | In development 2026-12-07 |
-| `CR-Shared-Inventory-and-Customer-Files-2026-12-07.md` | Attach an ID document when adding or editing a customer | CRM-18 (design/21 §11) | In development 2026-12-07 |
+| `CR-Shared-Inventory-and-Customer-Files-2026-12-07.md` | Owners and managers see other dealerships' inventory, read only | DMS-21 (design/21 §11) | Implemented 2026-12-07 |
+| `CR-Shared-Inventory-and-Customer-Files-2026-12-07.md` | A pop-up with a vehicle's full details and photos | DMS-22 (design/21 §11) | Implemented 2026-12-07 |
+| `CR-Shared-Inventory-and-Customer-Files-2026-12-07.md` | A photo of the vehicle beside year, make and model in the inventory table | DMS-23 (design/21 §11) | Implemented 2026-12-07 |
+| `CR-Shared-Inventory-and-Customer-Files-2026-12-07.md` | The owner exports customers to a downloadable sheet | CRM-17 (design/21 §11) | Implemented 2026-12-07 |
+| `CR-Shared-Inventory-and-Customer-Files-2026-12-07.md` | Attach an ID document when adding or editing a customer | CRM-18 (design/21 §11) | Implemented 2026-12-07 |
