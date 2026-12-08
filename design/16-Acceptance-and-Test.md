@@ -215,6 +215,14 @@ INV-04 (DMS-22 vehicle view) comes from the same change request and is automated
 
 INV-05 (DMS-23 row photo: open the inventory list; rows with photos show a thumbnail, rows without show the placeholder, in My inventory and in Other dealerships) comes from the 2026-12-07 change request (`requirements/iteration-3/CR-Shared-Inventory-and-Customer-Files-2026-12-07.md`, [21](21-Feature-Extensions.md) §11) and is automated in `playwright/tests/api/vehicle-cover-photo.spec.ts` and `playwright/tests/ui/dms-row-photo.spec.ts`.
 
+CUS-01–CUS-03 (CRM-17 customer export, CRM-18 customer ID documents) come from the same change request and are automated in `playwright/tests/api/customer-export.spec.ts`, `playwright/tests/ui/crm-export.spec.ts`, `playwright/tests/api/customer-attachments.spec.ts` and `playwright/tests/ui/crm-attachments.spec.ts`:
+
+| Case | Steps | Expected |
+|---|---|---|
+| **CRM-17 / CUS-01** Customer export | The dealership Owner opens `/crm` and chooses **Export CSV**; a Manager and a Sales member open `/crm` and call `GET /api/v1/customers/export` | The Owner downloads `customers-<yyyy-MM-dd>.csv` with every active customer (no deleted customer, no other dealership's), the active linked vehicles, quoted cells and `'`-prefixed formula cells, and one `CUSTOMER` / `EXPORT` audit row with `{ count }` only; the Manager and Sales member see no button and get 403 `Only the dealership owner can do this.`. Automated in `playwright/tests/api/customer-export.spec.ts` and `playwright/tests/ui/crm-export.spec.ts` ([21](21-Feature-Extensions.md) §11) |
+| **CRM-18 / CUS-02** Customer ID documents | A Sales member adds a customer with an ID image in **ID documents**; the Sales member reopens the customer and calls the list, download and delete routes; the Owner opens the customer, downloads the file and deletes it | The file uploads after the customer is saved and the page says `Customer added. 1 file uploaded.`; the Sales member sees `Only the owner can view uploaded ID documents.` and no list, and the API answers 403; the Owner sees the file, downloads the same bytes and deletes it; the `CUSTOMER_ATTACHMENT` / `CREATE` and `DELETE` audit rows carry `{ customerId, attachmentId, contentType, sizeBytes }` and no file name; another dealership's or a deleted customer → 404. Automated in `playwright/tests/api/customer-attachments.spec.ts` and `playwright/tests/ui/crm-attachments.spec.ts` ([21](21-Feature-Extensions.md) §11) |
+| **CRM-18 / CUS-03** ID document limits | Upload a 6 MB file, a text file named `.png` and a fourth file to one customer | Each → 400 `VALIDATION` with a `file` field error; the form refuses a wrong type or a file over 5 MB before upload. Automated in the same specs |
+
 ---
 
 ## 6. Explicitly out of scope (anti-regression)

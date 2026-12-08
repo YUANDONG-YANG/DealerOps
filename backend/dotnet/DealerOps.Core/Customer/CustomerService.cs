@@ -1,3 +1,4 @@
+using System.Text;
 using DealerOps.Core.Audit;
 using DealerOps.Core.Common;
 using DealerOps.Core.Common.Exceptions;
@@ -76,6 +77,54 @@ public class CustomerService
             .Select(ToListItem).ToList();
 
         return new PageResponse<CustomerListItem>(items, p, s, total);
+    }
+
+    /// <summary>
+    /// Every active customer of the owner's dealership as a UTF-8 CSV with a byte order mark, so a
+    /// spreadsheet shows accents (CRM-17). Newest customer first, like the list. The export is
+    /// audited as CUSTOMER EXPORT with the row count only; no personal value reaches the audit or logs.
+    /// </summary>
+    public byte[] ExportCsv()
+    {
+        var tenant = TenantGuard.RequireOwner().TenantDealerId!.Value;
+        var actor = TenantContext.ActorUsername();
+        var customers = _db.Customers.Where(c => c.DealerId == tenant)
+            .OrderByDescending(c => c.CreatedAt).ThenByDescending(c => c.Id)
+            .ToList();
+        var vehiclesByCustomer = (from cv in _db.CustomerVehicles
+                                  join v in _db.Vehicles on cv.VehicleId equals v.Id
+                                  where cv.DealerId == tenant && v.DealerId == tenant
+                                  orderby cv.LinkedAt descending, cv.Id descending
+                                  select new { cv.CustomerId, v.ModelYear, v.Make, v.Model, v.Vin })
+            .AsEnumerable()
+            .GroupBy(x => x.CustomerId)
+            .ToDictionary(g => g.Key, g => string.Join("; ", g.Select(v => $"{v.ModelYear} {v.Make} {v.Model} ({v.Vin})")));
+
+        var csv = new StringBuilder();
+        CsvRow(csv, "Name", "Phone", "Email", "Address", "Notes", "Linked vehicles", "Created");
+        foreach (var c in customers)
+            CsvRow(csv, c.Name, c.Phone, c.Email, c.HomeAddress, c.Notes,
+                vehiclesByCustomer.GetValueOrDefault(c.Id), c.CreatedAt.ToString("yyyy-MM-dd"));
+
+        _audit.Record("CUSTOMER", 0, "EXPORT", tenant, actor,
+            new Dictionary<string, object> { ["count"] = customers.Count });
+        _db.SaveChanges();
+        _logger.LogInformation("Customers exported dealerId={DealerId} count={Count} by {Actor}",
+            tenant, customers.Count, actor);
+        return [.. Encoding.UTF8.GetPreamble(), .. Encoding.UTF8.GetBytes(csv.ToString())];
+    }
+
+    // RFC 4180 rows ending in CRLF. A cell starting with =, +, - or @ is prefixed with ' so a
+    // spreadsheet shows it as text instead of running it as a formula (CRM-17).
+    private static void CsvRow(StringBuilder csv, params string?[] cells)
+    {
+        csv.AppendJoin(',', cells.Select(cell =>
+        {
+            var text = cell ?? "";
+            if (text.Length > 0 && "=+-@".Contains(text[0])) text = "'" + text;
+            return text.IndexOfAny([',', '"', '\r', '\n']) >= 0 ? $"\"{text.Replace("\"", "\"\"")}\"" : text;
+        }));
+        csv.Append("\r\n");
     }
 
     /// <summary>

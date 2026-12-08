@@ -48,6 +48,7 @@ DELETE FROM sales_lead WHERE FIND_IN_SET(dealer_id, @ids);
 UPDATE listing SET last_check_id = NULL WHERE FIND_IN_SET(dealer_id, @ids);
 DELETE FROM compliance_check WHERE FIND_IN_SET(dealer_id, @ids);
 DELETE FROM listing WHERE FIND_IN_SET(dealer_id, @ids);
+DELETE FROM customer_attachment WHERE FIND_IN_SET(dealer_id, @ids);
 DELETE FROM customer_vehicle WHERE FIND_IN_SET(dealer_id, @ids);
 DELETE FROM customer WHERE FIND_IN_SET(dealer_id, @ids);
 DELETE FROM vehicle WHERE FIND_IN_SET(dealer_id, @ids);

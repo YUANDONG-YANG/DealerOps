@@ -809,6 +809,10 @@ Field rules: `name` ≤ 100, `email` valid, ≤ 254, trimmed and stored lower-ca
 
 Query: `name`, `email`, `phone`, `homeAddress` (all optional) and `excludeId` (the customer being edited). Returns **200** `{"fields":["name","phone"]}`, the fields that match another active customer of this dealership, in the order `name`, `email`, `phone`, `homeAddress`; empty when nothing matches. Name and address compare trimmed, email lower-case, and phone on digits only. Read-only, no audit. Used by CRM add/edit and by lead creation with a new customer (§6) before they save.
 
+### 5.2b `GET /api/v1/customers/export` (dealership owner)
+
+Customer export (CRM-17, [21](21-Feature-Extensions.md) §11). The dealership Owner only; a Manager or Sales member → **403** `FORBIDDEN` (`Only the dealership owner can do this.`); Admin → **403**. The literal `export` segment is matched before `{id}` (§5.3). Returns **200** `Content-Type: text/csv; charset=utf-8`, `Content-Disposition: attachment; filename="customers-<yyyy-MM-dd>.csv"` (UTC date) and `Cache-Control: no-store`. The body starts with the UTF-8 byte order mark so Excel shows accents, and follows RFC 4180: rows end in CRLF; a cell holding a comma, a double quote or a line break is quoted and its quotes doubled. Header row `Name,Phone,Email,Address,Notes,Linked vehicles,Created`, then one row per active (not deleted) customer of the caller's dealership, newest first like §5.1. `Linked vehicles` lists the customer's active links, newest first, as `2019 Ram 1500 (VIN)` joined by `; ` (empty when none); `Created` is `yyyy-MM-dd`. A cell starting with `=`, `+`, `-` or `@` is prefixed with `'` so a spreadsheet does not run it as a formula (a phone `+1403…` exports as `'+1403…`). The customers and their links are read in two queries, not one per customer. Audit `CUSTOMER`/`EXPORT`, entity id `0`, the caller's dealership, `{ "count": 12 }`; no personal value is written to the audit or the logs.
+
 ### 5.3 `GET /api/v1/customers/{id}`
 
 ```json
@@ -853,6 +857,19 @@ All fields except `notes` are required (full replacement, same rules as 5.2; no 
 ### 5.4a `DELETE /api/v1/customers/{id}`
 
 Soft-deletes the customer from active CRM queries, returns **204**, and records `CUSTOMER`/`DELETE`. Customer rows and lead/link relationships remain for history. A customer linked to a vehicle with `status=SOLD` is the buyer of that sale and **cannot be deleted** → **409** `SOLD_LOCKED` (same rule as unlink in §6.2: the DMS "Sold to" column reads the linked customer's name). Unknown or cross-dealership ids return **404**.
+
+### 5.4b Customer ID documents (CRM-18)
+
+ID files kept on a customer ([21](21-Feature-Extensions.md) §11). Any dealer user of the dealership may upload, as anyone who may create or edit a customer; only the dealership **Owner** lists, downloads and deletes, and a Manager or Sales member gets **403** `FORBIDDEN` (`Only the dealership owner can do this.`) there. Admin → **403**. A customer of another dealership, a deleted customer or an unknown id → **404** `NOT_FOUND` on every route.
+
+| Method and path | Result |
+|---|---|
+| `GET /api/v1/customers/{id}/attachments` (Owner) | `[{id, customerId, fileName, contentType, sizeBytes, uploadedBy, createdAt}]`, newest first |
+| `POST /api/v1/customers/{id}/attachments` (multipart, part `file`) → 201 | the new item. The type is read from the content: PDF (`%PDF-` header), JPEG or PNG; the file name and the sent type are ignored. Every rejection is **400** `VALIDATION` with the message also under `fieldErrors.file`: empty → "Choose a file to upload."; over 5 MB → "A file must be 5 MB or smaller."; another type → "Upload a JPEG, PNG or PDF file."; a customer already holding 3 files → "A customer can have at most 3 ID documents.". The file name is reduced to its last path segment and its last 255 characters; a blank name becomes `id-document` |
+| `GET /api/v1/customers/{id}/attachments/{attachmentId}/content` (Owner) | the bytes with the stored content type, `Content-Disposition: attachment` with the file name, `Cache-Control: no-store`. Downloads are not audited |
+| `DELETE /api/v1/customers/{id}/attachments/{attachmentId}` (Owner) → 204 | soft delete; the item leaves the list, its content is 404 and it no longer counts toward the 3 |
+
+The bytes live in `customer_attachment.data` (`MEDIUMBLOB`). Upload and delete are audited `CUSTOMER_ATTACHMENT`/`CREATE` and `DELETE` with the attachment id as entity id, the caller's dealership and `{customerId, attachmentId, contentType, sizeBytes}`; the file name and bytes never reach audit rows or logs. The upload request is capped at 11 MiB by the controller, like §3.4b, so a file over 5 MB up to that size still gets the 400 above (a larger request → 413); the gateway keeps Kestrel's default 30 MB request limit, which lets it through.
 
 ---
 
@@ -1160,7 +1177,7 @@ Admin → **403** `FORBIDDEN` for every `entityType`, no `fieldSummary` content;
 }
 ```
 
-`action`: `CREATE`\|`UPDATE`\|`SELL`\|`LINK`\|`UNLINK`\|`NOTE`\|`DELETE`\|`LOGIN`\|`LOGIN_FAILED`\|`CHECK`\|`EXPORT`\|`SHARE` (§4.9). Stored `entityType` values: `VEHICLE`\|`CUSTOMER`\|`CUSTOMER_VEHICLE`\|`DEALER`\|`MEMBERSHIP`\|`LEAD`\|`WORK_ORDER`\|`VEHICLE_PHOTO`\|`APP_USER`\|`LISTING`\|`RULE_OVERRIDE`\|`CUSTOM_RULE`\|`DEALER_ATTACHMENT`\|`COMMUNITY_CHANNEL`\|`COMMUNITY_MESSAGE` (§12b). Core rejects an unknown type or action at write time, so no such row exists (AUD-16).
+`action`: `CREATE`\|`UPDATE`\|`SELL`\|`LINK`\|`UNLINK`\|`NOTE`\|`DELETE`\|`LOGIN`\|`LOGIN_FAILED`\|`CHECK`\|`EXPORT`\|`SHARE` (§4.9). `EXPORT` is an ad TXT export on `LISTING` (§8.4) or the owner's customer CSV export on `CUSTOMER` with entity id `0`, shown in the audit log as `CUSTOMER #0` (§5.2b). Stored `entityType` values: `VEHICLE`\|`CUSTOMER`\|`CUSTOMER_VEHICLE`\|`DEALER`\|`MEMBERSHIP`\|`LEAD`\|`WORK_ORDER`\|`VEHICLE_PHOTO`\|`APP_USER`\|`LISTING`\|`RULE_OVERRIDE`\|`CUSTOM_RULE`\|`DEALER_ATTACHMENT`\|`CUSTOMER_ATTACHMENT` (§5.4b)\|`COMMUNITY_CHANNEL`\|`COMMUNITY_MESSAGE` (§12b). Core rejects an unknown type or action at write time, so no such row exists (AUD-16).
 
 `AuditItem` fields:
 

@@ -17,6 +17,12 @@ export function duplicateCustomerMessage(fields: string[], verb: 'Create' | 'Sav
   return `A customer with this ${joined} already exists. ${verb} anyway?`;
 }
 
+/** A customer's ID document (CRM-18); listed for the dealership owner only. */
+export type CustomerAttachment = {
+  id: number; customerId: number; fileName: string; contentType: string; sizeBytes: number;
+  uploadedBy: string; createdAt: string;
+};
+
 /** CRM customers for the signed-in dealership, including linking and unlinking a vehicle. */
 export const customersApi = {
   list(p: Record<string, unknown> = {}) {
@@ -38,4 +44,21 @@ export const customersApi = {
   delete: (id: number) => http.delete(`/api/v1/customers/${id}`),
   link: (id: number, vehicleId: number) => http.put(`/api/v1/customers/${id}/vehicles/${vehicleId}`),
   unlink: (id: number, vehicleId: number) => http.delete(`/api/v1/customers/${id}/vehicles/${vehicleId}`),
+  /** Every active customer as CSV (CRM-17), owner only; a blob so the bearer token is sent. */
+  exportCsv: () => http.get<Blob>('/api/v1/customers/export', { responseType: 'blob' }),
+  /** ID documents of a customer (CRM-18), owner only. */
+  attachments: (id: number) => http.get<CustomerAttachment[]>(`/api/v1/customers/${id}/attachments`),
+  uploadAttachment: (id: number, file: File) => {
+    const form = new FormData();
+    form.append('file', file);
+    // Drop the shared JSON content type so the runtime sets multipart/form-data with a boundary.
+    return http.post<CustomerAttachment>(`/api/v1/customers/${id}/attachments`, form, {
+      headers: { 'Content-Type': undefined },
+    });
+  },
+  /** File bytes as a blob, so the bearer token is sent. */
+  attachmentContent: (id: number, attachmentId: number) =>
+    http.get<Blob>(`/api/v1/customers/${id}/attachments/${attachmentId}/content`, { responseType: 'blob' }),
+  deleteAttachment: (id: number, attachmentId: number) =>
+    http.delete(`/api/v1/customers/${id}/attachments/${attachmentId}`),
 };

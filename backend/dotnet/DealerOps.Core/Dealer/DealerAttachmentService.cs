@@ -15,7 +15,6 @@ namespace DealerOps.Core.Dealer;
 /// </summary>
 public class DealerAttachmentService
 {
-    public const string PdfContentType = "application/pdf";
     private const string TypeMessage = "Attach a PDF, JPEG or PNG file.";
 
     private readonly AppDbContext _db;
@@ -44,7 +43,10 @@ public class DealerAttachmentService
         return _db.DealerAttachments
             .Where(a => a.DealerId == dealerId && a.DeletedAt == null)
             .OrderByDescending(a => a.CreatedAt).ThenByDescending(a => a.Id)
-            .AsEnumerable().Select(ToItem).ToList();
+            // Metadata only: the file bytes stay in the database.
+            .Select(a => new DealerAttachmentItem(a.Id, a.DealerId, a.FileName, a.ContentType, a.SizeBytes,
+                a.UploadedBy, a.CreatedAt))
+            .ToList();
     }
 
     /// <summary>Validates and stores one file and audits it as DEALER_ATTACHMENT CREATE.</summary>
@@ -62,7 +64,8 @@ public class DealerAttachmentService
         using var ms = new MemoryStream();
         file.CopyTo(ms);
         var data = ms.ToArray();
-        var contentType = DetectContentType(dealerId, data);
+        var contentType = AttachmentContentType.Detect(_images, data)
+            ?? throw Reject(dealerId, "type", ErrorCode.UnsupportedMediaType, TypeMessage);
         var fileName = Path.GetFileName(file.FileName ?? "").Trim();
         if (fileName.Length == 0) fileName = "attachment";
         if (fileName.Length > 255) fileName = fileName[^255..];
@@ -111,21 +114,6 @@ public class DealerAttachmentService
         _db.SaveChanges();
         _logger.LogInformation("Dealer attachment deleted attachmentId={AttachmentId} dealerId={DealerId} by {Actor}",
             attachment.Id, dealerId, actor);
-    }
-
-    // A PDF is recognized by its header; images reuse the photo decoder, which accepts JPEG and PNG only.
-    private string DetectContentType(long dealerId, byte[] data)
-    {
-        if (data.Length >= 5 && data[0] == '%' && data[1] == 'P' && data[2] == 'D' && data[3] == 'F' && data[4] == '-')
-            return PdfContentType;
-        try
-        {
-            return _images.DetectContentType(data);
-        }
-        catch (ApiException)
-        {
-            throw Reject(dealerId, "type", ErrorCode.UnsupportedMediaType, TypeMessage);
-        }
     }
 
     private ApiException Reject(long dealerId, string reason, ErrorCode code, string message)

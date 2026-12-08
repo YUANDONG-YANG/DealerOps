@@ -29,6 +29,7 @@ public class AppDbContext : DbContext
     public DbSet<VehicleEntity> Vehicles => Set<VehicleEntity>();
     public DbSet<CustomerEntity> Customers => Set<CustomerEntity>();
     public DbSet<CustomerVehicleEntity> CustomerVehicles => Set<CustomerVehicleEntity>();
+    public DbSet<CustomerAttachmentEntity> CustomerAttachments => Set<CustomerAttachmentEntity>();
     public DbSet<LeadEntity> Leads => Set<LeadEntity>();
     public DbSet<LeadNoteEntity> LeadNotes => Set<LeadNoteEntity>();
     public DbSet<ListingEntity> Listings => Set<ListingEntity>();
@@ -87,6 +88,16 @@ public class AppDbContext : DbContext
                 .HasComputedColumnSql("(CASE WHEN deleted_at IS NULL THEN vehicle_id END)", stored: true);
             e.HasIndex(cv => cv.ActiveVehicleId).IsUnique().HasDatabaseName("uk_cv_active_vehicle");
             e.HasIndex(cv => cv.VehicleId).HasDatabaseName("idx_cv_vehicle");
+        });
+        // Same schema as the CREATE TABLE in Program.cs, for a database built by EnsureCreated (CRM-18).
+        mb.Entity<CustomerAttachmentEntity>(e =>
+        {
+            e.Property(a => a.DealerId).IsRequired();
+            e.HasIndex(a => new { a.DealerId, a.CustomerId }).HasDatabaseName("idx_customer_attachment_customer");
+            e.HasOne<DealerEntity>().WithMany().HasForeignKey(a => a.DealerId)
+                .HasConstraintName("fk_customer_attachment_dealer").OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<CustomerEntity>().WithMany().HasForeignKey(a => a.CustomerId)
+                .HasConstraintName("fk_customer_attachment_customer").OnDelete(DeleteBehavior.Restrict);
         });
     }
 
@@ -221,6 +232,7 @@ public class AppDbContext : DbContext
         mb.Entity<VehicleEntity>().HasQueryFilter(e => _tenantDealerId != null && e.DealerId == _tenantDealerId && e.DeletedAt == null);
         mb.Entity<CustomerEntity>().HasQueryFilter(e => _tenantDealerId != null && e.DealerId == _tenantDealerId && e.DeletedAt == null);
         mb.Entity<CustomerVehicleEntity>().HasQueryFilter(e => _tenantDealerId != null && e.DealerId == _tenantDealerId && e.DeletedAt == null);
+        mb.Entity<CustomerAttachmentEntity>().HasQueryFilter(e => _tenantDealerId != null && e.DealerId == _tenantDealerId && e.DeletedAt == null);
         mb.Entity<ListingEntity>().HasQueryFilter(e => _tenantDealerId != null && e.DealerId == _tenantDealerId);
         mb.Entity<ComplianceCheckEntity>().HasQueryFilter(e => _tenantDealerId != null && e.DealerId == _tenantDealerId);
         mb.Entity<LeadEntity>().HasQueryFilter(e => _tenantDealerId != null && e.DealerId == _tenantDealerId);
