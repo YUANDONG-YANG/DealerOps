@@ -2474,6 +2474,35 @@ paths:
         "403":
           $ref: "#/components/responses/Forbidden"
 
+  /api/v1/customers/export:
+    get:
+      tags: [Customers]
+      operationId: exportCustomers
+      summary: Every active customer as a CSV download (CRM-17), dealership owner only
+      description: >-
+        UTF-8 with a byte order mark and RFC 4180 quoting (CRLF rows; cells with a comma, quote or line break are
+        quoted, quotes doubled). Header `Name,Phone,Email,Address,Notes,Linked vehicles,Created`, then one row per
+        active customer of the caller's dealership, newest first. `Linked vehicles` lists the active links as
+        `2019 Ram 1500 (VIN)` joined by `; `; `Created` is yyyy-MM-dd. A cell starting with `=`, `+`, `-` or `@`
+        is prefixed with `'`. Writes one `CUSTOMER`/`EXPORT` audit row with entity id 0 and `{ count }`.
+        A Manager, Sales member or the admin gets 403 (`Only the dealership owner can do this.` for members).
+      responses:
+        "200":
+          description: The CSV file
+          headers:
+            Content-Disposition:
+              description: '`attachment; filename="customers-<yyyy-MM-dd>.csv"` (UTC date)'
+              schema: { type: string }
+          content:
+            text/csv:
+              schema:
+                type: string
+                format: binary
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
   /api/v1/customers/{id}:
     parameters:
       - $ref: "#/components/parameters/CustomerId"
@@ -2549,6 +2578,93 @@ paths:
               example:
                 code: SOLD_LOCKED
                 message: Buyer of a sold vehicle cannot be deleted.
+
+  /api/v1/customers/{id}/attachments:
+    parameters:
+      - $ref: "#/components/parameters/CustomerId"
+    get:
+      tags: [Customers]
+      operationId: listCustomerAttachments
+      summary: ID documents of a customer (CRM-18), newest first; dealership owner only
+      description: A Manager or Sales member → 403. Another dealership's, a deleted or an unknown customer → 404.
+      responses:
+        "200":
+          description: ID documents
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/CustomerAttachment" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    post:
+      tags: [Customers]
+      operationId: uploadCustomerAttachment
+      summary: Upload a JPEG, PNG or PDF ID document (CRM-18); any member of the dealership
+      description: |
+        The type is read from the bytes; the file name and the sent type are ignored. Empty, over 5 MB, another
+        type, or a customer already holding 3 files → 400 `VALIDATION` with the message under `fieldErrors.file`.
+        Another dealership's, a deleted or an unknown customer → 404. Audited `CUSTOMER_ATTACHMENT` / `CREATE`
+        with `{customerId, attachmentId, contentType, sizeBytes}`, never the file name.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        "201":
+          description: Stored ID document
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CustomerAttachment" }
+        "400": { $ref: "#/components/responses/Validation" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "413": { description: Request body over 11 MiB }
+
+  /api/v1/customers/{id}/attachments/{attachmentId}/content:
+    parameters:
+      - $ref: "#/components/parameters/CustomerId"
+      - { name: attachmentId, in: path, required: true, schema: { type: integer, format: int64 } }
+    get:
+      tags: [Customers]
+      operationId: downloadCustomerAttachment
+      summary: Download an ID document under its file name (no-store); dealership owner only
+      description: A Manager or Sales member → 403. Downloads are not audited.
+      responses:
+        "200":
+          description: "File bytes with the stored content type and Content-Disposition: attachment"
+          content:
+            application/pdf: { schema: { type: string, format: binary } }
+            image/jpeg: { schema: { type: string, format: binary } }
+            image/png: { schema: { type: string, format: binary } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/v1/customers/{id}/attachments/{attachmentId}:
+    parameters:
+      - $ref: "#/components/parameters/CustomerId"
+      - { name: attachmentId, in: path, required: true, schema: { type: integer, format: int64 } }
+    delete:
+      tags: [Customers]
+      operationId: deleteCustomerAttachment
+      summary: Soft-delete an ID document; dealership owner only
+      description: Audited `CUSTOMER_ATTACHMENT` / `DELETE`. Success **204** with no body.
+      responses:
+        "204":
+          description: Deleted, no body
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
 
   /api/v1/customers/{id}/vehicles/{vehicleId}:
     put:
@@ -3874,7 +3990,7 @@ components:
 
     AuditEntityType:
       type: string
-      enum: [VEHICLE, CUSTOMER, CUSTOMER_VEHICLE, LISTING, DEALER, MEMBERSHIP, LEAD, WORK_ORDER, VEHICLE_PHOTO, APP_USER, RULE_OVERRIDE, CUSTOM_RULE, DEALER_ATTACHMENT, COMMUNITY_CHANNEL, COMMUNITY_MESSAGE]
+      enum: [VEHICLE, CUSTOMER, CUSTOMER_VEHICLE, LISTING, DEALER, MEMBERSHIP, LEAD, WORK_ORDER, VEHICLE_PHOTO, APP_USER, RULE_OVERRIDE, CUSTOM_RULE, DEALER_ATTACHMENT, CUSTOMER_ATTACHMENT, COMMUNITY_CHANNEL, COMMUNITY_MESSAGE]
 
     AuditAction:
       type: string
@@ -4170,6 +4286,19 @@ components:
       properties:
         id: { type: integer, format: int64 }
         dealerId: { type: integer, format: int64 }
+        fileName: { type: string }
+        contentType: { type: string, enum: [application/pdf, image/jpeg, image/png] }
+        sizeBytes: { type: integer, format: int64 }
+        uploadedBy: { type: string }
+        createdAt: { type: string, format: date-time }
+
+    CustomerAttachment:
+      type: object
+      description: A customer's ID document (CRM-18), listed for the dealership owner only.
+      required: [id, customerId, fileName, contentType, sizeBytes, uploadedBy, createdAt]
+      properties:
+        id: { type: integer, format: int64 }
+        customerId: { type: integer, format: int64 }
         fileName: { type: string }
         contentType: { type: string, enum: [application/pdf, image/jpeg, image/png] }
         sizeBytes: { type: integer, format: int64 }

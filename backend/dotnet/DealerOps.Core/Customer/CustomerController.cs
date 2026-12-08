@@ -2,6 +2,7 @@ using DealerOps.Core.Common;
 using DealerOps.Core.Customer.Dto;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Net.Http.Headers;
 
 namespace DealerOps.Core.Customer;
 
@@ -27,6 +28,20 @@ public class CustomerController : ControllerBase
         [FromQuery] int size = 10)
     {
         return _service.List(q, linked, page, size);
+    }
+
+    /// <summary>
+    /// Every active customer as <c>customers-yyyy-MM-dd.csv</c> (CRM-17); owner only. The literal
+    /// segment is matched before <c>{id}</c>.
+    /// </summary>
+    [HttpGet("export")]
+    public IActionResult Export()
+    {
+        var csv = _service.ExportCsv();
+        Response.Headers[HeaderNames.CacheControl] = "no-store";
+        // Set by hand: File(..., name) would add an unquoted filename plus filename*, not the contract's form.
+        Response.Headers[HeaderNames.ContentDisposition] = $"attachment; filename=\"customers-{DateTime.UtcNow:yyyy-MM-dd}.csv\"";
+        return File(csv, "text/csv; charset=utf-8");
     }
 
     /// <summary>Fields of a draft customer that match another customer here, for the duplicate confirm (CR R4).</summary>

@@ -45,6 +45,8 @@
 | CRM-14 | Soft-delete customers from active lists while retaining linked sales, leads, and audit history; apply the configured privacy retention/anonymization policy | Derived / adopted delivery goal | Must |
 | CRM-15 | Tenant-scoped sales-funnel reporting: current stage distribution, open pipeline, won rate over closed leads, and vehicle sales summary | DOC / adopted delivery goal | Must |
 | CRM-16 | Leads and follow-up tasks | DOC2 / SCOPE erratum 7 | **Returned to scope 2026-10-08**; owned by design/21 as `LEAD-01–09`. Do not cite CRM-15 as excluding leads |
+| CRM-17 | The dealership Owner exports every active customer (name, phone, e-mail, address, notes, active linked vehicles, created date) to `customers-<yyyy-MM-dd>.csv`; formula-like cells are prefixed with `'`; Manager and Sales get 403 and no button; each export is audited as `CUSTOMER` / `EXPORT` with the count only. Owned by design/21 §11 | Client review 2026-12-07 | Must |
+| CRM-18 | The customer form takes ID documents on create and edit (JPEG, PNG or PDF by content, at most 5 MB each, at most 3 per customer, otherwise 400 with a field error); files picked on create upload after the customer is saved. Any member who may edit customers uploads; only the Owner lists, downloads and deletes, and other members see `Only the owner can view uploaded ID documents.`. Upload and delete are audited as `CUSTOMER_ATTACHMENT` with ids, type and size, never the file name. Owned by design/21 §11 | Client review 2026-12-07 | Must |
 
 ## 5. Typical flow
 

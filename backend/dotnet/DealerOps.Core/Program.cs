@@ -216,6 +216,7 @@ builder.Services.AddScoped<DealerOps.Core.Notifications.NotificationService>();
 builder.Services.AddScoped<MemberDirectoryService>();
 builder.Services.AddScoped<VehicleService>();
 builder.Services.AddScoped<CustomerService>();
+builder.Services.AddScoped<CustomerAttachmentService>();
 builder.Services.AddScoped<LeadService>();
 builder.Services.AddScoped<WorkOrderService>();
 builder.Services.AddScoped<VehiclePaymentService>();
@@ -548,6 +549,23 @@ using (var scope = app.Services.CreateScope())
             deleted_at DATETIME(6) NULL,
             KEY idx_dealer_attachment_dealer (dealer_id),
             CONSTRAINT fk_dealer_attachment_dealer FOREIGN KEY (dealer_id) REFERENCES dealer (id)
+        )");
+    // Customer ID documents (CRM-18), soft-deleted like the dealership attachments.
+    EnsureTable(db, @"
+        CREATE TABLE IF NOT EXISTS customer_attachment (
+            id BIGINT PRIMARY KEY AUTO_INCREMENT,
+            dealer_id BIGINT NOT NULL,
+            customer_id BIGINT NOT NULL,
+            file_name VARCHAR(255) NOT NULL,
+            content_type VARCHAR(32) NOT NULL,
+            size_bytes BIGINT NOT NULL,
+            data MEDIUMBLOB NOT NULL,
+            uploaded_by VARCHAR(64) NOT NULL,
+            created_at DATETIME(6) NOT NULL,
+            deleted_at DATETIME(6) NULL,
+            KEY idx_customer_attachment_customer (dealer_id, customer_id),
+            CONSTRAINT fk_customer_attachment_dealer FOREIGN KEY (dealer_id) REFERENCES dealer (id),
+            CONSTRAINT fk_customer_attachment_customer FOREIGN KEY (customer_id) REFERENCES customer (id)
         )");
     EnsureTable(db, @"
         CREATE TABLE IF NOT EXISTS vehicle_payment (

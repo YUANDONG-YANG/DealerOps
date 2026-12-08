@@ -47,6 +47,8 @@ Source item → requirement ID → design doc → acceptance case. Design docs a
 | DOC | Sales-funnel reports | CRM-15 (Must) | 21 §3 / Reports | Current reports page; acceptance coverage to confirm |
 | DOC | Marketplace publishing | AD-16 (Must; simulated where live authorization is unavailable) | 21 / Ads | Simulated publishing acceptance to confirm |
 | Derived / delivery goals | Phone-width layout; rate limits, SLOs, privacy retention | NFR-06 (Could), NFR-07 (Must) | 19, 20, 15 | Existing responsive and configuration coverage; runtime acceptance to confirm |
+| Client review 2026-12-07 | Owner-only customer export to a CSV | CRM-17 (Must) | 21 §11, 14 §5.2b | CRM-17 / CUS-01 (16 §5a); `playwright/tests/api/customer-export.spec.ts`, `playwright/tests/ui/crm-export.spec.ts` |
+| Client review 2026-12-07 | Customer ID documents, owner-only to view | CRM-18 (Must) | 21 §11, 14 §5.4b | CRM-18 / CUS-02, CUS-03 (16 §5a); `playwright/tests/api/customer-attachments.spec.ts`, `playwright/tests/ui/crm-attachments.spec.ts` |
 
 Structured salesperson checklist AD-02 / UI-40 → AT-28. Soft review and AI outcome AD-03/08/10/12 → AT-27. Existing classroom demo set stays unchanged; AT-24–28 are short regression checks using the same records.
 

@@ -17,6 +17,8 @@ import { describeError } from '../api/errors';
 import { enumLabel } from '../format';
 import { isTeamAdmin, useSessionStore } from '../store/session';
 import SearchSuggest, { SUGGEST_LIMIT } from '../components/SearchSuggest';
+import CustomerAttachmentsField, { uploadError, uploadedNotice } from '../components/CustomerAttachmentsField';
+import { saveBlob } from '../components/attachments';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+$/;
 const PHONE_PATTERN = /^(?=(?:\D*\d){7,20}\D*$)[0-9+\-() ]+$/;
@@ -125,6 +127,10 @@ export default function CrmPage() {
   const session = useSessionStore();
   // Record history is for the owner and managers (AUD-17); a sales member never calls the audit API.
   const canManage = isTeamAdmin(session.dealerRole);
+  // The customer export and the uploaded ID documents are the owner's alone (CRM-17, CRM-18).
+  const isOwner = session.dealerRole === 'OWNER';
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState('');
   const [rows, setRows] = useState<any[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(0);
@@ -138,7 +144,9 @@ export default function CrmPage() {
   const [drawer, setDrawer] = useState(false);
   const [selected, setSelected] = useState<any>(null);
   const [form, setForm] = useState<CustomerForm>(blankForm());
-  const customerBaseline = useFormBaseline(form);
+  // ID documents picked on the create form; they are uploaded once the customer exists (CRM-18).
+  const [pendingFiles, setPendingFiles] = useState<File[]>([]);
+  const customerBaseline = useFormBaseline({ ...form, pendingFiles: pendingFiles.length });
   const [formError, setFormError] = useState('');
   // Success line after a save: in the drawer while it stays open, on the page once it closes.
   const [saveNotice, setSaveNotice] = useState('');
@@ -255,7 +263,8 @@ export default function CrmPage() {
     setSelected(null);
     const blank = blankForm();
     setForm(blank);
-    customerBaseline.reset(blank);
+    setPendingFiles([]);
+    customerBaseline.reset({ ...blank, pendingFiles: 0 });
     setFormError('');
     setSaveNotice('');
     setValidationErrors({});
@@ -289,7 +298,8 @@ export default function CrmPage() {
       setSelected(r.data);
       const loaded = { name: r.data.name ?? '', email: r.data.email ?? '', phone: r.data.phone ?? '', homeAddress: r.data.homeAddress ?? '', notes: r.data.notes ?? '' };
       setForm(loaded);
-      customerBaseline.reset(loaded);
+      setPendingFiles([]);
+      customerBaseline.reset({ ...loaded, pendingFiles: 0 });
       setDrawer(true);
       loadLinkOptions(seq);
       loadCustomerLeads(id, seq);
@@ -352,6 +362,7 @@ export default function CrmPage() {
         setSaveNotice('Customer saved.');
       } else {
         const created = await customersApi.create(payload);
+        const files = await uploadPending(created.data.id);
         if (linkId !== undefined) {
           try {
             await customersApi.link(created.data.id, linkId);
@@ -360,18 +371,23 @@ export default function CrmPage() {
             await openEdit(created.data.id);
             setEmailWarning(created.data.emailWarning || '');
             setLinkError(`Customer was created, but vehicle linking failed: ${mapLink(e)}`);
+            setFormError(files.failed);
+            if (files.notice) setSaveNotice(files.notice);
             return;
           }
         }
         await reload();
-        if (created.data.emailWarning) {
-          // Keep the drawer open on the new customer so the shared-email warning is seen (CRM-13).
+        if (created.data.emailWarning || files.failed) {
+          // Keep the drawer open on the new customer so the shared-email warning (CRM-13) or the
+          // failed ID upload (CRM-18) is seen; the customer itself is saved either way.
           await openEdit(created.data.id);
-          setEmailWarning(created.data.emailWarning);
+          setEmailWarning(created.data.emailWarning || '');
+          setFormError(files.failed);
         } else {
           setDrawer(false);
+          setPendingFiles([]);
         }
-        setSaveNotice('Customer added.');
+        setSaveNotice(`Customer added.${files.notice ? ` ${files.notice}` : ''}`);
       }
     } catch (e) {
       // VALIDATION carries fieldErrors; show them inline on the field.
@@ -381,6 +397,34 @@ export default function CrmPage() {
       setFormError(mapCustomerWrite(e));
     } finally {
       setSaving(false);
+    }
+  }
+
+  // Uploads the files picked on the create form (CRM-18): the success line and the failure line, each '' when none.
+  async function uploadPending(customerId: number) {
+    let uploaded = 0;
+    const failed: string[] = [];
+    for (const file of pendingFiles) {
+      try { await customersApi.uploadAttachment(customerId, file); uploaded++; }
+      catch (e) { failed.push(`${file.name} (${uploadError(e)})`); }
+    }
+    return {
+      notice: uploaded ? uploadedNotice(uploaded) : '',
+      failed: failed.length ? `Customer was created, but these files were not uploaded: ${failed.join(', ')}. Add them again below.` : '',
+    };
+  }
+
+  async function exportCustomers() {
+    setExporting(true);
+    setExportError('');
+    try {
+      const r = await customersApi.exportCsv();
+      // The server names the file by date too; the browser cannot read that header across origins.
+      saveBlob(r.data, `customers-${new Date().toLocaleDateString('en-CA')}.csv`);
+    } catch (e) {
+      setExportError(describeError(e, 'export customers'));
+    } finally {
+      setExporting(false);
     }
   }
 
@@ -470,8 +514,16 @@ export default function CrmPage() {
             <h1>CRM</h1>
             <span className="muted">Customers and linked vehicles</span>
           </div>
-          <button className="btn btn-primary" onClick={openCreate}>Add customer</button>
+          <div style={{ display: 'flex', gap: 8 }}>
+            {isOwner && (
+              <button className="btn" onClick={() => void exportCustomers()} disabled={exporting}>
+                {exporting ? 'Exporting…' : 'Export CSV'}
+              </button>
+            )}
+            <button className="btn btn-primary" onClick={openCreate}>Add customer</button>
+          </div>
         </div>
+        {exportError && <p className="danger-text">{exportError}</p>}
         <div className="filters">
           <SearchSuggest placeholder="Name / Email / Phone" ariaLabel="Name / Email / Phone" value={filters.q}
             onChange={v => { setFilters(f => ({ ...f, q: v })); setPage(0); }}
@@ -523,6 +575,8 @@ export default function CrmPage() {
               <div className="form-error">{validationErrors.notes || serverErrors.notes}</div>
             )}
           </div>
+          <CustomerAttachmentsField customerId={selected?.id ?? null} isOwner={isOwner}
+            pending={pendingFiles} onPending={setPendingFiles} />
           {!selected && <div className="form-item">
             <label className="form-label" htmlFor="customer-purchased-vehicle">Car(s) purchased</label>
             <select id="customer-purchased-vehicle" className="select" value={linkId ?? ''}

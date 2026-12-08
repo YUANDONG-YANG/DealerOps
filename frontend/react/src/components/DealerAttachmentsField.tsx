@@ -2,18 +2,9 @@ import { useEffect, useState } from 'react';
 import { adminApi, type DealerAttachment } from '../api/admin';
 import { describeError } from '../api/errors';
 import { dateTimeLocal } from '../format';
+import { ATTACHMENT_ACCEPT, attachmentProblem, fileSize, saveBlob } from './attachments';
 
-const ATTACHMENT_ACCEPT = 'application/pdf,image/jpeg,image/png';
 const MAX_MB = 10;
-
-/** A quick check before upload; the server decides by the file's content. */
-function attachmentProblem(file: File): string | null {
-  if (!ATTACHMENT_ACCEPT.split(',').includes(file.type)) return `${file.name}: attach a PDF, JPEG or PNG file.`;
-  if (file.size > MAX_MB * 1024 * 1024) return `${file.name}: a file must be ${MAX_MB} MB or smaller.`;
-  return null;
-}
-
-const size = (bytes: number) => (bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`);
 
 interface Props {
   /** The saved dealership; null while a new one is being created. */
@@ -39,8 +30,8 @@ export default function DealerAttachmentsField({ dealerId, pending, onPending }:
   const pick = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files ?? []);
     e.target.value = '';
-    const problems = files.map(attachmentProblem).filter(Boolean);
-    const ok = files.filter((f) => !attachmentProblem(f));
+    const problems = files.map((f) => attachmentProblem(f, MAX_MB)).filter(Boolean);
+    const ok = files.filter((f) => !attachmentProblem(f, MAX_MB));
     setError(problems.join(' '));
     if (dealerId == null) { onPending([...pending, ...ok]); return; }
     setBusy(true);
@@ -56,10 +47,7 @@ export default function DealerAttachmentsField({ dealerId, pending, onPending }:
   const download = async (item: DealerAttachment) => {
     try {
       const r = await adminApi.attachmentContent(item.dealerId, item.id);
-      const url = URL.createObjectURL(r.data);
-      const a = document.createElement('a');
-      a.href = url; a.download = item.fileName; a.click();
-      URL.revokeObjectURL(url);
+      saveBlob(r.data, item.fileName);
     } catch (reason) { setError(describeError(reason, 'download the file')); }
   };
 
@@ -79,14 +67,14 @@ export default function DealerAttachmentsField({ dealerId, pending, onPending }:
         {items.map((item) => (
           <li key={item.id}>
             <button className="btn-link" onClick={() => void download(item)}>{item.fileName}</button>
-            <span className="muted"> {size(item.sizeBytes)} · {item.uploadedBy} · {dateTimeLocal(item.createdAt)}</span>
+            <span className="muted"> {fileSize(item.sizeBytes)} · {item.uploadedBy} · {dateTimeLocal(item.createdAt)}</span>
             <button className="btn-link danger" onClick={() => void remove(item)}>Delete</button>
           </li>
         ))}
         {pending.map((file, index) => (
           <li key={`${file.name}-${index}`}>
             <span>{file.name}</span>
-            <span className="muted"> {size(file.size)} · uploaded when the dealership is created</span>
+            <span className="muted"> {fileSize(file.size)} · uploaded when the dealership is created</span>
             <button className="btn-link danger" onClick={() => onPending(pending.filter((_, i) => i !== index))}>Remove</button>
           </li>
         ))}
