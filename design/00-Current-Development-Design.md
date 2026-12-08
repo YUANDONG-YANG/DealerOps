@@ -1,51 +1,122 @@
-﻿# Dealer Ops business (minimum)
+# DealerOps business flows
 
-Version v6.0 · 2026-09-21
+Updated: 2026-12-07. Current process overview for all business modules, including December changes. Requirements remain in [21](21-Feature-Extensions.md) and [SCOPE-BASELINE](SCOPE-BASELINE.md); payloads/errors in [14](14-Backend-API-Contract.md); implementation ownership in [DEVELOPMENT-DESIGN](DEVELOPMENT-DESIGN.md).
 
-Scope comes only from [DealerOps-Specification.pdf](../requirements/DealerOps-Specification.pdf). See 07/08/09/11 for technical design.
+## 1. Actors and access
 
-The specification requires three modules to write data for the same dealership: DMS, CRM, and Ad Compliance. This version meets that with one `dealer_core` database; it is not three disconnected systems. Login uses an email, username, or phone plus password; passwords are stored only as BCrypt hashes. The username also keys membership, audit, and JWT relationships, and new accounts must be bound to a dealership by an administrator.
+| Actor | Business access |
+|---|---|
+| Visitor | Public dealer directory, listed vehicles, inquiries and VIN decode |
+| Signed-in unbound account | Approval/no-access flow; authentication alone grants no dealership |
+| Sales | Own dealership operations and community posting; no Team administration or audit history |
+| Manager | Sales operations plus permitted Team administration, audit and read-only shared inventory |
+| Owner | Manager operations plus profile, join approvals, customer export and ID-document list/download/delete |
+| Platform admin | Dealership/account administration, compliance rules, platform audit and community moderation; no private vehicle/customer/ad APIs |
 
-**Authoritative dealer-auth design:** [15-Data-Auth-and-Gateway.md](15-Data-Auth-and-Gateway.md) §8 (email, username, or phone + password; two JWT roles; bind/unbind; landings; env). Classroom demos: [16-Acceptance-and-Test.md](16-Acceptance-and-Test.md) **CL-1** / **CL-2**. Coding entry still [IMPLEMENTATION-BRIEF.md](IMPLEMENTATION-BRIEF.md).
+JWT roles are `Platform.Admin` and `Dealer.User`; `OWNER`, `MANAGER`, `SALES` are membership roles. Core enforces every operation. Ordinary cross-dealership record access returns 404. Shared and public inventory use restricted read models, not tenant switching.
 
-## Screens and roles
+## 2. Identity, dealership and team onboarding
 
-| Screen | Who uses it | What they do |
+1. Sign in through password, Google or Firebase. A new account remains unbound until membership is granted.
+2. Admin creates a dealership. Dealer number, normalized HST number and mailing address are required; entered staff headcount and private notes are optional (DLR-01 through DLR-05). Existing blank registration fields can remain blank on edit, but a populated required field cannot be cleared.
+3. Selected files upload after the dealership is saved (DLR-06); failure does not undo creation. Admin-only files allow PDF/JPEG/PNG by content, at most 10 MB each and 10 active files.
+4. Search matches name or normalized phone, with at least three query digits for phone matching (DLR-07). Entered headcount is separate from the Logins membership count.
+5. Admin binds the first Owner directly. Once an Owner exists, binding follows owner approval; Managers cannot approve join requests.
+6. Team actions follow the hierarchy in 14 section 5.8. Removing access deactivates membership without deleting history; protect the last-owner rule and refresh session access after role/binding changes.
+
+Admin notes and dealer attachments stay private. Registration values may appear in dealership activity; the notes flag is removed there. Owner/public profile DTOs do not become admin registration forms.
+
+## 3. Inventory, photos and vehicle viewing
+
+Create an in-stock vehicle with the required fields. VIN decode prefills but never saves. VIN is unique within a dealership, including retained deleted vehicles. Versioned edits reject stale changes and ask for reload.
+
+The DMS drawer connects photos, work orders, leads, linked customer, ad, sale, payments and permitted audit. Photo enhancement preserves the original. Gallery/cover order is oldest active photo first with an id tie-breaker; absent/failed row images show a neutral placeholder.
+
+| DMS view | Eligibility and data | Actions |
 |---|---|---|
-| Login | Everyone | Email, username, or phone + password sign-in (`/login` only) |
-| Admin | Platform.Admin | Open dealerships; bind/unbind staff. Cannot see any vehicles, customers, or ads. Lands on `/admin` |
-| DMS | Dealer.User | Create, update, and view this dealership’s vehicles; record a sale. Lands on `/dms` when bound |
-| CRM | Dealer.User | Create, update, and view this dealership’s customers; associate this dealership’s vehicles |
-| Ad compliance | Dealer.User | Select a vehicle, write an ad, run the OMVIC checklist + GitHub AI component, export text after a pass |
-| Assistant | Dealer.User | In-store Q&A; calls the same GitHub component; cannot change data |
-| No access | Signed in, unbound | Empty shell with Sign out; no business pages (`/`) |
+| My inventory | Bound members; normal tenant DTO and photos | Existing permitted operations plus View |
+| Other dealerships (DMS-21) | Owner/Manager of an active dealership; other active dealers' non-deleted in-stock and sold vehicles | Search, dealership/status filters, sort, page and View only |
 
-Several staff at one dealership see the same data. Dealership A cannot see dealership B. After opening a dealership, an administrator still cannot see business data.
+Shared results include descriptive fields, VIN, list price, sold date/status, cover and dealer contact details. They exclude costs, source/acquired-from details, sold price, salesperson and buyer identity. Own endpoints still reject other-dealership ids.
 
-## Fields (per the specification; do not add or remove)
+DMS-22 View is a labelled, focused dialog with details and a gallery, thumbnails or No photos; Close, overlay and Escape dismiss it. Shared photos use restricted routes and omit uploader identity. DMS-23 row thumbnails use derived cover ids. Protected images load as blobs through the API client and release object URLs on close/change. Viewing never changes inventory.
 
-DMS required: Make, Model, Year, VIN, Car source (TRADE_IN / AUCTION / PRIVATE_PURCHASE / OTHER), Purchase cost, Date added, Condition (CERTIFIED / AS_IS / UNFIT / IRREPARABLE).  
-Optional: Repair cost, Carfax URL, Sold date, Sold price.  
-VIN is unique within a dealership. After a sale, purchase information cannot be changed. Sold date and sold price must be entered together.
+## 4. Customers, links, export and ID files
 
-CRM required: Name, Email, Phone, Home address. Purchases are selected from this dealership’s DMS; a vehicle can be attached to only one customer.
+Create/edit requires name, email, phone and address, with optional notes. Possible duplicates ask for confirmation rather than imposing uniqueness; an email warning does not mean the save failed. Link only a same-dealership vehicle: one active customer link per vehicle, several vehicles per customer. Linking does not sell. A sold vehicle can be linked, but its established link cannot be removed. Customer deletion is soft and is refused for a buyer of a sold vehicle. Related leads link to their detail or a prefilled new-lead form.
 
-Ads: title, body, type CASH / FINANCE / LEASE, medium ONLINE or RADIO_TV_BILLBOARD.  
-Always check: dealership name and contact details, previous use (when applicable), new/used and year, extended warranty (if any), price, condition.  
-FINANCE additionally checks APR, term, and cash price. RADIO_TV_BILLBOARD is exempt from “shown alongside the interest rate.”  
-LEASE additionally checks the lease statement, lease term, payment, APR, and down payment; if the annual allowance is below 20000 km, excess-kilometre charges are required.
+CRM-17 export is Owner-only and includes all active customers, independent of the visible filter/page. It contains contact fields, notes, active linked vehicles and creation date, uses UTF-8 BOM, CSV quoting and formula-prefix protection, and audits only the count.
 
-After a vehicle price/condition change or an ad-body change, the old check is void. An AI failure must not be shown as a pass. Export to TXT is allowed only after a pass. There is no integration with external listing sites.
+CRM-18 permits customer-editing members to upload ID files. On create, queue files locally, save the customer once, then upload sequentially. Report each failure with filename/reason and retry against the saved id; never recreate the customer to retry a file. Only the Owner lists/downloads/soft-deletes files; other members see the owner-only explanation. Allow JPEG/PNG/PDF by content, 5 MB each, three active documents per customer. Audit ids/type/size, never filenames or bytes.
 
-Every DMS/CRM change records: who, what, and when.
+Limits must hold under concurrent requests. Old list responses must not erase successful uploads or restore deleted files. These requirements need the regression verification in 16; documenting them alone does not establish a fix.
 
-## Acceptance (classroom demonstration is sufficient)
+## 5. Leads and buyer inquiries
 
-1. An administrator opens two dealerships and binds one person to each.
-2. Dealership A records a vehicle, records a customer, and attaches the vehicle to the customer; dealership B cannot see them.
-3. An administrator calling the vehicle API is rejected.
-4. A missing price, or a finance ad missing APR, is blocked.
-5. Real ad text is sent through a real AI call once and missing items can be identified.
-6. After a price change, an old check cannot be used to export.
+Select a customer or create customer and lead in one transaction. An optional vehicle must be same-dealership and in stock for a new opportunity; owner must be an active member. Reject duplicate open customer/vehicle opportunities.
 
-Out of scope: work orders, leads, analytics dashboards, CSV import, buyer site. The assistant only reuses the GitHub component; no separate model layer is written.
+Open stages `NEW`, `CONTACTED`, `QUALIFIED` can change among themselves or close as `WON`/`LOST`. Lost requires a reason. Closed leads accept append-only notes, but stage changes require Reopen. A Won lead associated with a sale to its customer is protected. Overdue means an open lead with follow-up before the server's current date. Winning a lead alone does not sell a vehicle.
+
+Public inquiry rechecks listing eligibility. Core matches the most recently updated active customer by normalized phone AND name, without overwriting saved contacts. It adds a note to an existing open opportunity or creates a New lead due today with the message and a buyer-inquiry notification. These writes use actor `buyer-site`; visitors never receive private CRM data. Exact transaction and rate limits are in 14 section 12a.
+
+## 6. Reconditioning, sale and payments
+
+```mermaid
+flowchart LR
+  I[In-stock vehicle] --> W[Open / In-progress work]
+  W --> D[Done: cost and note]
+  W --> C[Cancelled]
+  D --> R[Repair cost updated atomically]
+  R --> S[Sell: no open work orders]
+  C --> S
+  I --> S
+  S --> P[Record payments / print bill of sale]
+```
+
+`OPEN` work orders may become `IN_PROGRESS`, `DONE` or `CANCELLED`; `IN_PROGRESS` may become Done/Cancelled. Final orders cannot change. Completion requires a nonnegative two-decimal cost and note, and increments repair cost exactly once in the same transaction. Sold vehicles cannot receive new/changed work orders.
+
+Sell is a command with version, date, positive price and the buyer/sales fields specified in 14 section 4.5. Open work blocks it. Core owns related customer/lead effects; the client must not recreate the transaction as separate writes. Sold purchase fields lock, and another sell/delete is rejected.
+
+Payments record money received, not a payment-provider charge. Sales can record payments but cannot read the full ledger or delete entries; Owner/Manager rights follow 14 section 4.3c. Bill of sale is a printable record, not sales-order processing.
+
+## 7. Ads, custom rules, publication and sharing
+
+```mermaid
+flowchart LR
+  D[Save draft] --> R[Built-in and custom rules]
+  R -->|Block| B[Blocked; no AI call]
+  R -->|No block| A[AI review]
+  A --> C[Persist result and versions]
+  C -->|Current Passed result| E[Ready / TXT export]
+  E --> G[Check public listing eligibility]
+  G --> S[Share link / caption / photo]
+  D -->|Content changes| T[Prior check stale]
+```
+
+AI failure never becomes Passed. Content, relevant vehicle/dealer fields and rule revisions invalidate prior results as defined in 14. Ready/export/public listing/share recheck eligibility server-side. Compliance is not legal approval.
+
+AD-18 lets Admin add/edit/disable/delete literal phrase rules. `MUST_CONTAIN` requires one phrase in title/body; `MUST_NOT_CONTAIN` requires none. Matching ignores case, treats symbols literally, and applies to every ad type or one selected type. BLOCK skips AI; REVIEW retains review semantics. Rule mutations stale earlier checks platform-wide. Built-in rules cannot be deleted; no executable or AI-authored rules are introduced.
+
+SHOP-06 through SHOP-10 add public vehicle detail and encoded Open Graph share pages. Facebook opens its sharer; supported mobile browsers share files; desktop Instagram copies caption/downloads photo. The user completes posting; the app does not claim external publishing success. The share caption/structured vehicle projection omits price, VIN, costs and customer data; public ad content follows its own contract. Unlisted vehicles have no share action and fail server eligibility checks.
+
+## 8. Community
+
+COMM-01 through COMM-12 define a platform-wide polling forum. Bound dealership roles read/post; Admin reads, creates channels and moderates but cannot post. General/admin-created channels are free text; Market talk and Tips and tools require fixed topics. A topic filter also presets the composer.
+
+Messages are trimmed text of 1-2000 characters with author/dealer/role snapshots. Replies stay one level below the top-level message; replying to a reply records the answered author's name. Missing/deleted parents are rejected. Author/Admin soft deletion hides the message, and parent deletion hides its thread.
+
+AI checks community rules before save. Violations return a body-field error and store nothing. Unavailable AI allows posting for human moderation, unlike the ad-check failure policy. Bodies never enter audit/log summaries.
+
+Load the latest 100 top-level messages and their replies, then poll for new messages/replies every ten seconds. Reset cursor/state on channel/topic changes; ignore stale responses. Editing, reports, suspension and recorded terms acceptance remain deferred. Local demo acceptance does not close the client's December 2 questions.
+
+## 9. Reports, audit and assistant
+
+Dashboard/Sales report reuse vehicle sales, lead funnel and work-order settlement APIs. Sales periods filter vehicle sales; current funnel is a snapshot. Won rate is Won / (Won + Lost), zero without closed leads. Lead history and completed workshop costs are separate measures. Payments are not added again to sold revenue.
+
+Record history and Team activity are Owner/Manager reads; Admin audit is separate. Audit commits with writes and survives soft deletion. Operational logs contain ids/field names, not personal values or secrets.
+
+The floating assistant retrieves authorized resources and links to ordinary pages without mutating records. Failed AI summaries preserve available retrieval cards and show the unavailable-summary state.
+
+## 10. Acceptance and change control
+
+Verify normal flow, denied role, wrong tenant, validation, stale version, related-record effects and recovery after partial failure. [December coverage](21-Feature-Extensions.md#12-december-2026-design-coverage) maps all additions to sources and acceptance. Follow [16](16-Acceptance-and-Test.md) and repository Playwright/build requirements. Preserve separate implemented, verified and client-accepted statuses.

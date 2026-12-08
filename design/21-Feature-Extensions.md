@@ -1,10 +1,10 @@
 # Feature extensions after the v6 baseline
 
-Version v1.5 · 2026-12-02 · Status: **implementation code complete**; Robin confirmed the implementation on 2026-10-23 and accepted the §10 demo locally on 2026-12-02; client acceptance not yet obtained (§9 added 2026-10-21; §10 social share and community added 2026-12-02 as a demo for client review)
+Updated: 2026-12-07. Canonical extension requirements. Implementation, local verification and client acceptance are separate statuses; see the source decisions and section 12.
 
-## Development phase: no test authoring
+## Development and verification
 
-**Development is not complete. Do not write TEST code until the user confirms feature development is complete and explicitly authorizes test work.** The acceptance cases below are manual checks, not test tasks.
+Follow [AGENTS.md](../AGENTS.md): changed features include API/UI Playwright coverage, affected builds and focused e2e checks. Acceptance scenarios below define behavior; recorded implementation status does not mean every scenario or client acceptance has passed.
 
 ## 0. Source and ground rules
 
@@ -13,10 +13,10 @@ Source: the client notes in `requirements/iteration-1/Dos Car dealership2.docx` 
 Ground rules for every item:
 
 - **Add, do not rewrite.** The active stack is .NET 10 / ASP.NET Core, React 19 + TypeScript + Vite, one MySQL database, and Gateway-only browser traffic. The old Java/Vue wording is historical. The client notes' Firebase **database** stack is not adopted — MySQL stays the only application database — but Firebase **Auth** landed on 2026-10-16 as a third sign-in path; see SCOPE-BASELINE erratum 9.
-- Every new table carries `dealer_id` and uses the existing tenant filter (`TenantOwned`, `TenantGuard.requireDealerUser()`); another dealership's id is **404**, as for vehicles and customers.
+- Every new table carries `dealer_id` and uses the existing tenant filter (`ITenantOwned`, `TenantGuard.RequireDealerUser()`); another dealership's id is **404**, as for vehicles and customers.
 - Every new business write is audited in the same transaction through `AuditService`.
-- New migrations follow the naming rule in `CLAUDE.md` (`V{YYYYMMDD}_{n}__{action}.sql`); never edit an applied migration.
-- New external URLs and keys are configuration (`application.yml` placeholders + `dealer-platform/env.example` + `deploy/terraform`), never literals in code.
+- Active .NET schema changes update `AppDbContext` and the existing idempotent startup schema updates in `Program.cs`. Fresh and existing databases must agree; retired Java Flyway files remain unchanged.
+- New external URLs and keys are configuration (existing .NET configuration + `dealer-platform/env.example` + deployment configuration), never literals in code.
 - When an item is implemented, the same change updates [14-Backend-API-Contract.md](14-Backend-API-Contract.md), `dealer-platform/openapi.yaml`, [13-Frontend-Engineering.md](13-Frontend-Engineering.md) §2, and [16-Acceptance-and-Test.md](16-Acceptance-and-Test.md).
 
 ## 1. Decisions and order
@@ -73,7 +73,7 @@ A lead is one sales opportunity: a customer interested in (optionally) one vehic
 
 `WON` does not sell the vehicle. The sale stays the existing DMS sell action, and the customer link stays the existing CRM link.
 
-### Data (`V20261008_1__add_sales_leads.sql`, or the date the script is actually added)
+### Data (logical schema; active definitions in AppDbContext and Program.cs)
 
 The tables are `sales_lead` and `sales_lead_note` because `LEAD` is a reserved word in MySQL 8.
 
@@ -123,7 +123,7 @@ Lead history is readable with `GET /api/v1/audit?entityType=LEAD&entityId=`.
 
 `GET /api/v1/leads/report/funnel` returns all five lead stages (including zero counts), `totalLeads`, `openLeads`, and `wonRatePercent`. Stage share uses all current dealership leads; won rate uses closed leads only (`WON / (WON + LOST)`), so open leads do not count as losses. The same page shows the vehicle sales summary from `GET /api/v1/vehicles/report/sales`, with a period selector (Today, This week, This month, This year) for that period's sales and a per-salesperson table (14 §4.3b). The lead funnel itself is a current snapshot, not a date-range report.
 
-Backend placement: new package `com.dealerops.core.lead` following the `customer` package layout (controller, service, entity, repository, dto). Reuse `CustomerService` to create the customer and `MembershipRepository` to validate the owner; do not duplicate customer validation.
+Backend owner: `backend/dotnet/DealerOps.Core/Lead/LeadService.cs`, using the existing customer service and membership data in `AppDbContext`. Reuse customer validation and preserve the composed transaction.
 
 ### UI
 
@@ -149,7 +149,7 @@ A work order is one reconditioning task on one in-stock vehicle. It is not a ser
 
 The vehicle keeps its two states (`IN_STOCK`, `SOLD`); no `PREPARING` or `ARCHIVED` state is added.
 
-### Data (`V20261008_2__add_work_orders.sql`, or the date the script is actually added)
+### Data (logical schema; active definitions in AppDbContext and Program.cs)
 
 ```sql
 CREATE TABLE work_order (
@@ -180,7 +180,7 @@ CREATE TABLE work_order (
 | `POST /api/v1/vehicles/{id}/work-orders` | `task, assigneeUsername?, dueOn?` | 201 |
 | `PATCH /api/v1/work-orders/{id}` | full editable state: `status, task, assigneeUsername, dueOn, cost, completionNote, version` (`cost` and `completionNote` read only for `DONE`) | 200; final → **409** `WORK_ORDER_CLOSED` (new code) |
 
-Backend placement: new package `com.dealerops.core.workorder`. The `DONE` path calls `VehicleService` to change `repairCost` so the sold lock and the vehicle audit stay in one place; the sell path in `VehicleService` checks open work orders.
+Backend owner: `backend/dotnet/DealerOps.Core/WorkOrder/WorkOrderService.cs`. The `DONE` path calls `VehicleService` to change `repairCost` so the sold lock and the vehicle audit stay in one place; the sell path in `VehicleService` checks open work orders.
 
 ### UI
 
@@ -465,3 +465,35 @@ Source: `requirements/iteration-3/CR-Shared-Inventory-and-Customer-Files-2026-12
 ### Data
 
 `customer_attachment` (CRM-18), created idempotently at Core startup like the other added tables: `id`, `dealer_id` (FK `dealer`), `customer_id` (FK `customer`), `file_name` (255), `content_type` (`application/pdf`, `image/jpeg` or `image/png`), `size_bytes`, `data` (`MEDIUMBLOB`), `uploaded_by`, `created_at`, `deleted_at` (soft delete), with the index `idx_customer_attachment_customer (dealer_id, customer_id)`. Rows are tenant-filtered like `customer`. The seed loader's `--reset` deletes them before `customer`.
+
+## 12. December 2026 design coverage
+
+This index covers all December additions recorded in the repository through 2026-12-07, including post-demo refinements. It preserves the source decisions rather than approving deferred features. [Business flows](00-Current-Development-Design.md) explain user sequences; [development design](DEVELOPMENT-DESIGN.md) identifies owners/transactions; [frontend design](13-Frontend-Engineering.md) defines request and recovery states.
+
+| Source / requirement | Business design | Development/API design | Acceptance and status |
+|---|---|---|---|
+| [December 2 share request](../requirements/iteration-3/CR-Community-and-Social-Share-2026-12-02.md), SHOP-06 through SHOP-10 | 00 section 7; 21 sections 9-10: eligible vehicle, public detail/preview, caption/photo handoff | 14 sections 4.9, 12a; `VehicleShareService`, `BuyerSiteService`, Shop/DMS share controls | EXT-20/21; demo accepted locally, client questions remain open |
+| Same source, COMM-01 through COMM-09 | 00 section 8; 21 section 10: forum roles, channels, posting, deletion, audit, rules | 14 section 12b; 15 section 2.6; `CommunityService` and `CommunityPage` | EXT-22; editing/reporting/suspension/recorded terms acceptance remain deferred |
+| December 2 review refinements, COMM-10 and COMM-11 | 00 section 8; 21 section 10: required topics, filter/preset, flat reply threads | 14 section 12b; channel/topic cursor reset, parent validation, reply snapshots | API/UI community specs; demo acceptance is not client sign-off |
+| Robin's December 2 addition, COMM-12 | 21 section 10: AI refusal before save, allow on unavailable service | 14 internal community-check and section 12b; existing AI client, field-error mapping, no message body in logs | Community AI acceptance; real-provider cases use the suite's serial project |
+| [December 7 admin request](../requirements/iteration-3/CR-Admin-Dealer-Profile-Search-Rules-2026-12-07.md), DLR-01 through DLR-05 | 00 section 2; 21 section 7.1: registration, staff headcount, private notes | 14 sections 3.1-3.4; dealer service/DTOs, uniqueness and normalization, legacy nulls, audit redaction | Admin-dealer-profile API/admin-dealers UI specs; Q1-Q7 ruled, including the refined activity-log visibility |
+| Same source, DLR-06 | 00 section 2; 21 section 7.1: admin-only files after parent create | 14 section 3.4b; dealer attachment service/component and shared content detector | File content, limits, wrong role/dealer, download/delete and partial failure |
+| Same source, DLR-07 | 00 section 2; 21 section 7.1: one name/phone search | 14 section 3.1; digit-normalized phone matching with at least three query digits | Formatted/unformatted phone, short query, name and paging cases |
+| Same source, AD-18 | 00 section 7; 21 section 7.1: admin phrase-rule lifecycle | 14 section 3.9 and sections 7-8; custom findings after built-in rules; global stale checks | API/UI custom-rule platform specs, including stale Ready/export; no AI-defined rules |
+| [December 7 inventory/customer request](../requirements/iteration-3/CR-Shared-Inventory-and-Customer-Files-2026-12-07.md), DMS-21 | 00 section 3; 21 section 11: Owner/Manager read-only other inventory | 14 section 4.3d; 15 section 2.7; shared service/DTO and tab | INV-01 through INV-03; inactive caller/target and restricted fields |
+| Same source, DMS-22 | 00 section 3; 21 section 11: own/shared read-only detail gallery | 14 section 4.3d; separate photo routes, parent checks, blob lifecycle | INV-04; own/shared field sets, gallery, dismissal and wrong-photo ids |
+| Same source, DMS-23 | 00 section 3; 21 section 11: row image/placeholder | Derived page-level cover ids, oldest active photo, own/shared clients | INV-05; absent/deleted/failed photos and stable cover order |
+| Same source, CRM-17 | 00 section 4; 21 section 11: Owner downloads all active customers | 14 section 5.2b; CSV escaping/BOM/formula protection, count-only audit | CUS-01; API/UI export specs and role denial |
+| Same source, CRM-18 | 00 section 4; 21 section 11: member upload, Owner read/delete | 14 section 5.4b; customer attachment service, parent-row serialization, async UI invalidation | CUS-02/03 plus CUS-04/05 in 16; limits, partial failure, concurrent uploads and delayed lists |
+
+### Cross-module acceptance boundaries
+
+- A custom rule mutation invalidates a previously Passed ad, affecting Ready/export and public/share eligibility; verify the dependent operations, not only rule CRUD.
+- Shared inventory does not change own-inventory permissions, customer privacy or public listing eligibility. Test those independently.
+- Parent creation and multipart uploads are separate requests. A failed file preserves the saved dealer/customer and must not encourage duplicate parent creation.
+- Customer-ID and dealer-attachment policies differ in roles, limits and audit metadata. Reusing content detection does not merge those policies.
+- Community AI outage permits moderation fallback; advertising AI outage never permits a pass. Verify both outcomes explicitly.
+
+### Verification status
+
+Source change requests record implementation/local review status. This documentation update adds no claim of a new cloud deployment or client acceptance. The customer-file race/limit findings require the focused regression cases in 16; assess current code and test evidence before closing them.

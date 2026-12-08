@@ -1,21 +1,14 @@
 # 16 · Acceptance and test design
 
-## Development phase: no test authoring
+## Verification policy
 
-**Development is not complete. Do not write TEST code until the user confirms feature development is complete and explicitly authorizes test work.**
-
-- Do not create, expand, modify, or refactor unit, integration, or end-to-end tests, empty test skeletons, assertions, test fixtures, mocks, or test-only helpers/configuration. This includes fixes made only to get existing tests to compile or pass.
-- Requests to review requirements, inspect code, fix features, build, commit, or push do not authorize test authoring. Do not infer development completion from a successful build or existing coverage.
-- Use source review, compilation/builds, and manual feature checks as appropriate. Running existing tests does not authorize editing them; obey any separate restriction on running tests. Report test failures without changing test code during development.
-- Test-writing instructions elsewhere in this document or linked plans are deferred, including empty-class and sprint-based test tasks. Keep existing tests; do not delete or disable them to bypass failures.
-- This is a student capstone: implement only required behavior and avoid unnecessary complexity.
-
+Follow [AGENTS.md](../AGENTS.md): feature changes include matching API/UI Playwright coverage, affected builds and focused manual checks on the private e2e stack. Documentation-only changes require consistency/link checks. Do not add separate .NET/React unit or integration projects unless requested. Never weaken acceptance to make failing code pass.
 
 - Status: **current (v6 acceptance)**
 - **Conflict order (do not reverse):** course PPT hard items > spec PDF fields and enums > [IMPLEMENTATION-BRIEF.md](IMPLEMENTATION-BRIEF.md) / [00-Current-Development-Design.md](00-Current-Development-Design.md) > [15-Data-Auth-and-Gateway.md](15-Data-Auth-and-Gateway.md) / [14-Backend-API-Contract.md](14-Backend-API-Contract.md) / [13-Frontend-Engineering.md](13-Frontend-Engineering.md) > **this document**
 - This document is **use cases and live scripts**. **It does not change the contract**: paths, HTTP, error codes, five states, tenant, and fields follow 14 / 15 / the spec; routes and English copy follow 13. On contradiction, decide in the order above; do not invent new DTOs / routes / error codes here.
-- Extension scenarios are documented in [21-Feature-Extensions.md](21-Feature-Extensions.md) EXT-01–EXT-22: VIN decode, leads, work orders, email/phone registration and sign-in, and Image Studio, plus listing details, payments and bill of sale, reports and dashboard, the buyer site, membership roles, audit and sales-restriction scenarios (EXT-11–EXT-19 in design/21), and vehicle sharing and the dealer community (EXT-20–EXT-22 in design/21 §10). These are manual acceptance scripts, not authorization to write test code.
-- Out of scope: tickets, consumer buyer site, standalone Audit page, KPI, CSV import, and forgot password. The assistant only reuses the GitHub component and is read-only.
+- Extension scenarios are documented in [21-Feature-Extensions.md](21-Feature-Extensions.md) EXT-01–EXT-22: VIN decode, leads, work orders, email/phone registration and sign-in, and Image Studio, plus listing details, payments and bill of sale, reports and dashboard, the buyer site, membership roles, audit and sales-restriction scenarios (EXT-11–EXT-19 in design/21), and vehicle sharing and the dealer community (EXT-20–EXT-22 in design/21 §10). These scenarios also guide the matching Playwright coverage required by repository instructions.
+- Out of scope: tickets, standalone Audit page, CSV import, payment-provider integration and automatic social posting. Buyer-site and dashboard behavior follow the approved extensions. The assistant only reuses the GitHub component and is read-only.
 - **Local-only cannot pass Sprint 2 / Sprint 3 (Review 2 / Review 3) acceptance.** Sprint 1 may explain architecture and four-repo builds on a local machine; S2/S3 must be a **cloud demo** (password sign-in → Gateway → business → real AI on Azure). See section 5.
 
 Numbering: classroom scripts `CL-*`, backend `BE-*` (may serve as [11](11-Requirements-Governance-and-Agile.md) **NN-19** key test table), frontend `FE-*`. Total **26** use cases + 6 classroom scripts (the scripts are not counted in the 26).
@@ -223,12 +216,31 @@ CUS-01–CUS-03 (CRM-17 customer export, CRM-18 customer ID documents) come from
 | **CRM-18 / CUS-02** Customer ID documents | A Sales member adds a customer with an ID image in **ID documents**; the Sales member reopens the customer and calls the list, download and delete routes; the Owner opens the customer, downloads the file and deletes it | The file uploads after the customer is saved and the page says `Customer added. 1 file uploaded.`; the Sales member sees `Only the owner can view uploaded ID documents.` and no list, and the API answers 403; the Owner sees the file, downloads the same bytes and deletes it; the `CUSTOMER_ATTACHMENT` / `CREATE` and `DELETE` audit rows carry `{ customerId, attachmentId, contentType, sizeBytes }` and no file name; another dealership's or a deleted customer → 404. Automated in `playwright/tests/api/customer-attachments.spec.ts` and `playwright/tests/ui/crm-attachments.spec.ts` ([21](21-Feature-Extensions.md) §11) |
 | **CRM-18 / CUS-03** ID document limits | Upload a 6 MB file, a text file named `.png` and a fourth file to one customer | Each → 400 `VALIDATION` with a `file` field error; the form refuses a wrong type or a file over 5 MB before upload. Automated in the same specs |
 
+
+### December regression and integration acceptance
+
+The complete December scope is indexed in [21 section 12](21-Feature-Extensions.md#12-december-2026-design-coverage); business flows are in [00](00-Current-Development-Design.md). The cases below supplement existing acceptance, without claiming a new passing run.
+
+| Case | Steps | Required result / existing suite |
+|---|---|---|
+| CRM-18 / CUS-04 concurrent file limit | Start with two active IDs; send two valid uploads concurrently, then list as Owner | Exactly one 201 and one 400 VALIDATION on `file`; three active files and only the successful CREATE audit. Regression belongs to `playwright/tests/api/customer-attachments.spec.ts` (existing title uses CUS-03) |
+| CRM-18 / CUS-05 delayed list and selection | Hold the initial attachment response, finish an upload, then release the old response; repeat while changing selected customer | Successful upload remains listed; previous-customer results and notices never appear for the new customer. `playwright/tests/ui/crm-attachments.spec.ts` (existing titles use CUS-02) |
+| CRM-18 partial create failure | Save a new customer with valid and rejected files; retry a failed file after correcting it | One customer remains saved, successes stay stored, each failure is named; retry does not recreate the customer |
+| DLR-01 through DLR-07 | Create with registration values, edit a legacy blank record, upload files, search formatted phone and inspect Owner/public responses | Required/normalization/uniqueness rules, entered headcount vs Logins, parent persistence after failed upload, admin-only notes/files and phone matching are preserved; admin-dealer-profile/admin-dealers suites |
+| AD-18 dependent operations | Pass an ad, then add/edit/disable/delete a custom rule and try Ready/export/public eligibility again | Old checks are stale; rule scope and BLOCK/REVIEW apply on recheck. Custom-rule platform specs run after ordinary tests |
+| SHOP-06 through SHOP-10 | Open eligible detail/share pages, exercise available handoff, then make the vehicle ineligible | Encoded preview and correct page link; no private vehicle fields; no automatic external-post claim; ineligible routes refuse as contracted. Existing vehicle-share API and DMS-share UI specs |
+| COMM-10/11 | Filter topics, reply to parent and reply, delete parent, change channels with a response in flight | Required topics and thread identity preserved; deleted thread absent on reload; stale response cannot populate another channel |
+| COMM-12 | Submit prohibited content, then exercise provider-unavailable fallback | Violation stores/audits nothing; outage permits posting for moderation. Separately verify ad-check outage cannot pass. Real-provider community cases run in serial project |
+| DMS-21 through DMS-23 | Compare own/shared detail and photos as Owner/Manager/Sales; deactivate target/caller; delete cover photo | Guards, restricted DTOs, own-route 404, gallery ordering and fallback agree; existing shared-inventory/photo/cover API and DMS UI suites |
+
+Do not equate source coverage with execution evidence. Report commands, pass/fail/skip counts, runtime blockers and whether cloud/client acceptance was performed.
+
 ---
 
 ## 6. Explicitly out of scope (anti-regression)
 
 - Do not restore social-provider authentication beyond Google and Firebase, tickets, CSRF sessions, Service Bus, a second database, or a dealership switcher. Buyer `/public/**` routes exist only as design/14 §12a; leads exist only in the design/21 form, with buyer-site inquiries filed as `NEW` leads (SHOP-04).
-- This document does not add test-code files; the implementation group may land `BE-*` as JUnit / a frontend manual list, using codes from 14.
+- Implement acceptance coverage in the existing Playwright API/UI suites; do not create legacy JUnit projects. Exact API behavior follows 14.
 - Retired `01`–`06` (including old archived `06-Delivery-and-Test-Plan.md` under [archive/](archive/)) are not current acceptance.
 
 ---

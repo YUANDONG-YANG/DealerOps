@@ -1,11 +1,11 @@
 # Frontend engineering (file split for coding)
 
-- Status: **current (v6 frontend engineering)**
-- Authority on conflict: **course PPT > spec fields > IMPLEMENTATION-BRIEF / 00 > 15 (data/tenant/gateway) / 14 (HTTP JSON) / this document (frontend engineering) > 12**
+- Status: **current React frontend engineering; updated 2026-12-07**
+- Authority: approved scope amendments and 21 own behavior; 14/OpenAPI own HTTP; 15 owns identity/tenancy; this document owns React implementation. See [design guide](README.md).
 - This document covers only: **routes, guards, sign-in, page↔API mapping, component split, empty/error states, English copy**. **Fields, enums, and DTOs follow the handbook / 14**; this document does not define extra columns
-- Out of scope: buyer/OEM/tickets/leads/KPI home/self-registration/forgot-password/standalone Audit page; do not change the backend contract, SQL, or `01`–`06`
+- Out of scope: OEM, tickets, CSV import, standalone Audit page, automatic social publishing and realtime community transport. Existing extensions and December requirements are in 21.
 
-Coding repo: `frontend/react`. Browser HTTP **hits Gateway only**. UI is English. Copy fields and enums from handbook section 3; this document does not rewrite them. Any remaining Vue file names below are historical and must be mapped to the React source tree.
+Coding repo: `frontend/react`. Browser HTTP **hits Gateway only**. UI is English. Copy fields and enums from handbook section 3; this document does not rewrite them. Use the existing React source tree and API clients; do not create a parallel page implementation.
 
 ---
 
@@ -13,44 +13,24 @@ Coding repo: `frontend/react`. Browser HTTP **hits Gateway only**. UI is English
 
 Stack: **React 19 + TypeScript + Vite + React Router + Zustand**. Vue is deprecated. No third-party identity SDK beyond the Google / Firebase sign-in in §4. HTTP uses axios. No Next.js, no chart library, no generic CRUD generator.
 
-Layout:
+Layout (existing owners, not a scaffolding task):
 
-```
-frontend/react/
-  .env.example          # VITE_GATEWAY_URL only
-  src/
-    main.ts
-    App.tsx
-    router.tsx
-    auth/login.ts       # email/username/phone + password login + sessionStorage token
-    api/http.ts         # VITE_GATEWAY_URL only, Bearer
-    api/me.ts
-    api/admin.ts
-    api/vehicles.ts
-    api/customers.ts
-    api/listings.ts
-    api/audit.ts
-    api/assistant.ts
-    stores/session.ts   # account, role, dealer display name
-    layouts/AppLayout.tsx
-    components/
-      AppMenu.tsx
-      DataTable.tsx
-      FormDrawer.tsx
-      ConfirmDialog.tsx
-      PageState.tsx
-      AdWorkspace.tsx   # form left, results right
-      AssistantCard.tsx
-    views/
-      LoginView.tsx
-      AdminView.tsx
-      DmsView.tsx
-      CrmView.tsx
-      AdsView.tsx
-      AssistantView.tsx
+```text
+frontend/react/src/
+  main.tsx
+  App.tsx
+  router.tsx
+  auth/                 # password, Google and Firebase sign-in integration
+  api/                  # configured Gateway HTTP clients
+  store/session.ts      # account and membership access
+  layouts/AppLayout.tsx
+  components/           # shared controls and module-specific views
+  pages/                # DmsPage, CrmPage, LeadsPage, AdsPage, AdminPage,
+                        # TeamPage, ShopPage, CommunityPage, DashboardPage,
+                        # SalesFunnelPage, BillOfSalePage and account pages
 ```
 
-Do not add "ticket/lead/dashboard/AuditView" splits. Keep `stores` for session only; list state can live in each View.
+Keep session state in the existing store and form/list state local to its page. Use [DEVELOPMENT-DESIGN](DEVELOPMENT-DESIGN.md) section 2 to find the owning service/client before adding code.
 
 ---
 
@@ -60,23 +40,23 @@ Handbook page names: Login / Admin / DMS / CRM / Ad compliance / Assistant, plus
 
 | path | name | component | `meta` | post-login landing |
 |---|---|---|---|---|
-| `/` | `home` | `LandingView` | `public: true` | Public landing page for signed-out visitors |
-| `/login` | `login` | `LoginView` | `public: true` | — |
-| `/register` | `register` | `RegisterView` | `public: true` | Self sign-up; signed-in users are redirected as on `/login` |
+| `/` | `home` | `LandingPage` | `public: true` | Public landing page for signed-out visitors |
+| `/login` | `login` | `LoginPage` | `public: true` | — |
+| `/register` | `register` | `RegisterPage` | `public: true` | Self sign-up; signed-in users are redirected as on `/login` |
 | `/shop`, `/shop/:dealer` | `shop` | `ShopPage` | `public: true` | Buyer site (design/21 SHOP-01–05): **Shop vehicles** dealership directory of logo cards with address, phone, email, and in-stock and sold counts, filtered client-side by a **Search by dealership name or city** box (name or address), linking to `/shop/{slug}`, then one dealership's listed vehicles under a **Vehicles listed** count, with a **← Back to dealerships** button and a client-side **Search by make, model or year** box (every word must match year, make or model); a numeric id link (Dashboard **Open buyer site**, the ad page) is replaced by the slug once the inventory loads with **Ask about this vehicle** (inquiry drawer; the message box shows `{n} of 1000 characters left` once 50 or fewer remain). Ad text highlights prices; phone numbers are `sms:` links and e-mail addresses are `mailto:` links prefilled with the ad's vehicle. Calls only `/api/v1/public/**` through `api/buyerSite.ts`, without a token |
 | `/shop/:dealer/vehicles/:vehicleId` | `shop-vehicle` | `ShopPage` | `public: true` | Public vehicle page (design/21 SHOP-06), the target of shared links: one listed vehicle with heading `{year} {make} {model}`, its photo, the public card fields, the dealership contact card, the inquiry form for that vehicle, and **← All vehicles from {legalName}** back to `/shop/{slug}`. A vehicle not in the inventory shows `This vehicle is no longer listed.` with the same link. Each vehicle card on `/shop/:dealer` links to it with **View details**. Reads the same public inventory through `api/buyerSite.ts` |
 | `/disclaimer` | `disclaimer` | `DisclaimerPage` | `public: true` | Full disclaimer (AD-14); the ad result panel shows the same text in a right-side drawer; linked from the landing page, the buyer site and the bill of sale |
-| `/admin` | `admin` | `AdminView` | `roles: ['Platform.Admin']` | Admin default page |
+| `/admin` | `admin` | `AdminPage` | `roles: ['Platform.Admin']` | Admin default page |
 | `/dashboard` | `dashboard` | `DashboardPage` | `roles: ['Dealer.User']` | first menu item **Dashboard** (DASH-01): inventory, sales, lead and workshop KPIs from the report endpoints, plus **Open buyer site**. The sales section uses the same **Sales period** selector as the sales report (Today, This week, This month, This year). Not the post-login page, which stays `/dms` |
-| `/dms` | `dms` | `DmsView` | `roles: ['Dealer.User']` | dealership member default page |
+| `/dms` | `dms` | `DmsPage` | `roles: ['Dealer.User']` | dealership member default page |
 | `/dms/:vehicleId/bill-of-sale` | `bill-of-sale` | `BillOfSalePage` | `roles: ['Dealer.User']` | Printable bill of sale of a sold vehicle (SALE-01), opened from the drawer; `Print` uses `window.print()` and the print stylesheet hides the app chrome |
-| `/crm` | `crm` | `CrmView` | `roles: ['Dealer.User']` | — |
-| `/leads` | `leads` | `LeadsView` | `roles: ['Dealer.User']` | menu item **Leads** after CRM |
-| `/reports/sales-funnel` | `sales-funnel` | `SalesFunnelView` | `roles: ['Dealer.User']` | menu item **Sales report** after Leads. Vehicle sales for a **Sales period** (Today, This week, This month, This year) with a per-salesperson table, the current lead-stage snapshot (CRM-15), monthly **Stage history** (CRM-16), and **Workshop settlement** by month and assignee (WO-08) |
-| `/ads` | `ads` | `AdsView` | `roles: ['Dealer.User']` | page title **Ad compliance** |
-| `/team` | `team` | `TeamView` | `roles: ['Dealer.User']`, `isTeamAdmin(dealerRole)` | Owners and managers only (design/21 AUTH-27); sales members are redirected to `/dms`. The owner sees Join requests, Members, Dealership profile and Activity; a manager sees Members and Activity. The owner's Join requests tab (`GET /dealer/notifications?includeResolved=true`) approves or rejects pending requests; resolved rows show the outcome, who settled it, and when. A `Members` tab lists current members with their dealership role and how each account was created, with **Remove** on every row the signed-in member may act on: an owner acts on every member below owner, a manager only on sales rows, and nobody on the owner row; a `Dealership profile` tab edits the legal name and contact details (14 §5.8); an `Activity` tab shows the dealership audit log (`GET /dealer/audit`, newest first) in `AuditLogPanel` (including the Source IP and Location columns), whose filters follow the column order: labeled `From date` / `To date` pickers, actor (partial match), action, record type, then `Search changes` free text (CR T2–T5). One table per view, 12 §1 |
+| `/crm` | `crm` | `CrmPage` | `roles: ['Dealer.User']` | — |
+| `/leads` | `leads` | `LeadsPage` | `roles: ['Dealer.User']` | menu item **Leads** after CRM |
+| `/reports/sales-funnel` | `sales-funnel` | `SalesFunnelPage` | `roles: ['Dealer.User']` | menu item **Sales report** after Leads. Vehicle sales for a **Sales period** (Today, This week, This month, This year) with a per-salesperson table, the current lead-stage snapshot (CRM-15), monthly **Stage history** (CRM-16), and **Workshop settlement** by month and assignee (WO-08) |
+| `/ads` | `ads` | `AdsPage` | `roles: ['Dealer.User']` | page title **Ad compliance** |
+| `/team` | `team` | `TeamPage` | `roles: ['Dealer.User']`, `isTeamAdmin(dealerRole)` | Owners and managers only (design/21 AUTH-27); sales members are redirected to `/dms`. The owner sees Join requests, Members, Dealership profile and Activity; a manager sees Members and Activity. The owner's Join requests tab (`GET /dealer/notifications?includeResolved=true`) approves or rejects pending requests; resolved rows show the outcome, who settled it, and when. A `Members` tab lists current members with their dealership role and how each account was created, with **Remove** on every row the signed-in member may act on: an owner acts on every member below owner, a manager only on sales rows, and nobody on the owner row; a `Dealership profile` tab edits the legal name and contact details (14 §5.8); an `Activity` tab shows the dealership audit log (`GET /dealer/audit`, newest first) in `AuditLogPanel` (including the Source IP and Location columns), whose filters follow the column order: labeled `From date` / `To date` pickers, actor (partial match), action, record type, then `Search changes` free text (CR T2–T5). One table per view, 12 §1 |
 | `/community` | `community` | `CommunityPage` | signed-in user **with business access** (`Platform.Admin`, or `Dealer.User` with a dealership); not under `DealerGuard` | Menu item **Community**, the last item for dealer users (after Team when shown) and after Admin for the platform admin (design/21 §10, COMM-01–11). A `Community rules:` note, one button per channel (`aria-pressed` on the selected one, the first by default), a **Topic filter** (`All topics` plus the channel's topics) on a channel with topics, the channel's messages (author, the username when it differs from the display name, the dealership logo and name, role, topic tag, local time, body, **Reply** for dealer users on every message and reply, **Delete** for the author or the admin with ConfirmDialog), each with its thread of replies indented one level below it (a reply to a reply shows `↪ Reply to <name>`) and an inline **Reply** box with **Reply** / **Cancel** at the end of the thread (COMM-11), and a **Message** box with **Send** for dealer users, preceded by a **Topic** select (`Choose a topic` plus the channel's topics, preset to the filter) on a channel with topics (COMM-10). The admin gets no composer, a moderator note, and a **New channel** form. Polls `GET …/messages?afterId=&topic=` every 10 seconds for new messages and replies while the channel is open (14 §12b) |
-| `/profile` | `profile` | `ProfileView` | signed-in user **with business access** (`Platform.Admin`, or `Dealer.User` with a dealership) | Account self-service: own full name and phone, plus account deletion. Username, role and dealership binding are read-only. An account that is not yet approved, or that has been unbound, does not reach this page: `AuthGuard` renders the no-access screen for every protected path, including `/profile` |
+| `/profile` | `profile` | `ProfilePage` | signed-in user **with business access** (`Platform.Admin`, or `Dealer.User` with a dealership) | Account self-service: own full name and phone, plus account deletion. Username, role and dealership binding are read-only. An account that is not yet approved, or that has been unbound, does not reach this page: `AuthGuard` renders the no-access screen for every protected path, including `/profile` |
 | — | `no-access` | `NoAccessLanding` | — | Signed-in user without business access. A guard renders it **in place of** the requested page; it has no path of its own |
 
 - `/` → if not signed in, show the public landing page (brand, a banner saying the site is for dealerships, not car shoppers, with a **Shop vehicles** link, hero, feature cards, VIN decoder, ad-approval steps, and `Sign in`; no create-account button since CR C5, 2026-11-03, while `/register` stays reachable and the sample ad checks link to it); if signed in, go to `/admin` or `/dms` by role, or `/no-access` without business access. The only API the landing page calls is the anonymous VIN decode (14 §4.6.1); it reads no dealership data. `/login` and `/register` use the local password account API (sign in by email, username, or phone). The DMS **Add vehicle** form has a `Decode` button on the VIN field that prefills make, model, year, and body type from the same endpoint.
@@ -175,7 +155,7 @@ The CRM link picker uses each vehicle’s `linkedCustomer` (`{id, name}` or `nul
 
 ### 5.4 DMS `/dms` (Dealer.User only)
 
-Filter row, broad to narrow: `Make` → `Model` → `Year` cascading selects, then `VIN` text, `status`, `condition`; 10 per page. Make and model options come from `GET /catalog/makes` and `GET /catalog/models?make=` (14 §4.6). Year options run from next year down to 1900. Model is disabled until a make is chosen and Year until a model is chosen; changing a broader level clears the narrower ones. Make and model selects allow typed values, so the filter still works when the catalog is unavailable (a warning line says so). Query: `make` `model` `modelYear` `q` `status` `condition` `page` `size`. **Pagination envelope `{items,page,size,total}`, `page` starts at 0** (14). Fields follow the handbook/14.
+Filter row, broad to narrow: `Make` → `Model` → `Year` cascading selects, then `VIN` text, `status`, `condition`; 10 per page. Make and model options come from `GET /catalog/makes` and `GET /catalog/models?make=` (14 §4.6). Year options run from next year down to 1900. Model is disabled until a make is chosen and Year until a model is chosen; changing a broader level clears the narrower ones. Make and model selects allow typed values, so the filter still works when the catalog is unavailable (a warning line says so). Query: `make` `model` `modelYear` `q` `status` `condition` `page` `size`. **Pagination envelope `{items,page,size,totalElements}`, `page` starts at 0** (14). Fields follow the handbook/14.
 
 | Control | Handbook path | Success refresh | Failure |
 |---|---|---|---|
@@ -199,7 +179,7 @@ Sold: purchase fields read-only, hide Sell and Delete. Cross-dealership ids are 
 
 ### 5.5 CRM `/crm` (Dealer.User only)
 
-Filters: `q` (Name/Email/Phone), `linked`. Pagination same as DMS: `page`/`size`, envelope `{items,page,size,total}` (14). Fields follow the handbook/14.
+Filters: `q` (Name/Email/Phone), `linked`. Pagination same as DMS: `page`/`size`, envelope `{items,page,size,totalElements}` (14). Fields follow the handbook/14.
 
 | Control | Handbook path | Success refresh | Failure |
 |---|---|---|---|
@@ -208,13 +188,26 @@ Filters: `q` (Name/Email/Phone), `linked`. Pagination same as DMS: `page`/`size`
 | `Edit` save | `GET/PATCH /customers/{id}`. The same duplicate check asks `Save anyway?` | that row + drawer | `404` Customer not found; `409 VERSION_CONFLICT` |
 | `Link vehicle` (searchable Select, this dealership, unlinked only (in stock or sold)) | `PUT /customers/{id}/vehicles/{vehicleId}` | customer table Linked vehicle + drawer | `409 VEHICLE_ALREADY_LINKED` Vehicle already linked; `404` Vehicle not found. A same-store sold vehicle is a valid link. |
 | `Unlink` (after confirm) | `DELETE /customers/{id}/vehicles/{vehicleId}` → **204** no body | customer table Linked vehicle + drawer | `404` Link not found; `409 SOLD_LOCKED` Sold vehicles cannot be unlinked |
-| Link-vehicle dropdown data | Link options call `GET /vehicles` with `page` and `size` only (no `status` filter), requesting size 10, adopting the size the server returns (capped at 10), and paging until the accumulated count reaches `total`. Drop every vehicle whose `linkedCustomer` is set (this customer or another) | dropdown | only unlinked vehicles are listed. In-stock and sold vehicles both appear. Fields follow the handbook/14 |
+| Link-vehicle dropdown data | Link options call `GET /vehicles` with `page` and `size` only (no `status` filter), requesting size 10, adopting the size the server returns (capped at 10), and paging until the accumulated count reaches `totalElements`. Drop every vehicle whose `linkedCustomer` is set (this customer or another) | dropdown | only unlinked vehicles are listed. In-stock and sold vehicles both appear. Fields follow the handbook/14 |
 | Detail Audit (owner or manager) | `GET /audit?entityType=CUSTOMER&entityId=` | audit list | `404` |
 | Detail **Leads** list | `GET /leads?customerId=` | leads list; each row links to `/leads?leadId=` | Could not load leads |
 | Detail **New lead** (CR R2) | navigates to `/leads?newLeadFor={customerId}`, which loads `GET /customers/{id}` and opens **Add lead** with that existing customer selected; saving uses `POST /leads` | leads table | the customer load error shows in an alert |
 | `Delete customer` (after confirm) | `DELETE /customers/{id}` | customer leaves the active list; sales, links, and audit stay | `404` Customer not found; `409 SOLD_LOCKED` the customer bought a sold vehicle and cannot be deleted |
 | Audit after unlink (optional) | `GET /audit?entityType=CUSTOMER_VEHICLE&entityId=` | audit list | `404` |
 
+
+### 5.5b December inventory and customer workflows
+
+| Entry | Client/component owner | Required state and recovery |
+|---|---|---|
+| DMS Other dealerships | `SharedInventoryView`, `sharedVehiclesApi` | Owner/Manager only; own and shared lists retain separate request state. Search/filter/sort reset the page; stale responses cannot overwrite the latest result. Only View is offered on shared rows |
+| DMS View | `VehicleViewDialog`, own/shared vehicle and photo clients | Fetch details plus metadata for the selected context, then protected image blobs. Show loading/error/No photos separately; release URLs on close/change; move focus into the labelled dialog and return it on close |
+| DMS row photo | `VehicleThumb` | Use derived `coverPhotoId`, correct own/shared content route and a placeholder for missing/failed images. An old image response cannot populate another row |
+| CRM Export CSV | `CrmPage`, `customersApi.exportCsv`, `saveBlob` | Owner-only button, progress/error state, one download on success; do not export only the current client-side page |
+| CRM create with IDs | `CrmPage`, `CustomerAttachmentsField` | Queue files, save once, upload sequentially. Show uploaded count and failed filenames/reasons, retain saved customer context for retry; do not repeat create |
+| CRM edit IDs | `CustomerAttachmentsField`, customer attachment client | Any authorized editor uploads; Owner alone lists/downloads/deletes. Handle the server cap/type/size errors at the file control. Old list responses must not overwrite successful mutations |
+
+A loading metadata request and upload/delete can overlap. Serialize them or invalidate the earlier request generation before committing a mutation result; a later refetch must reflect the saved state. Merely checking the customer id is insufficient when two requests concern the same customer. Also ignore responses after close, selection or permission changes.
 
 ### 5.5a Leads `/leads` (Dealer.User only)
 
@@ -282,8 +275,8 @@ Do not change vehicles/customers/checks on this page. Cards must not show phone 
 
 | Component | Responsibility | Do not |
 |---|---|---|
-| `AppLayout` | left menu + top bar (dealership name or `Platform Admin`, role, `Sign out`) + `router-view` | KPI strip, multi-dealership switcher |
-| `AppMenu` | Admin: one Admin item. Staff: DMS, CRM, Leads, Sales report, Ad compliance, Team. Assistant is the floating panel, not a menu item | inject tickets by permission |
+| `AppLayout` | left menu + top bar (dealership name or `Platform Admin`, role, `Sign out`) + route content | KPI strip, multi-dealership switcher |
+| `AppMenu` | Admin: Admin and Community. Staff: Dashboard, DMS, CRM, Leads, Sales report, Ad compliance, permitted Team, and Community. Assistant is the floating panel, not a menu item | inject tickets by permission |
 | `DataTable` | page size 10 + at most 3 text links in actions + status Tag; sold rows dimmed | price slider, inline universal editor |
 | `FormDrawer` / Dialog | create/edit; enums via the in-house Select | multi-step wizard |
 | `ConfirmDialog` | Sell, Unbind staff, Unlink (12: second confirmation for sell/unbind) | — |
@@ -291,7 +284,7 @@ Do not change vehicles/customers/checks on this page. Cards must not show phone 
 | `AdWorkspace` | form left, results right; checklist changes with type/medium | a fifth overall status |
 | `AssistantCard` | title + link into an ordinary page; no contact details | mutate data inside the card |
 
-Sell small dialog (may live inside `DmsView`): Sold date + Sold price, required as a pair. CRM link-vehicle Select lists this dealership's unlinked vehicles (in stock or sold).
+Sell small dialog (may live inside `DmsPage`): Sold date + Sold price, required as a pair. CRM link-vehicle Select lists this dealership's unlinked vehicles (in stock or sold).
 
 ---
 
@@ -371,3 +364,17 @@ Still not invented on the frontend:
 2. The `dealer-web` repository itself is not created yet
 
 This document is a file-split basis, not a business implementation.
+
+## 13. December module coordination
+
+Business sequence and roles are in [00](00-Current-Development-Design.md); the complete requirement inventory is [21 section 12](21-Feature-Extensions.md#12-december-2026-design-coverage).
+
+| Feature | Existing UI owner | Development behavior |
+|---|---|---|
+| DLR-01 through DLR-07 | `AdminPage`, `DealerAttachmentsField`, `api/admin.ts` | Separate entered headcount from Logins; preserve legacy blank registration fields. Save parent before attachments, report partial failure against saved id. Search name/phone without exposing admin notes/files in owner/public views |
+| AD-18 | `ComplianceRulesPanel`, compliance-rule client, `AdWorkspace` | Add/edit custom literal phrase rules, distinguish built-in/custom actions, display server field errors. Rule changes stale previous checks; refresh before Ready/export rather than trusting cached Passed state |
+| SHOP-06 through SHOP-10 | `ShopPage`, DMS share controls, buyer/vehicle clients | Public vehicle detail, share eligibility and unavailable listing states. Facebook sharer and mobile/desktop Instagram handoff; no automatic-post success claim |
+| COMM-01 through COMM-12 | `CommunityPage`, `api/community.ts` | Role-aware composer/moderation, channel/topic selection, reply threads, body-field rejections and ten-second polling. Cancel old channel/topic work and reset cursor when selection changes; cleanup timers on unmount |
+| DMS-21 through DMS-23, CRM-17 through CRM-18 | Section 5.5b components | Separate tenant/read models, image cleanup, owner-only reads/export and recoverable uploads |
+
+Component tests or source review alone do not establish end-to-end acceptance. Use the API/UI cases in 16 and the private Playwright stack for changed behavior.

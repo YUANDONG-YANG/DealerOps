@@ -1,122 +1,113 @@
-﻿# DealerOps backend design
+# DealerOps development design
 
-## Development phase: no test authoring
+Updated: 2026-12-07. Current .NET 10 / React implementation design, replacing the former skeleton plan, fixed nine-table scope and Java instructions. Business flows: [00](00-Current-Development-Design.md); requirements: [21](21-Feature-Extensions.md); HTTP: [14](14-Backend-API-Contract.md) and [OpenAPI](../dealer-platform/openapi.yaml); tenancy: [15](15-Data-Auth-and-Gateway.md); frontend: [13](13-Frontend-Engineering.md).
 
-**Development is not complete. Do not write TEST code until the user confirms feature development is complete and explicitly authorizes test work.**
+## 1. Runtime boundaries
 
-- Do not create, expand, modify, or refactor unit, integration, or end-to-end tests, empty test skeletons, assertions, test fixtures, mocks, or test-only helpers/configuration. This includes fixes made only to get existing tests to compile or pass.
-- Requests to review requirements, inspect code, fix features, build, commit, or push do not authorize test authoring. Do not infer development completion from a successful build or existing coverage.
-- Use source review, compilation/builds, and manual feature checks as appropriate. Running existing tests does not authorize editing them; obey any separate restriction on running tests. Report test failures without changing test code during development.
-- Test-writing instructions elsewhere in this document or linked plans are deferred, including empty-class and sprint-based test tasks. Keep existing tests; do not delete or disable them to bypass failures.
-- This is a student capstone: implement only required behavior and avoid unnecessary complexity.
-
-
-Version: v1.2 · 2026-09-21
-
-This is the **backend design document** (`dealer-gateway` / `dealer-core` / `ai-service`).  
-It does not replace specification-PDF fields and enums; it does not replace the PPT six hard items.  
-HTTP paths, DTOs, and OpenAPI details still live in **`14`** (and the repo OpenAPI). Data columns and Flyway behavior still align with **`15`**. Rule-engine regexes and internal prompts are in **`AI-PROTOCOL-AND-RULES.md`**.  
-**Conflict order: PPT six hard items > specification PDF fields > this document + PROTOCOL > `14` / `15`.**  
-Frontend still follows **`13`**. Scope aligns with `SCOPE-BASELINE.md` + `00` v6; `01`–`06` are not sources.  
-Already ruled, no longer alternatives: cross-dealership **404**; `DUP_MEMBER`; internal failures **504/503/502**; public check **502 `AI_UNAVAILABLE`**; **Blocked does not call AI**.  
-`aiStatus` allows only **`SKIPPED` `SUCCESS` `FAILED` `UNAVAILABLE`**. Ban `INVALID_RESPONSE` / `MOCK`.  
-The four-repo skeleton already exists; this document only fills remaining business-implementation conventions.  
-The browser talks only to Gateway; core / ai-service are not browser-facing.  
-Do not implement work orders, leads, a buyer site, Service Bus, a standalone auth repo, a second database, or password login.
-
----
-
-## 1. Course hard items (backend)
-
-| Hard item | This document |
-|---|---|
-| Four repos | `dealer-web` / `dealer-gateway` / `dealer-core` / `ai-service` (IaC: `dealer-platform`). **Repos exist; business implementation is missing.** |
-| Gateway | Browser only hits `:8080` `/api/v1`. Direct `:8081` / `:8082` must fail. |
-| Auth | Email, username, or phone + password (BCrypt); no social login. JWT roles only `Platform.Admin` / `Dealer.User`. The username is also the account key. Gateway and core both verify. |
-| Real AI | `ai-service` embeds GitHub `ai-manager`. Failure must not Pass. CI does not hit paid models. |
-| Multi-tenant + audit | Dealership A cannot see dealership B; Admin has zero business data; every DMS/CRM change records who/what/when. |
-| Ads + TXT | Fixed rules run first; Ready / export TXT only when Passed and not Stale. |
-
-Demo: two-dealership isolation; Admin hitting vehicles **403**; missing price / finance missing APR → **200 BLOCKED** and no AI call; one real-model run; after a price change the old check cannot be exported.
-
----
-
-## 2. Ports and paths (short)
-
-| Process | Port | Listens for |
+| Component | Owns | Does not own |
 |---|---|---|
-| gateway | **8080** | `/api/v1/**` → core; `/internal/v1/**` → ai (internal header required). CORS only `http://localhost:5174`. No business logic. |
-| core | **8081** | Business and transactions. No browser CORS. Outbound only to Gateway; never call 8082 directly. |
-| ai-service | **8082** | No database. Do not deploy `ai-manager`'s `com.gateway`. |
-| web | 5174 | React SPA only hits 8080 `/api/v1`. |
+| React SPA | Routing, form state, API clients, feedback, blobs | Authoritative authorization, persistence, internal credentials |
+| DealerOps.Gateway | Only browser API entry, JWT, routing, CORS, limits, health | Business transactions or database access |
+| DealerOps.Core | Identity, tenancy, validation, business transitions, EF Core, audit, AI orchestration | Provider execution in browser code |
+| DealerOps.AiService | Provider integration and internal AI endpoints | Application database or business writes |
+| DealerOps.Logging | Shared structured logging and correlation | Business authorization |
 
-Public family (JSON shapes in 14): `GET /me`; `/admin/dealers` + members; `/vehicles` + `.../sell`; `/customers`; `PUT\|DELETE /customers/{id}/vehicles/{vehicleId}`; `GET\|PATCH /vehicles/{id}/listing`; `POST /listings/{id}/checks\|ready\|exports`; `GET /audit`; `POST /assistant/ask`.  
-Internal: `POST /internal/v1/ad-check`, `POST /internal/v1/assistant`. Browser hits on these two → **404**.
+Use configured origins, ports, tokens and provider settings. Core's existing `IAiGatewayClient` uses the configured `AiService:BaseUrl` destination despite its historical name; do not impose the obsolete fixed Core-to-Gateway topology. Internal endpoints remain server-only. Start services using the repository workflow and readiness checks.
 
-Envelope `{ items, page, size, total }` (size defaults to and caps at 10). Errors `{ code, message }`. Writes carry `version`. Ignore client `dealerId`.
+## 2. Module ownership and callers
 
----
+Core paths are relative to `backend/dotnet/DealerOps.Core`; frontend names are under `frontend/react/src`. Extend these owners before adding abstractions.
 
-## 3. Nine tables (V1, do not add or remove)
+| Module | Core owner | Frontend caller | Contract |
+|---|---|---|---|
+| Identity/profile | `Dealer/AuthService`, security/tenant middleware | Login/Register/Profile pages, auth clients, session store | 14 sections 1-2; 15 section 8 |
+| Dealer administration | `Dealer/DealerAdminService`, `DealerAttachmentService` | `AdminPage`, `api/admin.ts`, `DealerAttachmentsField` | 14 section 3; 21 section 7.1 |
+| Team/membership | `MembershipService`, `JoinRequestService`, `MemberDirectoryService`, notifications | `TeamPage`, admin/member clients | 14 sections 3.6-3.8, 5.6-5.8 |
+| Own inventory/catalog | `Vehicle/VehicleService`, `Catalog/VehicleCatalogService` | `DmsPage`, vehicle/catalog clients | 14 section 4 |
+| Shared inventory | `Vehicle/SharedInventoryService`, `Photo/VehiclePhotoService` | `SharedInventoryView`, `VehicleViewDialog`, `VehicleThumb` | 14 section 4.3d; 15 section 2.7 |
+| Photos | `Photo/VehiclePhotoService`, `PhotoEnhancer` | DMS photo controls, `api/photos.ts` | 14 section 4.8 |
+| Customers/export/links | `Customer/CustomerService` | `CrmPage`, `api/customers.ts` | 14 sections 5.1-5.4, 6 |
+| Customer ID files | `Customer/CustomerAttachmentService`, `Photo/AttachmentContentType` | `CustomerAttachmentsField`, customer client | 14 section 5.4b |
+| Leads | `Lead/LeadService`, customer/member services | `LeadsPage`, CRM navigation, lead client | 14 section 5.5 |
+| Work orders | `WorkOrder/WorkOrderService`, `VehicleService.AddRepairCost` | DMS work-order controls | 14 section 4.7 |
+| Sales/payments | `VehicleService`, `Payment/VehiclePaymentService` | DMS controls, `BillOfSalePage` | 14 sections 4.5, 4.3c |
+| Ads/rules | `Listing/ListingService`, `Compliance/ComplianceCheckService`, `ComplianceRuleService` | `AdsPage`, `AdWorkspace`, `ComplianceRulesPanel` | 14 sections 3.9, 7-8 |
+| Buyer site/share | `BuyerSite/BuyerSiteService`, `VehicleShareService` | `ShopPage`, DMS share controls, buyer client | 14 sections 4.9, 12a |
+| Community | `Community/CommunityService`, AI client | `CommunityPage`, `api/community.ts` | 14 section 12b |
+| Reports | Vehicle, lead and work-order services | `DashboardPage`, `SalesFunnelPage` | 14 sections 4.3b, 4.7, 5.5 |
+| Audit/assistant | `Audit/AuditService`, `Assistant/AssistantService` | Audit components, floating assistant | 14 sections 9-10 |
 
-`backend/dotnet/DealerOps.Core` EF Core schema configuration:
-`dealer` · `app_user` · `membership` · `vehicle` · `customer` · `customer_vehicle` · `listing` · `compliance_check` · `audit_event`.  
-Ban `ddl-auto=update`. Ban work-order / lead / password tables.
+## 3. Persistence and authorization
 
-| Invariant | Pinned |
-|---|---|
-| Tenant | Staff = exactly one `membership.active=1` row. `app_user.dealer_id` is only a `/me` cache. |
-| One person, one dealership | Any dealership already has an active membership → **409 `DUP_MEMBER`**. Previously unbound → reactivate. ≥2 active rows → reject business. |
-| VIN / link | VIN unique per dealership. One vehicle, one customer. |
-| Audit | Append-only, newest first; records new and replaced values, customer contact included (AUD-04); never secrets or model stack traces. Readable only by the dealership owner, its managers and the admin (AUD-17). Application logs never carry contact values. |
+Resolve tenant identity from active membership, never client `dealerId`. Application role and dealership role are distinct. Guard each operation and check parent/child ownership; EF query filters are a safety layer, not the entire authorization design. Foreign-tenant/deleted records on ordinary business routes return 404.
 
----
+Shared inventory explicitly bypasses tenant filtering only within its owning read service: verify caller role/active dealership, exclude own/deleted/inactive targets, project the restricted DTO, verify photo parent ownership and omit uploader identity. Public inventory has a separate projection. Community has no tenant filter but exposes no dealership business records. Admin access never becomes a private business-data bypass.
 
-## 4. Coding hard points (short table)
+`Data/AppDbContext.cs`, entities and existing idempotent startup updates in `Program.cs` own the schema. Keep fresh-database and upgrade definitions aligned. Do not edit retired Java Flyway history, add another database or introduce an unrelated migration framework.
 
-| Point | Pinned |
-|---|---|
-| Cross-dealership | Load by this dealership first. Id not in this dealership (including a real id from another store) → **404**, not 403. Admin hitting business URLs → **403**. Missing/bad JWT → **401**. Staff with no dealership → business **403**; `GET /me` still 200 with `dealerId=null`. |
-| Empty draft | `GET /vehicles/{id}/listing` with no row: **do not insert**. Virtual draft `id=null`, `title`/`body`=`""`, `adKind=CASH`, `medium=ONLINE`, `DRAFT`, `contentVersion=1`, `lastCheckId=null`, `version=0`. PATCH coerces `null` to `''`. |
-| SOLD | Only via `POST /vehicles/{id}/sell`: `soldOn` + `soldPrice` + `version`. Missing one, illegal date, or `soldPrice <= 0` → **400 `SOLD_PAIR_REQUIRED`** (not `VALIDATION`). `IN_STOCK` ⇔ both sale fields NULL; `SOLD` ⇔ both present and price > 0. Sold locks purchase fields. PATCH does not change `status`/`soldOn`/`soldPrice`. Sell again → **409 `SOLD_LOCKED`**. |
-| Link PUT | No dealership **403**. A missing customer or vehicle, including a cross-store id, is **404** `NOT_FOUND`. An existing link is **409** `VEHICLE_ALREADY_LINKED`. A same-dealer `SOLD` vehicle can be linked. `CustomerService.link` must not throw `WRONG_DEALER_OR_SOLD`. |
-| Unlink DELETE | Same path → **204**. No link or cross-store → **404**. This-store vehicle `SOLD` → **409 `SOLD_LOCKED`**. Do not change vehicle `status`. |
-| Internal header | `X-Dealer-Internal` = `INTERNAL_TOKEN`. The well-known local default **`dealer-internal`** is accepted only when the Spring profile is **`dev`** or **`local`**. Any other profile must set a non-default `INTERNAL_TOKEN` shared by gateway, ai-service, and dealer-core. Gateway and ai-service refuse to start on that default. Missing or wrong header → **404**. Do not forward the user JWT. CORS `allowedHeaders` does not list this header. |
-| Blocked skips AI | `hard[]` non-empty or empty draft → persist `recommendation=BLOCKED`, `aiStatus=SKIPPED`, HTTP **200**, `AiGatewayClient` **zero calls**. Empty draft immediately hard: `PRICE_MISSING`, `DEALER_NAME_MISSING`, `CONDITION_UNDISCLOSED`. Missing price / `FINANCE` without APR is likewise hard. |
+## 4. Commands, transactions and concurrency
 
-Remaining HTTP codes are in 14. Already absorbed: `DUP_MEMBER` includes another dealership still active.
+Controllers bind requests and return the existing envelope/status. Services own guards, validation, transitions and audit. Reuse DTO validation, money, paging/sort and exception helpers. Page responses use `items`, `page`, `size`, `totalElements`, with zero-based pages; the historical `total` spelling is obsolete.
 
----
+| Operation | Required invariant | Recovery |
+|---|---|---|
+| Versioned edit/sale | Compare submitted version; persist related changes and audit together | `VERSION_CONFLICT`: reload, never blind overwrite |
+| Customer-vehicle link | One active link per vehicle, enforced by database uniqueness | `VEHICLE_ALREADY_LINKED`; precheck alone is insufficient |
+| Lead with new customer | Customer, lead, initial note and audit commit together | Roll back the combined operation |
+| Work order Done | Final state, repair-cost increment, versions and audits commit together | Duplicate completion cannot increment cost again |
+| Sell | Vehicle service owns related business effects | Open work or existing sale rejects; no client-orchestrated multi-write substitute |
+| Customer ID upload | At most three active files across concurrent requests; file/audit commit together | Lock customer row inside transaction before authoritative count; excess is `400 VALIDATION` on `file` |
+| Parent create plus files | JSON parent save is separate from multipart uploads | Parent remains saved; retry failed files against its existing id |
+| Buyer inquiry | Customer selection/create, opportunity reuse/create, note and applicable notification are coordinated | Repeated inquiry must not blindly create another open opportunity |
 
-## 5. Checks, AI states, TXT
+For customer IDs, validate bytes/type before acquiring the parent lock. Under MySQL repeatable-read, acquire the lock before the transaction's count snapshot; an earlier count may remain stale after waiting. Revalidate active parent/tenant eligibility before insertion. Every upload path uses the same database serialization discipline across service instances. A process-local mutex is insufficient. Actual concurrent-request regression coverage is required before declaring this verified.
 
-`POST /listings/{id}/checks` `{ "version" }`: this dealership + optimistic lock → build public input (vehicle without purchase/repair/sold price) → core fixed rules → then decide whether to call AI. The system prompt **does not** embed the OMVIC hard checklist again.
+Audit shares the write's unit of work; never commit a business write and then attempt audit separately. Preserve caller-owned transactions for composed operations. Do not automatically retry non-idempotent customer/payment/upload commands.
 
-| `aiStatus` | When |
-|---|---|
-| `SKIPPED` | Hard fail; model not called |
-| `SUCCESS` | Internal 200 and `success=true` |
-| `FAILED` / `UNAVAILABLE` | Rules passed but model/transport failed. Treat both as unavailable publicly; **must not Pass**. Do not reintroduce `MOCK` / `INVALID_RESPONSE` |
+## 5. Module-specific decisions
 
-`recommendation`: `BLOCKED` \| `NEEDS_AI` \| `PASSED` \| `UNAVAILABLE`.  
-Page `checkStatus` (14): `BLOCKED` \| `NEEDS_AI` \| `PASSED` \| `STALE` \| `AI_UNAVAILABLE`.
+### Admin and custom rules
 
-| Step | DB + HTTP |
-|---|---|
-| hard non-empty | `BLOCKED` + `SKIPPED`, **200**, no AI call |
-| AI success | `PASSED` + `SUCCESS`, **200** |
-| AI failure | Still persist `UNAVAILABLE` (or `FAILED`), write back `last_check_id`, public **502 `AI_UNAVAILABLE`** |
+Keep `AdminDealerResponse` separate from owner/public DTOs. Normalize registration data in the dealer service; database uniqueness backs the dealer-number precheck. Preserve legacy null fields until populated. Notes audit only a flag, stripped from dealer activity; dealer attachment audit remains platform-only.
 
-Internal failures (PROTOCOL, not for the browser): timeout **504 `AI_TIMEOUT`**; missing Key **503 `AI_KEY_MISSING`** (return immediately, do not wait 15s); otherwise **502 `AI_PROVIDER_FAILED`**. Body `{ success:false, code, message }`. Successful ad-check `{ success:true, notes:[{message}] }`; assistant `{ success:true, summary }`.
+AD-18 uses `compliance_custom_rule` and `ComplianceRuleService.CustomFindings` after the built-in engine. Match literal case-insensitive phrases, never executable expressions. Preserve BLOCK/REVIEW semantics and existing rule-version invalidation. Ready/export protection is server-side, not only a disabled button.
 
-Timeout on both ends: **connect 2s + response 13s = 15s**. Core outbound goes through Gateway with header `X-Dealer-Internal`.
+### Inventory and photos
 
-Changing listing or vehicle price/condition → `contentVersion++`, `DRAFT`, **do not** clear `lastCheckId` → if previously Passed, derive **STALE**. Ready / Export only when Passed and not Stale; otherwise **409**. Export `text/plain; charset=UTF-8`.
+`VehicleService` owns stock/sale transitions and repair-cost changes. `SharedInventoryService` owns cross-dealer reads. Resolve cover ids for a page in one query and project metadata without loading image blobs. Own/shared endpoints use separate DTOs and authorization; a valid photo id alone never grants access.
 
-Assistant: AI failure is still public **200** (`summary=null`, `summaryAvailable=false`, `cards` keep this retrieval). No DB write. Resources have no phone/email/address.
+### CRM and files
 
----
+CSV exports all active customers and links, not a page; centralize quoting/formula protection and audit only counts. Customer IDs reuse content detection but keep separate size/count limits, owner-only read/delete rules and filename-free audit policy. Dealer attachments must not confer admin privileges or their audit policy on customer IDs.
 
-## 6. What is still missing
+### Ads, public site and share
 
-The three Java repos and V1 already exist; **still missing** JWT/membership business, DMS/CRM/link, check+AI adapters, and audit write paths. Do not generate the entire suite in one pass. Do not bring back work orders/bus/second database.
+An absent listing is a virtual draft until saved. Persist check context/versions, retain history and derive stale status. Hard blocks skip AI; failed AI cannot pass. Public inventory/share reuse eligibility and restricted projections. Encode HTML and JavaScript contexts separately in preview pages. Browser share completion is not evidence of external publication.
+
+### Community and assistant
+
+Keep fallback policies at their owning services: ad AI failure prevents pass, community AI failure permits moderation fallback, assistant failure preserves retrieval cards. Validate topic/channel/parent before storing; snapshot display identity, flatten threads and hide deleted parents. Never log message bodies or send ID documents to AI.
+
+### Reports and audit
+
+Reuse aggregate services rather than a reporting database. Separate sales periods, current funnel, stage history and work-order settlement. Audit projections redact admin-private fields and enforce role scope. Log ids/field names at Information for successful writes, Warning for rejections/external failures and Debug for reads/fallbacks; never log secrets or personal values.
+
+## 6. Frontend state and recovery
+
+Router/session store own access and navigation; existing API clients own HTTP. Pages own local drafts and errors, reusing tables, drawers, dialogs and page states.
+
+Associate every async result with its selected record/request generation. Ignore responses after unmount/selection change. Upload/delete must invalidate earlier list loads or serialize/reload so old snapshots cannot remove a new item or restore a deleted item. Clear private metadata after permission changes. Parent-save and file-upload outcomes are separate; retry using the saved parent id.
+
+Reset pagination on filter/sort changes, with stable server ordering. Loading/empty/error/forbidden are distinct. Preserve unsaved drafts after recoverable failure. Release blob URLs and polling timers on owner-view cleanup. Concrete module flows are in 13.
+
+## 7. December coverage
+
+[21 section 12](21-Feature-Extensions.md#12-december-2026-design-coverage) maps every December addition: SHOP-06 through SHOP-10, COMM-01 through COMM-12 (including deferred subfeatures), DLR-01 through DLR-07, AD-18, DMS-21 through DMS-23 and CRM-17 through CRM-18. Keep exact payloads/limits in canonical contract sections rather than inventing parallel DTO definitions.
+
+## 8. Verification and handoff
+
+Follow [AGENTS.md](../AGENTS.md): API/UI Playwright coverage in the same feature change, private e2e stack, affected .NET 10/React builds and manual user-flow checks. Do not add separate unit/integration projects unless requested.
+
+Verify both ends of cross-module effects: work completion/sale, link/unlink, rule mutation/stale export, inquiry/lead/notification, upload/owner read. Cover wrong role/tenant, deleted parent, version conflict, concurrent limit and delayed responses where applicable. Global rule specs run in the platform project after ordinary tests.
+
+Report commands/results and missing verification honestly. Design updates do not establish client acceptance. Preserve user configuration and unrelated changes. Commit with the configured repository identity without agent attribution.
