@@ -302,6 +302,8 @@ export default function CrmPage() {
     setEmailWarning('');
     setAudit([]);
     setCustomerLeads([]);
+    // Drop the previous drawer's options: they may still offer a car linked since.
+    setVehicles([]);
     setLinkId(undefined);
     setVehicleQuery('');
     try {
