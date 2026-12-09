@@ -1,6 +1,6 @@
 import type { Browser, Locator, Page } from '@playwright/test';
 import { test, expect } from '../../support/fixtures';
-import { Api, apiLogin, bindOwner, createDealership, expectStatus, uniqueSuffix } from '../../support/api';
+import { Api, aiAvailable, apiLogin, bindOwner, createDealership, expectStatus, uniqueSuffix } from '../../support/api';
 import { env } from '../../support/env';
 
 // The dealer community page /community (COMM-01..COMM-05, COMM-10..COMM-12;
@@ -431,8 +431,9 @@ test('COMM-11: the admin has no Reply action but deletes a reply', async ({ page
 
 // Tagged @serial like the API refusal cases: it needs the AI verdict, which the parallel run's rate limit can skip.
 test('COMM-12: a message against the community rules is refused under the composer and not posted', { tag: '@serial' }, async ({
-  page, adminApi,
+  page, request, adminApi,
 }) => {
+  test.skip(!(await aiAvailable(request)), 'AI service is not UP: the refusal needs its verdict');
   const channel = await createChannel(adminApi);
   const body = 'Let us all agree to charge a $799 documentation fee and keep used Civics at $24,995 '
     + `so nobody undercuts anyone this month. ${uniqueSuffix()}`;

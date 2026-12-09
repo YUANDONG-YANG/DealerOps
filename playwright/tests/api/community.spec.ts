@@ -469,8 +469,9 @@ const CUSTOMER_INFO = 'This message breaks the community rules: do not post cust
 const PRICE_TERMS = 'This message breaks the community rules: do not discuss prices or terms with other dealerships.';
 
 test('COMM-12: a message with customer personal information is refused and not stored', { tag: '@serial' }, async ({
-  adminApi, staffApi,
+  request, adminApi, staffApi,
 }) => {
+  test.skip(!(await aiAvailable(request)), 'AI service is not UP: the refusal needs its verdict');
   const channel = await createChannel(adminApi);
   const text = `Heads up: our buyer Maria Gonzalez, phone 403-555-0188, email maria.gonzalez@example.com, `
     + `lives at 12 Elm St SW, Calgary and still owes us on her 2019 Civic. ${uniqueSuffix()}`;
@@ -480,8 +481,9 @@ test('COMM-12: a message with customer personal information is refused and not s
 });
 
 test('COMM-12: a message about prices or terms with other dealerships is refused, as a message and as a reply', { tag: '@serial' }, async ({
-  adminApi, staffApi, rivalApi,
+  request, adminApi, staffApi, rivalApi,
 }) => {
+  test.skip(!(await aiAvailable(request)), 'AI service is not UP: the refusal needs its verdict');
   const channel = await createChannel(adminApi);
   const text = 'Let us all agree to charge a $799 documentation fee and keep used Civics at $24,995 '
     + `so nobody undercuts anyone this month. ${uniqueSuffix()}`;
