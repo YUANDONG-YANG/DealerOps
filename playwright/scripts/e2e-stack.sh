@@ -33,6 +33,9 @@ load_env() {
   export ADMIN_USERNAME="${ADMIN_USERNAME:-admin}" ADMIN_PASSWORD="${ADMIN_PASSWORD:-admin123}"
   export ADMIN_EMAIL="${ADMIN_EMAIL:-admin@example.com}"
   export AI_URL="${E2E_AI_URL:-http://127.0.0.1:8082}"
+  # Core calls the AI service through AiService:BaseUrl, the gateway health check through AI_URL:
+  # both must name the same service, or health says UP while Core's checks fall back unchecked.
+  export AiService__BaseUrl="$AI_URL"
   export LOG_DIR="$STACK/logs"
 }
 
