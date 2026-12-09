@@ -3173,7 +3173,7 @@ paths:
       summary: Other dealerships' inventory, read only (DMS-21)
       description: |
         In-stock and sold, non-deleted vehicles of every other active dealership; never the caller's own.
-        Owner or Manager only: a Sales member → **403** `Only a dealership owner or manager can see other dealerships' inventory.`
+        Owner, Manager, or a Sales member whose access the owner or a manager turned on (DMS-26); any other Sales member → **403** `Only a dealership owner or manager, or a salesperson they allow, can see other dealerships' inventory.`
         Items carry no cost, source, acquired-from, sale-price, buyer, seller, customer, lead, payment, work-order or audit data.
         Default `createdAt` descending.
       parameters:
@@ -3215,7 +3215,7 @@ paths:
       tags: [Vehicles]
       operationId: getSharedVehicle
       summary: One vehicle of another dealership, for the View pop-up (DMS-22)
-      description: The caller's own vehicle, a deleted vehicle, or one of an inactive dealership → **404**. Sales → **403**.
+      description: The caller's own vehicle, a deleted vehicle, or one of an inactive dealership → **404**. A Sales member without DMS-26 access → **403**.
       responses:
         "200":
           description: Same as list item

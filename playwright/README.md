@@ -4,8 +4,9 @@ Browser end-to-end tests for the React frontend and .NET gateway, written with P
 
 ## Prerequisites
 
-1. MySQL, the .NET SDK and Node.js as for `start-local.sh`, plus the shared `ai-service` on 8082
-   (started by `start-local.sh`) for AI-dependent cases.
+1. MySQL, the .NET SDK and Node.js as for `start-local.sh`, plus an `ai-service` for AI-dependent
+   cases: the shared one on 8082 (started by `start-local.sh`), or a private one (see
+   [Private AI service](#private-ai-service)).
 2. Install dependencies once:
 
 ```bash
@@ -36,6 +37,23 @@ Explicit `E2E_WEB_URL` and `E2E_GATEWAY_URL` values take precedence; keep them a
 the stack when running locally. Test configuration rejects local targets on shared development
 ports (5174, 8080, 8081, 8082), even when remote seeding is enabled.
 
+### Private AI service
+
+The stack calls the shared `ai-service` on 8082 unless `E2E_AI_URL` is set. When the shared one is
+not running, or should not be touched, build and run a private copy on its own port and point the
+stack at it. Its `appsettings.json` pins the port in `Kestrel:Endpoints:Http:Url`, so override that
+key rather than `AI_PORT`:
+
+```bash
+dotnet build ../backend/dotnet/DealerOps.AiService/DealerOps.AiService.csproj -o <out-dir>
+(cd <out-dir> && ASPNETCORE_ENVIRONMENT=Development INTERNAL_TOKEN=dealer-internal \
+  Kestrel__Endpoints__Http__Url=http://127.0.0.1:18082 dotnet DealerOps.AiService.dll) &
+E2E_AI_URL=http://127.0.0.1:18082 scripts/e2e-stack.sh restart
+```
+
+The AI provider key comes from the service's own Development configuration; never put it on the
+command line or in this repository.
+
 ## Running
 
 | Command | Purpose |
@@ -64,8 +82,8 @@ Open a trace with `npx playwright show-trace <path>/trace.zip`.
 | Path | Contents |
 | --- | --- |
 | `tests/global.setup.ts` | Seeds dealerships and staff (runs first) |
-| `tests/api/` | Gateway API acceptance tests: tenancy, dealership roles, vehicles, vehicle details and payments, customers, ads, assistant, leads, work orders, reports, buyer site, catalog/photos, contract |
-| `tests/ui/` | Browser tests per page: DMS (including payments and bill of sale), CRM, ads, admin, assistant, leads, dashboard and sales report, buyer site and disclaimer, team roles, team/profile, register/landing, cross-cutting |
+| `tests/api/` | Gateway API acceptance tests: tenancy, dealership roles, vehicles (including source Other), vehicle details and payments, sale HST and returns, shared inventory and its photos, cover photos, customers (status, export, ID documents), ads and admin ad rules, admin dealerships, assistant, leads, work orders, reports, buyer site, vehicle share, community, catalog/photos, contract |
+| `tests/ui/` | Browser tests per page: DMS (list, form, source Other, detail, sell, payments and bill of sale, sale and return, other dealerships, vehicle view, row photos, share), CRM (list, status, view, export, ID documents), ads, admin, assistant, leads, dashboard and sales report, buyer site and disclaimer, community, team roles, team/profile, register/landing, cross-cutting |
 | `tests/*.spec.ts` | Login, route guards and navigation smoke tests |
 | `tests-migration/` | The dealership role migration test; outside `tests/` so the browser suite never picks it up |
 
@@ -74,7 +92,9 @@ Test titles start with the requirement IDs they cover (for example `AT-12 / AD-R
 A failing test whose assertion matches the requirement points to an application defect; do not
 weaken it to make the suite pass.
 
-AI-dependent cases skip when the gateway reports the AI service as down. When several suites run
+AI-dependent cases skip when the gateway reports the AI service as down; every new AI-dependent
+case must call `aiAvailable(request)` and skip the same way, so a run without AI shows skips, not
+failures. When several suites run
 at the same time, give each run its own `--output` directory so they do not clear each other's
 `test-results/`.
 

@@ -223,11 +223,11 @@ footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--line);font-si
     <div><dt>Team</dt><dd>G2 (four members)</dd></div>
     <div><dt>Active stack</dt><dd>.NET 10 · React 19 · MySQL 8</dd></div>
     <div><dt>Hosting</dt><dd>Microsoft Azure (Terraform)</dd></div>
-    <div><dt>Document date</dt><dd>2026-12-02</dd></div>
+    <div><dt>Document date</dt><dd>2026-12-09</dd></div>
     <div><dt>Implementation</dt><dd><span class="chip green">Implemented</span> feature code complete on branch V3</dd></div>
     <div><dt>Client acceptance</dt><dd><span class="chip green">Accepted</span> 2026-10-23 · <code>project-plan/Implementation-Delivery-Status.md</code></dd></div>
     <div><dt>Deployment</dt><dd><span class="chip amber">Partly automated</span> Azure release run by an operator · §15</dd></div>
-    <div><dt>Read against</dt><dd>Source of the four running services, 2026-12-02</dd></div>
+    <div><dt>Read against</dt><dd>Source of the four running services, 2026-12-09</dd></div>
     <div><dt>Downloads</dt><dd><a href="../../project-plan/poster/DealerOps-Poster.pdf">Capstone poster PDF</a> · <a href="../../project-plan/prototype/DealerOps-Prototype.html">Interactive prototype</a></dd></div>
   </dl>
 </header>
@@ -250,12 +250,13 @@ footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--line);font-si
   </div>
   <h3>What the client gets</h3>
   <ul>
-    <li><b>Inventory (DMS)</b> with VIN decode from NHTSA, sale recording that names the salesperson and the buyer, sold-vehicle locks, photos with automatic enhancement, and reconditioning work orders.</li>
-    <li><b>Customers and sales (CRM + Leads)</b> with vehicle linking, customer notes, lead stages and follow-up dates, a sales report by day, week, month or year with per-salesperson figures, a payment ledger and a printable bill of sale.</li>
+    <li><b>Inventory (DMS)</b> with VIN decode from NHTSA, sale recording that names the salesperson and the buyer and shows the HST and the total cost for the customer, sold-vehicle locks, a reasoned return of a sold vehicle to inventory, photos with automatic enhancement and a photo on every row, a read-only View pop-up, reconditioning work orders, and a read-only view of other dealerships' inventory (added 2026-12-07 and 2026-12-09).</li>
+    <li><b>Customers and sales (CRM + Leads)</b> with vehicle linking, a Test drive / Purchased status, a read-only View pop-up, customer notes, owner-only CSV export and ID documents, lead stages and follow-up dates, a sales report by day, week, month or year with per-salesperson figures, a payment ledger and a printable bill of sale.</li>
     <li><b>Ad compliance</b> that checks each advertisement against the OMVIC checklist, asks a real AI model for review notes, and allows Ready / TXT export only while the latest check is passed and still current.</li>
     <li><b>Buyer site</b> that lists only ready, compliance-passed vehicles to the public and turns each inquiry into a sales lead. Each listed vehicle can be shared to Facebook and Instagram from the inventory (demo built 2026-12-02 for client review).</li>
     <li><b>Dealer community</b> where owners, managers and salespeople of every dealership exchange know-how in moderated channels, with topics and replies (demo built 2026-12-02 for client review).</li>
-    <li><b>Team management</b> with three dealership tiers — owner, manager and sales — join requests approved inside the dealership, and a dealership audit log.</li>
+    <li><b>Team management</b> with three dealership tiers — owner, manager and sales — join requests approved inside the dealership, a per-salesperson switch for other dealerships' inventory, and a dealership audit log.</li>
+    <li><b>Platform administration</b> with each dealership's registration details (dealer number, HST number, mailing address), staff headcount, private notes and attachments, a name-or-phone dealership search, and admin-defined ad phrase rules next to the built-in OMVIC rules (added 2026-12-07).</li>
   </ul>
 
   <h3>Reader's guide, by role</h3>
@@ -281,24 +282,26 @@ footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--line);font-si
   <h2><span class="num">02</span>Users and roles</h2>
   <p>Authentication issues one of only two token roles: <code>Platform.Admin</code> and <code>Dealer.User</code>. Inside a dealership, the membership row carries one of three tiers, <code>OWNER</code>, <code>MANAGER</code> or <code>SALES</code>. Tenancy is always derived on the server from the signed-in user's active membership; the browser can never choose a dealership.</p>
   <div class="cards">
-    <div class="card"><h4><span class="chip purple">Platform Admin</span></h4><p>Opens and edits dealerships, creates accounts, binds the first owner of a new dealership and afterwards only files a join request, unbinds members, resets passwords, sets any dealership tier including transferring the owner, edits the global OMVIC rule settings, and reads the platform audit log. Receives <b>403</b> on every business endpoint.</p></div>
-    <div class="card"><h4><span class="chip blue">Dealership Owner</span></h4><p>One active owner per dealership, appointed only by the platform admin. Everything a manager can do, plus: editing the dealership profile, approving or rejecting join requests, appointing and demoting managers, and editing any member below owner.</p></div>
-    <div class="card"><h4><span class="chip blue">Dealership Manager</span></h4><p>Everything a sales member can do, plus: the Team page, the payment ledger, the dealership audit log and record history, and acting on <b>sales members only</b> — promoting one to manager, editing their name and phone, removing them.</p></div>
-    <div class="card"><h4><span class="chip green">Dealership Sales</span></h4><p>Full read/write access to the dealership's daily business data: dashboard, DMS, CRM, leads, reports, ads, work orders, photos and the assistant. Can record a payment but cannot see or change the payment ledger, has no Team access, and sees no audit data. The header inbox still delivers the dealership's buyer-site inquiries, so a web lead reaches the floor.</p></div>
+    <div class="card"><h4><span class="chip purple">Platform Admin</span></h4><p>Opens and edits dealerships, creates accounts, binds the first owner of a new dealership and afterwards only files a join request, unbinds members, resets passwords, sets any dealership tier including transferring the owner, edits the global OMVIC rule settings and adds its own ad phrase rules, keeps each dealership's registration details, private notes and attachments, and reads the platform audit log. Receives <b>403</b> on every business endpoint.</p></div>
+    <div class="card"><h4><span class="chip blue">Dealership Owner</span></h4><p>One active owner per dealership, appointed only by the platform admin. Everything a manager can do, plus: editing the dealership profile, approving or rejecting join requests, appointing and demoting managers, editing any member below owner, exporting the customers to CSV, and viewing, downloading or deleting customers' ID documents.</p></div>
+    <div class="card"><h4><span class="chip blue">Dealership Manager</span></h4><p>Everything a sales member can do, plus: the Team page, the payment ledger, the dealership audit log and record history, returning a sold vehicle to inventory, other dealerships' inventory (read only), and acting on <b>sales members only</b> — promoting one to manager, editing their name and phone, removing them, and allowing them to see other dealerships' inventory.</p></div>
+    <div class="card"><h4><span class="chip green">Dealership Sales</span></h4><p>Full read/write access to the dealership's daily business data: dashboard, DMS, CRM, leads, reports, ads, work orders, photos and the assistant. Can record a payment but cannot see or change the payment ledger, cannot return a sold vehicle to inventory, can upload a customer's ID documents but not see them, sees other dealerships' inventory only when the owner or a manager allows it, has no Team access, and sees no audit data. The header inbox still delivers the dealership's buyer-site inquiries, so a web lead reaches the floor.</p></div>
     <div class="card"><h4><span class="chip gray">Unbound account</span></h4><p>Signed in but not yet approved. Sees a no-access screen and may request to join one dealership.</p></div>
     <div class="card"><h4><span class="chip amber">Public visitor</span></h4><p>No account. Uses the landing page, VIN decoder, buyer site and disclaimer, and can send an inquiry about a listed vehicle.</p></div>
   </div>
   <h3>Permission scope: Admin, Owner, Manager, Sales</h3>
-  <p>The four working roles have deliberately separate scopes. The admin runs the platform but never sees a dealership's business data. All three dealership tiers share exactly the same business data; only team administration differs. What divides the owner from a manager is the dealership profile, the join requests, and the right to act on managers.</p>
+  <p>The four working roles have deliberately separate scopes. The admin runs the platform but never sees a dealership's business data. All three dealership tiers share the same daily business data; besides team administration, only the payment ledger, returning a sold vehicle, other dealerships' inventory and the owner-only customer export and ID documents differ. What divides the owner from a manager is the dealership profile, the join requests, the right to act on managers, and the customer export and ID documents. The dealership's own inventory is never restricted for any tier, because sales members need it to sell, link and follow up leads.</p>
   <div class="tbl"><table>
     <thead><tr><th>Area</th><th>Capability</th><th class="c">Admin</th><th class="c">Owner</th><th class="c">Manager</th><th class="c">Sales</th></tr></thead>
     <tbody>
-      <tr><td rowspan="5"><b>Platform</b></td><td>Create, edit and delete dealerships</td><td class="c yes">✓</td><td class="c no">403</td><td class="c no">403</td><td class="c no">403</td></tr>
+      <tr><td rowspan="7"><b>Platform</b></td><td>Create, edit and delete dealerships</td><td class="c yes">✓</td><td class="c no">403</td><td class="c no">403</td><td class="c no">403</td></tr>
       <tr><td>Create accounts; bind the first owner of an empty dealership, otherwise file a join request; unbind accounts; reset passwords</td><td class="c yes">✓</td><td class="c no">403</td><td class="c no">403</td><td class="c no">403</td></tr>
       <tr><td>Set any dealership tier, including transferring the owner</td><td class="c yes">✓</td><td class="c no">403</td><td class="c no">403</td><td class="c no">403</td></tr>
       <tr><td>Global OMVIC rule editor</td><td class="c yes">✓</td><td class="c no">403</td><td class="c no">403</td><td class="c no">403</td></tr>
+      <tr><td>Admin-defined ad phrase rules (add, edit, disable, delete)</td><td class="c yes">✓</td><td class="c no">403</td><td class="c no">403</td><td class="c no">403</td></tr>
+      <tr><td>Dealership registration details (dealer number, HST number, mailing address), staff headcount, private notes and attachments; search by name or phone</td><td class="c yes">✓</td><td class="c no">403</td><td class="c no">403</td><td class="c no">403</td></tr>
       <tr><td>Platform audit log (all dealerships, sign-ins, admin actions)</td><td class="c yes">✓</td><td class="c no">403</td><td class="c no">403</td><td class="c no">403</td></tr>
-      <tr><td rowspan="10"><b>Team</b></td><td>Team page with its Members tab</td><td class="c no">403</td><td class="c yes">✓</td><td class="c yes">✓</td><td class="c no">403</td></tr>
+      <tr><td rowspan="11"><b>Team</b></td><td>Team page with its Members tab</td><td class="c no">403</td><td class="c yes">✓</td><td class="c yes">✓</td><td class="c no">403</td></tr>
       <tr><td>Header inbox: buyer-site inquiries of the dealership</td><td class="c no">403</td><td class="c yes">✓</td><td class="c yes">✓</td><td class="c yes">✓</td></tr>
       <tr><td>Header inbox: join requests to approve</td><td class="c no">403</td><td class="c yes">✓</td><td class="c no">Hidden</td><td class="c no">Hidden</td></tr>
       <tr><td>Approve or reject a join request</td><td class="c no">403</td><td class="c yes">✓</td><td class="c no">403</td><td class="c no">403</td></tr>
@@ -306,16 +309,22 @@ footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--line);font-si
       <tr><td>Promote a sales member to manager</td><td class="c no">403</td><td class="c yes">✓</td><td class="c yes">✓</td><td class="c no">403</td></tr>
       <tr><td>Demote a manager back to sales</td><td class="c no">403</td><td class="c yes">✓</td><td class="c no">403</td><td class="c no">403</td></tr>
       <tr><td>Edit a member's full name and phone; remove a member (never the owner, never self)</td><td class="c no">403</td><td class="c part">Any member below owner</td><td class="c part">Sales only</td><td class="c no">403</td></tr>
+      <tr><td>Allow or stop a sales member seeing other dealerships' inventory (Team › Members)</td><td class="c no">403</td><td class="c yes">✓</td><td class="c yes">✓</td><td class="c no">403</td></tr>
       <tr><td>Dealership audit log (all rows of the dealership)</td><td class="c no">403</td><td class="c yes">✓</td><td class="c yes">✓</td><td class="c no">403</td></tr>
       <tr><td>Record history in vehicle, customer, lead and ad detail</td><td class="c no">403</td><td class="c yes">✓</td><td class="c yes">✓</td><td class="c no">403 (hidden)</td></tr>
-      <tr><td rowspan="6"><b>Business</b></td><td>Dashboard, DMS, CRM, Leads, Sales report</td><td class="c no">403</td><td class="c yes">✓</td><td class="c yes">✓</td><td class="c yes">✓</td></tr>
+      <tr><td rowspan="11"><b>Business</b></td><td>Dashboard, DMS, CRM, Leads, Sales report</td><td class="c no">403</td><td class="c yes">✓</td><td class="c yes">✓</td><td class="c yes">✓</td></tr>
       <tr><td>Sell a vehicle, link customers, work orders, Image Studio</td><td class="c no">403</td><td class="c yes">✓</td><td class="c yes">✓</td><td class="c yes">✓</td></tr>
       <tr><td>Ad drafts, compliance checks, Ready, TXT export</td><td class="c no">403</td><td class="c yes">✓</td><td class="c yes">✓</td><td class="c yes">✓</td></tr>
       <tr><td>In-store AI assistant</td><td class="c no">403</td><td class="c yes">✓</td><td class="c yes">✓</td><td class="c yes">✓</td></tr>
       <tr><td>Record a payment on a sold vehicle</td><td class="c no">403</td><td class="c yes">✓</td><td class="c yes">✓</td><td class="c yes">✓</td></tr>
       <tr><td>View the payment ledger and balance; remove a mistaken payment</td><td class="c no">403</td><td class="c yes">✓</td><td class="c yes">✓</td><td class="c no">403</td></tr>
+      <tr><td>Return a sold vehicle to inventory, with a reason</td><td class="c no">403</td><td class="c yes">✓</td><td class="c yes">✓</td><td class="c no">403</td></tr>
+      <tr><td>Other dealerships' inventory (read only, View pop-up)</td><td class="c no">403</td><td class="c yes">✓</td><td class="c yes">✓</td><td class="c part">Only when allowed</td></tr>
+      <tr><td>Export the dealership's customers to CSV</td><td class="c no">403</td><td class="c yes">✓</td><td class="c no">403 (hidden)</td><td class="c no">403 (hidden)</td></tr>
+      <tr><td>Upload a customer's ID documents</td><td class="c no">403</td><td class="c yes">✓</td><td class="c yes">✓</td><td class="c yes">✓</td></tr>
+      <tr><td>List, download or delete a customer's ID documents</td><td class="c no">403</td><td class="c yes">✓</td><td class="c no">403 (hidden)</td><td class="c no">403 (hidden)</td></tr>
       <tr><td rowspan="2"><b>Self</b></td><td>Own profile (full name, phone), delete own account</td><td class="c yes">✓</td><td class="c yes">✓</td><td class="c yes">✓</td><td class="c yes">✓</td></tr>
-      <tr><td>Data scope</td><td class="c">No business data</td><td class="c">Own dealership</td><td class="c">Own dealership</td><td class="c">Own dealership</td></tr>
+      <tr><td>Data scope</td><td class="c">No business data</td><td class="c">Own dealership; other dealerships' inventory read only</td><td class="c">Own dealership; other dealerships' inventory read only</td><td class="c">Own dealership; other dealerships' inventory only when allowed</td></tr>
     </tbody>
   </table></div>
   <p>One active owner per dealership, and nobody inside the dealership can create a second one. Appointing an owner elsewhere <b>transfers</b> the office: the sitting owner becomes a manager in the same transaction. Demoting, unbinding or deleting a dealership's only owner is refused with <b>409</b> <code>LAST_OWNER</code> unless that owner is also its last member, in which case the dealership simply becomes empty and the next admin bind bootstraps a new owner.</p>
@@ -700,17 +709,24 @@ footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--line);font-si
     <li>Choosing source <code>OTHER</code> requires the user's own <b>Other source</b> name (up to 100 characters, such as "Lease return"); the names already in use are offered as suggestions without restricting input. Any other source stores none. The inventory list has a <b>Source</b> filter whose <b>Other</b> choice opens a second dropdown of the dealership's own custom names, and the Source column reads <i>Other: name</i>. A record saved before this rule may stay blank while it remains <code>OTHER</code> and is shown as <i>Other</i>.</li>
     <li>Every vehicle, for any source, can record <b>Acquired from</b> (a person or business, up to 120 characters) and its address (up to 255). Both are optional and are locked after the sale like the other purchase fields.</li>
     <li>VIN is upper-cased, validated (17 characters, no I/O/Q) and unique within a dealership. <b>Decode</b> fills make, model, year and body type from NHTSA; nothing saves until the user presses Save.</li>
-    <li>A sale is recorded only through the Sell action. The dialog shows cost, work-order spend and list price, and requires date, price and a buyer together: either a CRM customer of the dealership, who is linked to the vehicle in the same transaction, or <b>Other</b> with a typed buyer name. The sale also stores who sold the vehicle, and it closes that vehicle's open leads — the buyer's as Won, the rest as Lost with the reason "Vehicle sold". After the sale, purchase fields are locked (<code>SOLD_LOCKED</code>), and a vehicle cannot be sold twice.</li>
+    <li>A sale is recorded only through the Sell action. The dialog shows cost, work-order spend and list price, and requires date, price and a buyer together; as the price is typed it shows <b>HST (13%)</b> and the <b>Total cost for customer</b> (price plus HST, DMS-24). The rate is one Core setting, <code>Sales:HstRate</code> (default 13%), and the sale stores the HST amount. The buyer is either a CRM customer of the dealership, who is linked to the vehicle in the same transaction and whose status becomes Purchased, or <b>Other</b> with a typed buyer name. The sale also stores who sold the vehicle, and it closes that vehicle's open leads — the buyer's as Won, the rest as Lost with the reason "Vehicle sold". After the sale, purchase fields are locked (<code>SOLD_LOCKED</code>), and a vehicle cannot be sold twice.</li>
     <li>The inventory table lists <b>Sold by</b>, <b>Sold to</b> and <b>Date sold</b> alongside the open work orders and lead count of each vehicle, and its columns sort on the server across all pages.</li>
-    <li>The vehicle drawer holds work orders, Image Studio, payments, the bill of sale link, the linked customer, the vehicle's leads and, for the owner and managers, the audit history.</li>
+    <li>The vehicle drawer holds work orders, Image Studio, payments, the bill of sale link, the linked customer, the vehicle's leads, the HST and total of a sale, the vehicle's <b>Sale returns</b> and, for the owner and managers, the audit history.</li>
+    <li><b>Return to inventory</b> (DMS-25): the owner or a manager puts a sold vehicle back in stock from its drawer with a required reason (Customer return, Financing not approved, Deal cancelled, Data entry error, Other) and a note, required for Other, of up to 500 characters. The undone sale is kept in the vehicle's <b>Sale returns</b> list with the reason, note, who returned it and when; the sale fields are cleared and the buyer's link is removed, while the customer record and the leads the sale closed stay as they are. Recorded payments must be removed first (<code>PAYMENTS_RECORDED</code>): there is no refund workflow. A sales member has no such action.</li>
+    <li><b>View pop-up and row photo</b> (DMS-22, DMS-23): every row shows the vehicle's first photo as a small thumbnail beside year, make and model, or a grey <i>No photo</i> box, and has a <b>View</b> action that opens a read-only pop-up with the vehicle's details and a photo gallery (one large photo, thumbnails to switch). It closes with <b>Close</b>, the overlay or Escape.</li>
+    <li><b>Other dealerships' inventory</b> (DMS-21, DMS-26): a tab bar under the page header switches between <b>My inventory</b> and <b>Other dealerships</b>. The second view lists the in-stock and sold vehicles of every other active dealership, read only, with a <b>Dealership</b> column, a dealership filter, search, a status filter, sort and paging; <b>View</b> is its only action and also shows that dealership's name, phone, e-mail and address. Purchase and repair cost, source, acquired-from details, sold price, buyer and salesperson are never shown, nor any customer, lead, payment or work-order data. The owner and managers always have the tab; a sales member has it only after the owner or a manager allows it on Team › Members (off by default).</li>
     <li>Soft delete removes a vehicle from active lists but keeps sales, work-order and audit history. Deleted photos and removed payments are soft-deleted the same way.</li>
   </ul>
 
   <h3>Customers · CRM</h3>
   <ul>
-    <li>Required: name, email, phone, home address; free-text notes are optional. No customer field is unique: a name, email, phone or address already used by another customer of the dealership raises a warning that the user confirms, and the record saves. Households share a phone, so the phone is no longer refused.</li>
+    <li>Required: name, email, phone, home address and, for a new customer, a <b>Status</b>; free-text notes are optional. No customer field is unique: a name, email, phone or address already used by another customer of the dealership raises a warning that the user confirms, and the record saves. Households share a phone, so the phone is no longer refused.</li>
     <li>Link a vehicle of the same dealership that has no customer yet (in stock or sold). One vehicle belongs to one customer. In-stock links can be removed (the link row is kept as history); sold links cannot.</li>
     <li>The customer list shows a <b>Leads</b> count where it used to show vehicles purchased; purchase history stays visible in the drawer, which shows linked vehicles, the customer's leads with a create action and, for the owner and managers, the audit history.</li>
+    <li><b>Customer status</b> (CRM-19): the form's <b>Status</b> select is <b>Test drive</b> or <b>Purchased</b>. Once chosen, a second select lists the dealership's in-stock cars: <b>Car purchased</b> (required for Purchased) or <b>Car test-driven</b> (optional for Test drive); the chosen car is linked to the customer. Choosing Purchased does not sell the car: the price, HST and sale are recorded with <b>Sell</b> in DMS, and a DMS sale to a CRM customer sets them to Purchased. Older customers and customers created from a buyer-site inquiry may have no status. The list has a Status column and filter, and every status change is audited.</li>
+    <li><b>Customer view</b> (CRM-20): each row has <b>View</b>, a read-only pop-up with name, status, email, phone, home address, notes, linked vehicles, the first 10 leads and, for the owner only, the ID document names. <b>Edit</b> still opens the drawer.</li>
+    <li><b>Customer export</b> (CRM-17): the owner's <b>Export CSV</b> button saves <code>customers-&lt;date&gt;.csv</code>, which opens in Excel: one row per active customer with name, phone, email, address, notes, linked vehicles and the date added. A cell starting with <code>=</code>, <code>+</code>, <code>-</code> or <code>@</code> is prefixed with <code>'</code> so a spreadsheet shows it as text. Each export is audited with the count only.</li>
+    <li><b>ID documents</b> (CRM-18): the customer form has an <b>ID documents</b> field on create and edit; JPEG, PNG or PDF, checked from the file's content, at most 5 MB each and 3 per customer. Any member who may edit a customer may upload; only the owner sees the list and downloads or deletes a file, and everyone else sees <i>Only the owner can view uploaded ID documents.</i> File names and contents never reach the audit trail or the logs.</li>
   </ul>
 
   <h3>Sales leads and reports</h3>
@@ -719,7 +735,7 @@ footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--line);font-si
     <li>Overdue leads (open with a follow-up date before today) can be filtered, and the columns sort.</li>
     <li>Only one open lead may exist for the same customer and vehicle; a second one is refused (<code>LEAD_DUPLICATE</code>). A lead without a vehicle is never a duplicate.</li>
     <li>A closed lead can be reopened: a lost lead always, a won lead only while its vehicle was not sold to that lead's customer. Reopening needs the vehicle to be in stock again, so no open lead can point at a sold car.</li>
-    <li>The Sales report shows vehicle sales (units, revenue, gross profit, days to sell) for the current <b>day, week, month or year</b>, a per-salesperson table (sales, revenue, gross profit, open and won leads), the current lead funnel with won rate, monthly stage history, and workshop settlement by month and assignee. The per-salesperson table is not filtered by role: an owner or a manager who sells a vehicle appears in it like anyone else.</li>
+    <li>The Sales report shows vehicle sales (units, revenue, gross profit, days to sell) for the current <b>day, week, month or year</b>, a per-salesperson table (sales, revenue, gross profit, open and won leads), the current lead funnel with won rate, monthly stage history, and workshop settlement by month and assignee. The per-salesperson table is not filtered by role: an owner or a manager who sells a vehicle appears in it like anyone else. Revenue and gross profit are pre-tax: HST is never counted as revenue.</li>
     <li>The Dashboard summarizes inventory, sales, pipeline and workshop KPIs from the same report endpoints and offers the same period selector in its sales section.</li>
   </ul>
 
@@ -737,8 +753,8 @@ footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--line);font-si
 
   <h3>Payments and bill of sale</h3>
   <ul>
-    <li>Record payments already taken at the dealership against a sold vehicle (cash, debit, credit card, cheque, bank transfer, financing, other). The total cannot exceed the sold price. A sales member can only record a payment; the owner and managers see the ledger and balance due and can remove a mistaken entry.</li>
-    <li>A printable bill of sale combines dealer, buyer, vehicle, sale price, payments and balance. It is a template, not a reviewed legal contract. No card processing takes place.</li>
+    <li>Record payments already taken at the dealership against a sold vehicle (cash, debit, credit card, cheque, bank transfer, financing, other). The total cannot exceed the total cost for the customer, that is the sold price plus its HST (a sale recorded before HST was added has none). A sales member can only record a payment; the owner and managers see the ledger and balance due and can remove a mistaken entry.</li>
+    <li>A printable bill of sale combines dealer, buyer, vehicle, sale price, HST, total, payments and balance. It is a template, not a reviewed legal contract. No card processing takes place.</li>
   </ul>
 
   <h3>Ad compliance, assistant and buyer site</h3>
@@ -763,6 +779,10 @@ footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--line);font-si
   <h3>Administration and audit</h3>
   <ul>
     <li>The admin console manages dealerships, members, pending accounts, dealership tiers (including appointing or transferring an owner) and global OMVIC rule settings, plus a platform-wide audit log. Adding a person to a dealership that already has an owner files a join request for that dealership instead of binding the account.</li>
+    <li><b>Registration details</b> (DLR-01–DLR-05): each dealership carries a dealer number (the OMVIC registration number, unique, required on create), an HST number (nine digits + <code>RT</code> + four digits, required on create), a mailing address (required on create, separate from the contact address the ad check and buyer site use, with a <b>Same as contact address</b> button), an optional number of staff (0–9999) and optional private notes (up to 2000 characters). Only the admin enters them; the owner's profile, the buyer site and the ad check never show them, and the notes are audited only as set or unset. A dealership created before these fields existed can still be edited while they are blank; once stored, a registration field cannot be cleared.</li>
+    <li><b>Attachments</b> (DLR-06): PDF, JPEG or PNG files, checked from the content, up to 10 MB each and 10 per dealership, uploaded, downloaded and deleted by the admin only; files picked on the create form upload once the dealership exists.</li>
+    <li><b>Search</b> (DLR-07): the <b>Dealership name or phone</b> box matches the legal name, or the phone compared on digits alone once the query holds at least three digits.</li>
+    <li><b>Admin-defined ad rules</b> (AD-18): on the <b>Ad rules</b> tab the admin adds, edits, disables and deletes rules requiring the ad title and body to contain one of a list of phrases, or none of them, for every ad or one ad type, as BLOCK or REVIEW with the admin's own message. Their findings follow the built-in rules, and every change makes earlier checks out of date, exactly like a built-in rule change.</li>
     <li>Every sign-in attempt and every change is audited; see <a href="#audit">section 10</a>.</li>
   </ul>
 </section>
@@ -869,10 +889,10 @@ footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--line);font-si
 
   <h3><span class="key">FLOW-01</span>8.1 Dealership onboarding and access</h3>
   <div class="lanes">
-    <div class="lane"><div class="ln">Platform Admin<small>/admin</small></div><ol><li>Creates the dealership with legal name, phone, email and address (these feed the ad rules).</li><li>While the dealership has no owner, creates an account and binds it directly as the <b>Owner</b>, or binds a pending self-registered account without touching its password. An empty dealership has nobody to approve a request, so this bootstrap cannot be a join request.</li><li>Afterwards the same action only files a join request for the dealership; the admin never binds a second member.</li><li>Keeps the right to appoint a replacement owner, which transfers the office.</li></ol></div>
+    <div class="lane"><div class="ln">Platform Admin<small>/admin</small></div><ol><li>Creates the dealership with legal name, phone, email and address (these feed the ad rules), plus the admin-only registration details: dealer number, HST number and mailing address, and optionally the number of staff, private notes and attachments.</li><li>While the dealership has no owner, creates an account and binds it directly as the <b>Owner</b>, or binds a pending self-registered account without touching its password. An empty dealership has nobody to approve a request, so this bootstrap cannot be a join request.</li><li>Afterwards the same action only files a join request for the dealership; the admin never binds a second member.</li><li>Keeps the right to appoint a replacement owner, which transfers the office.</li></ol></div>
     <div class="lane"><div class="ln">New employee<small>/register, /login</small></div><ol><li>Registers locally or signs in with Google / Firebase.</li><li>Lands on the no-access screen and requests to join one dealership.</li></ol></div>
     <div class="lane"><div class="ln">Owner<small>/team</small></div><ol><li>Sees the request in the header inbox and on the Team page.</li><li>Approves (membership created as <b>Sales</b>, audited) or rejects.</li><li>Appoints managers, demotes a manager back to sales, edits or removes any member below owner, and owns the dealership profile.</li></ol></div>
-    <div class="lane"><div class="ln">Manager<small>/team</small></div><ol><li>Shares the Team page and the dealership audit log with the owner.</li><li>Acts on sales members only: promotes one to manager, edits their full name and phone, removes them. No join requests, no dealership profile, no touching the owner or another manager.</li></ol></div>
+    <div class="lane"><div class="ln">Manager<small>/team</small></div><ol><li>Shares the Team page and the dealership audit log with the owner.</li><li>Acts on sales members only: promotes one to manager, edits their full name and phone, removes them, and with the owner decides which of them may see other dealerships' inventory. No join requests, no dealership profile, no touching the owner or another manager.</li></ol></div>
     <div class="lane"><div class="ln">Sales<small>/dms</small></div><ol><li>Next sign-in lands on DMS with full access to the dealership's business data and nothing else; no Team item appears in the menu.</li><li>The header inbox still works, showing the dealership's buyer-site inquiries so a web lead reaches whoever is on the floor. Join requests are not shown, because only the owner acts on them.</li></ol></div>
   </div>
 
@@ -890,9 +910,9 @@ footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--line);font-si
     <div class="arrow">→</div>
     <div class="step"><span class="who">Leads / CRM</span><b>Sell the deal</b><span>Follow up, qualify, settle on the buyer.</span></div>
     <div class="arrow">→</div>
-    <div class="step"><span class="who">DMS</span><b>Sell</b><span>Date + price together, a buyer, and the salesperson recorded; purchase fields lock; open leads close; needs no open work orders.</span></div>
+    <div class="step"><span class="who">DMS</span><b>Sell</b><span>Date + price together, a buyer, and the salesperson recorded; HST and the customer total shown and stored; purchase fields lock; open leads close; needs no open work orders.</span></div>
     <div class="arrow">→</div>
-    <div class="step"><span class="who">Payments</span><b>Collect</b><span>Record payments to zero balance; print the bill of sale.</span></div>
+    <div class="step"><span class="who">Payments</span><b>Collect</b><span>Record payments until the price plus HST is paid; print the bill of sale.</span></div>
   </div>
   <p>Every step writes an audit row in the same transaction as the change. Changing the vehicle's condition, or the ad's text, type or medium, makes a previously passed check <b>Stale</b>, which removes the vehicle from the buyer site until it is checked again.</p>
   <div class="tbl"><table>
@@ -904,8 +924,9 @@ footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--line);font-si
       <tr><td><b>Advertise</b></td><td>Writes the ad title and body, picks cash, finance or lease and online or broadcast, fills the salesperson's disclosure checklist, runs the check, then marks it Ready.</td><td>See <a href="#compliance">section 9</a>. Ready and TXT export are possible only while the latest check passed on exactly the text now on screen.</td></tr>
       <tr><td><b>Publish</b></td><td>Nothing further: a Ready, passed vehicle appears on the dealership's public page.</td><td>The public page shows no VIN, no purchase or repair cost, no sold price and no customer data.</td></tr>
       <tr><td><b>Sell the deal</b></td><td>Works the leads, calls the customer, records notes and follow-up dates.</td><td>Only one open opportunity can exist per customer and vehicle, so two salespeople cannot work the same deal twice over.</td></tr>
-      <tr><td><b>Sell</b></td><td>Opens the Sell dialog, which shows purchase cost, workshop spend and list price, and enters the sold date, the price and the buyer.</td><td>The sale is refused if the vehicle has open work orders, if it is already sold, if the date is before the date added or later than today, or if the price is missing or not positive. A CRM buyer is linked to the vehicle in the same transaction; a walk-in buyer can be recorded as <b>Other</b> with a typed name. The sale records who sold it, locks the purchase fields, and closes the vehicle's open leads — the buyer's as Won and the rest as Lost with the reason "Vehicle sold".</td></tr>
-      <tr><td><b>Collect</b></td><td>Records each payment taken at the dealership and prints the bill of sale.</td><td>Payments are only possible after the sale is recorded, cannot exceed the balance due, and cannot be dated before the sale or in the future. The vehicle row is locked while a payment is recorded, so simultaneous entries cannot overdraw the balance.</td></tr>
+      <tr><td><b>Sell</b></td><td>Opens the Sell dialog, which shows purchase cost, workshop spend and list price, and enters the sold date, the price and the buyer; the dialog shows the HST (13%) and the total cost for the customer as the price is typed.</td><td>The sale is refused if the vehicle has open work orders, if it is already sold, if the date is before the date added or later than today, or if the price is missing or not positive. A CRM buyer is linked to the vehicle in the same transaction; a walk-in buyer can be recorded as <b>Other</b> with a typed name. The sale records who sold it and its HST, sets a CRM buyer's status to Purchased, locks the purchase fields, and closes the vehicle's open leads — the buyer's as Won and the rest as Lost with the reason "Vehicle sold".</td></tr>
+      <tr><td><b>Collect</b></td><td>Records each payment taken at the dealership and prints the bill of sale.</td><td>Payments are only possible after the sale is recorded, cannot exceed the balance due against the price plus HST, and cannot be dated before the sale or in the future. The vehicle row is locked while a payment is recorded, so simultaneous entries cannot overdraw the balance.</td></tr>
+      <tr><td><b>Return</b> (only if the deal falls through)</td><td>The owner or a manager presses <b>Return to inventory</b> on the sold vehicle and picks a reason, with a note when the reason is Other.</td><td>Refused while any payment is recorded on the vehicle. The undone sale is kept in the vehicle's Sale returns list; the vehicle is back in stock with its sale fields cleared and the buyer's link removed, while the customer and the leads the sale closed are unchanged. The buyer site lists the vehicle again under its usual rule.</td></tr>
     </tbody>
   </table></div>
 
@@ -963,22 +984,24 @@ footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--line);font-si
   <h3>8.7 Vehicle states</h3>
   <div class="states">
     <span class="chip blue">IN_STOCK</span><span class="arrow">→ Sell (date + price) →</span><span class="chip green">SOLD</span>
+    <span class="arrow">→ Return to inventory (reason; no payments recorded) →</span><span class="chip blue">IN_STOCK</span>
     <span class="arrow">·</span><span class="chip gray">Soft-deleted</span><span class="arrow">kept for history</span>
   </div>
+  <p>Return to inventory is the only way back from <code>SOLD</code>. Only the owner or a manager may use it, and only while no payment is recorded; the undone sale is kept as a sale-return row with its reason, so the history shows both the sale and its reversal.</p>
 
   <h3><span class="key">FLOW-07</span>8.8 Money: payments and the bill of sale</h3>
   <div class="flow">
     <div class="step"><span class="who">Any member</span><b>Record a payment</b><span>Amount, method (cash, debit, credit card, cheque, bank transfer, financing, other), date and an optional note.</span></div>
     <div class="arrow">→</div>
-    <div class="step"><span class="who">Core</span><b>Check against the sale</b><span>Sale recorded, two decimals at most, not more than the balance due, date between the sale date and today.</span></div>
+    <div class="step"><span class="who">Core</span><b>Check against the sale</b><span>Sale recorded, two decimals at most, not more than the balance due against the price plus HST, date between the sale date and today.</span></div>
     <div class="arrow">→</div>
     <div class="step"><span class="who">Owner / Manager</span><b>Read the ledger</b><span>Every payment, the total taken and the balance due. A sales member sees only the entry they just recorded.</span></div>
     <div class="arrow">→</div>
     <div class="step"><span class="who">Owner / Manager</span><b>Correct a mistake</b><span>Removing an entry keeps the row and records the removed amount, method and date in the audit trail.</span></div>
     <div class="arrow">→</div>
-    <div class="step"><span class="who">DMS</span><b>Print the bill of sale</b><span>Dealer, buyer, vehicle, sale price, payments and balance on one printable page.</span></div>
+    <div class="step"><span class="who">DMS</span><b>Print the bill of sale</b><span>Dealer, buyer, vehicle, sale price, HST, total, payments and balance on one printable page.</span></div>
   </div>
-  <p>No card is ever processed and no bank is contacted: this is a record of money already taken at the dealership, and the bill of sale is a template rather than a lawyer-reviewed contract. Every accepted payment, and every refused attempt, is recorded — the accepted ones in the vehicle's audit history, the refused ones in the service log with the reason.</p>
+  <p>No card is ever processed and no bank is contacted: this is a record of money already taken at the dealership, and the bill of sale is a template rather than a lawyer-reviewed contract. Every accepted payment, and every refused attempt, is recorded — the accepted ones in the vehicle's audit history, the refused ones in the service log with the reason. There is no refund workflow: a sold vehicle with recorded payments cannot be returned to inventory until the owner or a manager removes those payments.</p>
 
   <h3>8.9 Refusals a user will actually meet</h3>
   <p>These are the deliberate stops built into the flows above. Each one is shown on the screen as a sentence, not as a technical error.</p>
@@ -988,6 +1011,9 @@ footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--line);font-si
       <tr><td>Sell a vehicle with unfinished workshop tasks</td><td><code>WORK_ORDERS_OPEN</code></td><td>The sale would record a profit figure the workshop is about to change.</td></tr>
       <tr><td>Sell a vehicle twice, or edit a sold vehicle's purchase fields</td><td><code>SOLD_LOCKED</code></td><td>A completed sale is a financial record.</td></tr>
       <tr><td>Sell a vehicle to a buyer other than the customer already linked to it</td><td><code>VEHICLE_ALREADY_LINKED</code></td><td>One vehicle has one owner; the link must be corrected first.</td></tr>
+      <tr><td>Return a sold vehicle to inventory while payments are recorded on it</td><td><code>PAYMENTS_RECORDED</code></td><td>There is no refund workflow; the money record must be corrected first.</td></tr>
+      <tr><td>Open other dealerships' inventory as a sales member who was not allowed it, export customers as a manager or sales member, or open a customer's ID documents as anyone but the owner</td><td><b>403</b></td><td>These are owner or manager decisions, and an ID document is sensitive personal data.</td></tr>
+      <tr><td>Create a dealership with a dealer number another dealership already uses</td><td><code>DUP_DEALER_NUMBER</code></td><td>The OMVIC registration number identifies one dealership.</td></tr>
       <tr><td>Mark Ready or export an ad whose text changed since it passed</td><td><code>CHECK_STALE</code> / <code>NOT_PASSED</code></td><td>Only the exact text that was checked may be published.</td></tr>
       <tr><td>Open a second opportunity for the same customer and vehicle</td><td><code>LEAD_DUPLICATE</code></td><td>One live opportunity per customer and car keeps the pipeline figures honest.</td></tr>
       <tr><td>Change a won or lost opportunity</td><td><code>LEAD_CLOSED</code></td><td>Closed outcomes are history; notes may still be added, or it can be reopened.</td></tr>
@@ -1899,13 +1925,13 @@ footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--line);font-si
     <thead><tr><th>Area</th><th>Entity type</th><th>Audited actions</th></tr></thead>
     <tbody>
       <tr><td>Sign-in and accounts</td><td><code>APP_USER</code></td><td>Successful sign-in (<code>LOGIN</code>), failed sign-in with method and reason (<code>LOGIN_FAILED</code>), registration by password, Google or Firebase, password reset, account deletion, and a member's full name or phone edited by the owner or a manager</td></tr>
-      <tr><td>Inventory</td><td><code>VEHICLE</code></td><td>Create, edit, sell, soft delete; repair cost added by a completed work order; payment added or removed; each social share with its channel (<code>SHARE</code>)</td></tr>
-      <tr><td>Customers</td><td><code>CUSTOMER</code>, <code>CUSTOMER_VEHICLE</code></td><td>Create, edit, soft delete, link and unlink a vehicle</td></tr>
+      <tr><td>Inventory</td><td><code>VEHICLE</code></td><td>Create, edit, sell, soft delete; repair cost added by a completed work order; payment added or removed; each social share with its channel (<code>SHARE</code>); each return to inventory with its reason (<code>RETURN</code>; the note is never copied)</td></tr>
+      <tr><td>Customers</td><td><code>CUSTOMER</code>, <code>CUSTOMER_VEHICLE</code>, <code>CUSTOMER_ATTACHMENT</code></td><td>Create, edit (including each <code>status</code> change), soft delete, link and unlink a vehicle; the owner's CSV export (<code>EXPORT</code> on record <code>#0</code>, the count only); ID document upload and delete with the file type and size, never the file name or content</td></tr>
       <tr><td>Sales leads</td><td><code>LEAD</code></td><td>Create, stage / owner / follow-up changes, notes; buyer-site inquiries (actor <code>buyer-site</code>)</td></tr>
       <tr><td>Work orders and photos</td><td><code>WORK_ORDER</code>, <code>VEHICLE_PHOTO</code></td><td>Create and status changes; photo upload, enhance and delete</td></tr>
       <tr><td>Advertising</td><td><code>LISTING</code></td><td>Ad edits, each compliance check run with its result (<code>CHECK</code>), each TXT export (<code>EXPORT</code>)</td></tr>
       <tr><td>Community</td><td><code>COMMUNITY_CHANNEL</code>, <code>COMMUNITY_MESSAGE</code></td><td>Channel created by the admin (no dealership); message or reply posted, with its channel, topic and thread; message deleted by its author or the moderator. The message text is never recorded</td></tr>
-      <tr><td>Administration</td><td><code>DEALER</code>, <code>MEMBERSHIP</code>, <code>RULE_OVERRIDE</code></td><td>Dealership create, edit and soft delete; bind, unbind, tier change (both rows when the owner is transferred), filed and approved join requests, member removal; OMVIC rule changes</td></tr>
+      <tr><td>Administration</td><td><code>DEALER</code>, <code>DEALER_ATTACHMENT</code>, <code>MEMBERSHIP</code>, <code>RULE_OVERRIDE</code>, <code>CUSTOM_RULE</code></td><td>Dealership create, edit and soft delete, with the registration details by value and the private notes only as set or unset; dealership attachment upload and delete (platform log only); bind, unbind, tier change (both rows when the owner is transferred), filed and approved join requests, member removal, a sales member's other-dealerships inventory switch; OMVIC rule changes and admin-defined rule create, edit and delete</td></tr>
     </tbody>
   </table></div>
   <p>Only changes are audited, not page views. A save that changes nothing writes no row. Where a value is free text a buyer or user typed, the row records that the field was set rather than copying the text: a walk-in buyer's name, for instance, is marked as recorded without being duplicated into the trail.</p>
@@ -1916,7 +1942,7 @@ footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--line);font-si
     <tbody>
       <tr><td>Actor</td><td>Username of the person, or <code>anonymous</code>, <code>buyer-site</code> or <code>system</code></td></tr>
       <tr><td>Actor name and role</td><td>The actor's display name and role at the moment of the event: platform admin, or owner, manager or sales at that dealership. Empty for unknown actors and for an account with no dealership</td></tr>
-      <tr><td>Action</td><td><code>CREATE</code>, <code>UPDATE</code>, <code>SELL</code>, <code>LINK</code>, <code>UNLINK</code>, <code>NOTE</code>, <code>DELETE</code>, <code>LOGIN</code>, <code>LOGIN_FAILED</code>, <code>CHECK</code>, <code>EXPORT</code></td></tr>
+      <tr><td>Action</td><td><code>CREATE</code>, <code>UPDATE</code>, <code>SELL</code>, <code>LINK</code>, <code>UNLINK</code>, <code>NOTE</code>, <code>DELETE</code>, <code>LOGIN</code>, <code>LOGIN_FAILED</code>, <code>CHECK</code>, <code>EXPORT</code>, <code>SHARE</code>, <code>RETURN</code></td></tr>
       <tr><td>Entity</td><td>Entity type and record id</td></tr>
       <tr><td>New values</td><td>Each changed field with its new value</td></tr>
       <tr><td>Previous values</td><td>The same fields with the values they replaced</td></tr>
@@ -1953,14 +1979,14 @@ footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--line);font-si
 <section id="data">
   <h2><span class="num">11</span>Data model</h2>
   <p>One MySQL database, <code>dealer_core</code>. Every business table carries <code>dealer_id</code> and is filtered by the request's tenant; the two community tables are the only platform-wide exception. Six entities carry an optimistic-lock <code>version</code> &mdash; <code>dealer</code>, <code>vehicle</code>, <code>customer</code>, <code>listing</code>, <code>work_order</code> and <code>sales_lead</code> &mdash; and a stale write to one of them returns <code>409 VERSION_CONFLICT</code>. The rest (links, photos, payments, lead notes, memberships, audit rows) are append-only or single-step writes and carry no version.</p>
-  <div class="callout"><p><b>Nothing is deleted.</b> DealerOps keeps financial and sales records, so a delete only sets <code>deleted_at</code> on <code>vehicle</code>, <code>customer</code>, <code>customer_vehicle</code>, <code>vehicle_photo</code> and <code>vehicle_payment</code>. The row stays for history and audit, and active lists, the ledger and the buyer site skip it because each of those entities is read through a filter that excludes a deleted row. <code>customer_vehicle</code> is on that list: unlinking a vehicle that is still in stock stamps <code>deleted_at</code> on the link rather than removing it, and a sold vehicle cannot be unlinked at all — the attempt is refused with <b>409</b> <code>SOLD_LOCKED</code>, because the buyer’s name on a completed sale is read through that link. There is no retention job that anonymizes or purges data.</p></div>
+  <div class="callout"><p><b>Nothing is deleted.</b> DealerOps keeps financial and sales records, so a delete only sets <code>deleted_at</code> on <code>vehicle</code>, <code>customer</code>, <code>customer_vehicle</code>, <code>vehicle_photo</code> and <code>vehicle_payment</code>. The row stays for history and audit, and active lists, the ledger and the buyer site skip it because each of those entities is read through a filter that excludes a deleted row. <code>customer_vehicle</code> is on that list: unlinking a vehicle that is still in stock stamps <code>deleted_at</code> on the link rather than removing it, and a sold vehicle cannot be unlinked at all — the attempt is refused with <b>409</b> <code>SOLD_LOCKED</code>, because the buyer’s name on a completed sale is read through that link. The customer and dealership attachments are soft-deleted the same way, and the sale returns are only ever added. The one exception is an admin-defined ad rule, a platform setting rather than a business record: deleting it removes the row, and its audit rows keep what it was. There is no retention job that anonymizes or purges data.</p></div>
   <div class="tbl"><table>
     <thead><tr><th>Area</th><th>Tables</th><th>Key rules</th></tr></thead>
     <tbody>
-      <tr><td>Identity and tenancy</td><td><code>dealer</code>, <code>app_user</code>, <code>membership</code>, <code>notification</code></td><td>Username is the account key and JWT subject. Exactly one active membership per user; it carries <code>OWNER</code> / <code>MANAGER</code> / <code>SALES</code>, with at most one active owner per dealership &mdash; a dealership created but not yet bound has none, and once it has active staff it must keep one. A full name is not unique. Notifications hold join requests.</td></tr>
-      <tr><td>Inventory</td><td><code>vehicle</code>, <code>vehicle_photo</code>, <code>work_order</code>, <code>vehicle_payment</code></td><td>VIN unique per dealership; custom <code>source_other</code> required for the <code>OTHER</code> source; optional <code>acquired_from_name</code> and <code>acquired_from_address</code>; sold pair; sold lock; the sale stores <code>sold_by</code> (the salesperson's username) and either the linked customer or a typed <code>sold_to_name</code>; photos as original + enhanced blobs; dealership logo stored on <code>dealer</code></td></tr>
-      <tr><td>Customers and sales</td><td><code>customer</code>, <code>customer_vehicle</code>, <code>sales_lead</code>, <code>sales_lead_note</code></td><td>One active customer per vehicle (unlinked rows are kept); no customer field is unique, name and phone included; <code>customer.notes</code> is free text; lead notes append-only; at most one open lead per customer and vehicle</td></tr>
-      <tr><td>Advertising</td><td><code>listing</code>, <code>compliance_check</code>, <code>compliance_rule_override</code></td><td>One listing per vehicle, holding the copy, the ad type and medium, the disclosure checklist (prior use, warranty terms, annual kilometre allowance) and a Draft/Ready status. <code>contentVersion</code> increments on a real content change; each check stores its rule findings, AI notes, AI status, recommendation and the content version it judged</td></tr>
+      <tr><td>Identity and tenancy</td><td><code>dealer</code>, <code>dealer_attachment</code>, <code>app_user</code>, <code>membership</code>, <code>notification</code></td><td>Username is the account key and JWT subject. The admin-only <code>dealer_number</code> (unique among dealerships not deleted, ignoring case), <code>hst_number</code>, <code>mailing_address</code>, <code>employee_count</code> and <code>admin_notes</code> sit on <code>dealer</code>; <code>dealer_attachment</code> holds the admin's files as blobs. <code>membership.shared_inventory_access</code> (off by default) lets a sales member see other dealerships' inventory. Exactly one active membership per user; it carries <code>OWNER</code> / <code>MANAGER</code> / <code>SALES</code>, with at most one active owner per dealership &mdash; a dealership created but not yet bound has none, and once it has active staff it must keep one. A full name is not unique. Notifications hold join requests.</td></tr>
+      <tr><td>Inventory</td><td><code>vehicle</code>, <code>vehicle_photo</code>, <code>work_order</code>, <code>vehicle_payment</code>, <code>vehicle_sale_return</code></td><td>VIN unique per dealership; custom <code>source_other</code> required for the <code>OTHER</code> source; optional <code>acquired_from_name</code> and <code>acquired_from_address</code>; sold pair; sold lock; the sale stores <code>sold_by</code> (the salesperson's username), <code>sold_hst</code> (the HST, rounded to the cent; empty on sales recorded before HST was added) and either the linked customer or a typed <code>sold_to_name</code>; <code>vehicle_sale_return</code> keeps each undone sale with its reason, note, who returned it and when; photos as original + enhanced blobs; dealership logo stored on <code>dealer</code></td></tr>
+      <tr><td>Customers and sales</td><td><code>customer</code>, <code>customer_vehicle</code>, <code>customer_attachment</code>, <code>sales_lead</code>, <code>sales_lead_note</code></td><td>One active customer per vehicle (unlinked rows are kept); no customer field is unique, name and phone included; <code>customer.notes</code> is free text; <code>customer.status</code> is <code>TEST_DRIVE</code>, <code>PURCHASED</code> or empty; <code>customer_attachment</code> holds up to 3 ID documents per customer as blobs; lead notes append-only; at most one open lead per customer and vehicle</td></tr>
+      <tr><td>Advertising</td><td><code>listing</code>, <code>compliance_check</code>, <code>compliance_rule_override</code>, <code>compliance_custom_rule</code></td><td>One listing per vehicle, holding the copy, the ad type and medium, the disclosure checklist (prior use, warranty terms, annual kilometre allowance) and a Draft/Ready status. <code>contentVersion</code> increments on a real content change; each check stores its rule findings, AI notes, AI status, recommendation and the content version it judged. <code>compliance_custom_rule</code> holds the admin-defined phrase rules, platform-wide like the overrides</td></tr>
       <tr><td>Community</td><td><code>community_channel</code>, <code>community_message</code></td><td>Platform-wide, no tenant filter. Three starter channels; a channel's fixed topic list; each message stores its author's display name, dealership name and role as at posting time, its topic, and for a reply its thread (<code>parent_id</code>) and the answered reply. A deleted message keeps its row</td></tr>
       <tr><td>Audit</td><td><code>audit_event</code></td><td>Append-only; actor with display-name and role snapshots, dealership id and name snapshot, entity, action, new and previous values, client IP and location, time</td></tr>
     </tbody>
@@ -2396,7 +2422,7 @@ footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--line);font-si
       <ul>
         <li><b>401</b> not signed in · <b>403</b> wrong role or no dealership</li>
         <li><b>404</b> missing or another dealership's record</li>
-        <li><b>409</b> business conflicts: <code>SOLD_LOCKED</code>, <code>DUP_MEMBER</code>, <code>LAST_OWNER</code>, <code>VEHICLE_ALREADY_LINKED</code>, <code>CHECK_STALE</code>, <code>NOT_PASSED</code>, <code>WORK_ORDERS_OPEN</code>, <code>LEAD_CLOSED</code>, <code>LEAD_DUPLICATE</code></li>
+        <li><b>409</b> business conflicts: <code>SOLD_LOCKED</code>, <code>DUP_MEMBER</code>, <code>LAST_OWNER</code>, <code>VEHICLE_ALREADY_LINKED</code>, <code>CHECK_STALE</code>, <code>NOT_PASSED</code>, <code>WORK_ORDERS_OPEN</code>, <code>LEAD_CLOSED</code>, <code>LEAD_DUPLICATE</code>, <code>PAYMENTS_RECORDED</code>, <code>DUP_DEALER_NUMBER</code></li>
         <li><b>429</b> rate limited · <b>502</b> <code>AI_UNAVAILABLE</code> / <code>CATALOG_UNAVAILABLE</code></li>
       </ul>
     </div>
@@ -2406,13 +2432,13 @@ footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--line);font-si
     <thead><tr><th>Family</th><th>Representative routes</th><th>Access</th></tr></thead>
     <tbody>
       <tr><td>Auth and self</td><td><code>POST /auth/login|register|google|firebase</code>, <code>GET|PATCH|DELETE /me</code></td><td>Anonymous / signed in</td></tr>
-      <tr><td>Admin</td><td><code>/admin/dealers</code>, <code>/admin/dealers/{id}/members</code>, <code>…/role</code>, <code>…/password</code>, <code>/admin/pending-users</code>, <code>/admin/compliance-rules</code>, <code>/admin/audit</code></td><td>Platform.Admin</td></tr>
-      <tr><td>DMS</td><td><code>/vehicles</code> (filters include <code>source</code>, <code>sourceOther</code>, <code>adKind</code>, <code>medium</code>, <code>checkStatus</code>, <code>buyerSite</code>), <code>/vehicles/source-other-options</code>, <code>/vehicles/{id}/sell</code>, <code>/vehicles/report/sales?period=</code>, <code>/vehicles/{id}/work-orders</code>, <code>/vehicles/{id}/photos</code>, <code>/vehicles/{id}/payments</code>, <code>/catalog/*</code></td><td>Dealer.User</td></tr>
-      <tr><td>CRM and leads</td><td><code>/customers</code>, <code>/customers/duplicates</code>, <code>PUT|DELETE /customers/{id}/vehicles/{vehicleId}</code>, <code>/leads</code>, <code>/leads/{id}/notes</code>, <code>/leads/{id}/reopen</code>, <code>/leads/report/funnel</code>, <code>/members</code></td><td>Dealer.User</td></tr>
+      <tr><td>Admin</td><td><code>/admin/dealers?q=</code> (name or phone), <code>/admin/dealers/{id}/attachments</code>, <code>/admin/dealers/{id}/members</code>, <code>…/role</code>, <code>…/password</code>, <code>/admin/pending-users</code>, <code>/admin/compliance-rules</code>, <code>/admin/compliance-rules/custom</code>, <code>/admin/audit</code></td><td>Platform.Admin</td></tr>
+      <tr><td>DMS</td><td><code>/vehicles</code> (filters include <code>source</code>, <code>sourceOther</code>, <code>adKind</code>, <code>medium</code>, <code>checkStatus</code>, <code>buyerSite</code>), <code>/vehicles/source-other-options</code>, <code>/vehicles/{id}/sell</code>, <code>/vehicles/report/sales?period=</code>, <code>/vehicles/{id}/work-orders</code>, <code>/vehicles/{id}/photos</code>, <code>/vehicles/{id}/payments</code>, <code>GET /vehicles/sales-tax</code>, <code>POST /vehicles/{id}/return-to-inventory</code> (owner, manager), <code>GET /vehicles/{id}/returns</code>, <code>GET /vehicles/shared</code>, <code>/vehicles/shared/{id}</code> and its <code>…/photos</code> (owner, manager, or an allowed sales member), <code>/catalog/*</code></td><td>Dealer.User</td></tr>
+      <tr><td>CRM and leads</td><td><code>/customers?status=</code>, <code>/customers/duplicates</code>, <code>GET /customers/export</code> (owner), <code>/customers/{id}/attachments</code> (upload: any member; list, download, delete: owner), <code>PUT|DELETE /customers/{id}/vehicles/{vehicleId}</code>, <code>/leads</code>, <code>/leads/{id}/notes</code>, <code>/leads/{id}/reopen</code>, <code>/leads/report/funnel</code>, <code>/members</code></td><td>Dealer.User</td></tr>
       <tr><td>Ads</td><td><code>GET|PATCH /vehicles/{id}/listing</code>, <code>POST /listings/{id}/checks|ready|exports</code>, <code>GET|POST /vehicles/{id}/share</code> (share content; record the channel)</td><td>Dealer.User</td></tr>
       <tr><td>Community</td><td><code>GET|POST /community/channels</code> (create: admin only), <code>GET|POST /community/channels/{id}/messages?afterId=&amp;topic=</code> (post: dealer users), <code>DELETE /community/messages/{id}</code></td><td>Dealer.User / Admin</td></tr>
       <tr><td>Work orders</td><td><code>/vehicles/{id}/work-orders</code>, <code>PATCH /work-orders/{id}</code>, <code>/work-orders/report/settlement</code></td><td>Dealer.User</td></tr>
-      <tr><td>Team</td><td><code>/dealer/profile</code> and <code>/dealer/join-requests/**</code> (owner only); <code>/dealer/members/{username}</code>, <code>…/role</code>, <code>/dealer/audit</code> (owner or manager); <code>/dealer/notifications</code> (the header inbox, every member)</td><td>Owner / Manager</td></tr>
+      <tr><td>Team</td><td><code>/dealer/profile</code> and <code>/dealer/join-requests/**</code> (owner only); <code>/dealer/members/{username}</code>, <code>…/role</code>, <code>…/shared-inventory</code>, <code>/dealer/audit</code> (owner or manager); <code>/dealer/notifications</code> (the header inbox, every member)</td><td>Owner / Manager</td></tr>
       <tr><td>Assistant</td><td><code>POST /assistant/ask</code></td><td>Dealer.User</td></tr>
       <tr><td>Audit</td><td><code>GET /audit?entityType=&amp;entityId=</code>, <code>GET /dealer/audit</code> (owner, manager); <code>GET /admin/audit</code> (admin)</td><td>Owner / Manager / Admin</td></tr>
       <tr><td>Public</td><td><code>GET /catalog/vin/{vin}</code>, <code>/catalog/dealers</code> (directory with slug, logo flag, in-stock and sold counts), <code>/public/dealers/{slug}/inventory</code>, <code>…/{id}/logo</code>, <code>…/photo</code>, <code>…/share</code> (Open Graph page), <code>POST …/inquiries</code></td><td>Anonymous, rate-limited</td></tr>
@@ -2430,18 +2456,18 @@ footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--line);font-si
       <tr><td><code>/</code></td><td>Landing page with VIN decoder and sample ad checks that link to sign-up; no create-account button. Signed-in users are sent to their home page</td><td>Everyone</td></tr>
       <tr><td><code>/login</code>, <code>/register</code></td><td>Sign in and self sign-up (Google button when configured)</td><td>Visitors</td></tr>
       <tr><td><code>/shop</code>, <code>/shop/:dealer</code>, <code>/disclaimer</code></td><td>Buyer site (dealership pages by name) and disclaimer</td><td>Everyone</td></tr>
-      <tr><td><code>/admin</code></td><td>Dealerships, members, pending accounts, rules, audit</td><td>Admin</td></tr>
+      <tr><td><code>/admin</code></td><td>Dealerships (registration details, notes, attachments, name-or-phone search), members, pending accounts, ad rules (built-in and admin-defined), audit</td><td>Admin</td></tr>
       <tr><td><code>/dashboard</code></td><td>KPI overview</td><td>Owner, Manager, Sales</td></tr>
-      <tr><td><code>/dms</code>, <code>/dms/:vehicleId/bill-of-sale</code></td><td>Inventory (post-login home) and printable bill of sale</td><td>Owner, Manager, Sales</td></tr>
-      <tr><td><code>/crm</code>, <code>/leads</code>, <code>/reports/sales-funnel</code></td><td>Customers, leads, sales report</td><td>Owner, Manager, Sales</td></tr>
+      <tr><td><code>/dms</code>, <code>/dms/:vehicleId/bill-of-sale</code></td><td>Inventory (post-login home) with the <b>My inventory</b> / <b>Other dealerships</b> tabs, row photos, the vehicle View pop-up, sale and return dialogs, and the printable bill of sale with HST</td><td>Owner, Manager, Sales</td></tr>
+      <tr><td><code>/crm</code>, <code>/leads</code>, <code>/reports/sales-funnel</code></td><td>Customers (status, View pop-up, owner CSV export, ID documents), leads, sales report</td><td>Owner, Manager, Sales</td></tr>
       <tr><td><code>/ads</code></td><td>Ad compliance</td><td>Owner, Manager, Sales</td></tr>
-      <tr><td><code>/team</code></td><td>Members and dealership audit; the owner also has join requests and the dealership profile</td><td>Owner, Manager</td></tr>
+      <tr><td><code>/team</code></td><td>Members (with the <b>Other dealerships' inventory</b> column) and dealership audit; the owner also has join requests and the dealership profile</td><td>Owner, Manager</td></tr>
       <tr><td><code>/profile</code></td><td>Own full name, phone, account deletion</td><td>Users with business access</td></tr>
     </tbody>
   </table></div>
   <ul>
     <li><b>Guards</b>: signed-out users go to <code>/login</code>; the wrong role is redirected to its own home; an unbound user sees the no-access screen on every protected path.</li>
-    <li><b>Patterns</b>: list + side drawer for detail and edit; every page handles loading, empty, error and success states; errors show in the page, never as an empty table. An empty value is written out in words (<i>Not sold</i>, <i>Not set</i>, <i>Unassigned</i>, <i>None</i>), never shown as a dash.</li>
+    <li><b>Patterns</b>: list + side drawer for detail and edit, and a read-only <b>View</b> pop-up for a vehicle or a customer (closed by Close, the overlay or Escape); every page handles loading, empty, error and success states; errors show in the page, never as an empty table. An empty value is written out in words (<i>Not sold</i>, <i>Not set</i>, <i>Unassigned</i>, <i>None</i>), never shown as a dash.</li>
     <li><b>API layer</b>: all calls go through one client pointed at the configured Gateway URL, which attaches the bearer token. Pages never build service URLs.</li>
     <li>The footer shows the release time of web, gateway, core and ai, read from the Gateway's release endpoint.</li>
   </ul>
@@ -2683,13 +2709,13 @@ footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--line);font-si
   <div class="tbl"><table>
     <thead><tr><th>Feature</th><th>Where the logic runs</th><th>Data kept</th><th>Outside call</th></tr></thead>
     <tbody>
-      <tr><td>Sign-in, roles, team</td><td>Core (authentication, membership tiers)</td><td><code>app_user</code>, <code>membership</code>, <code>dealer</code>, <code>notification</code></td><td>Google or Firebase token check, optional</td></tr>
-      <tr><td>Inventory (DMS)</td><td>Core Vehicle module</td><td><code>vehicle</code></td><td>NHTSA VIN decode</td></tr>
+      <tr><td>Sign-in, roles, team</td><td>Core (authentication, membership tiers)</td><td><code>app_user</code>, <code>membership</code>, <code>dealer</code>, <code>dealer_attachment</code>, <code>notification</code></td><td>Google or Firebase token check, optional</td></tr>
+      <tr><td>Inventory (DMS)</td><td>Core Vehicle module, including the read-only shared inventory and the return to inventory</td><td><code>vehicle</code>, <code>vehicle_sale_return</code></td><td>NHTSA VIN decode</td></tr>
       <tr><td>Work orders</td><td>Core WorkOrder module</td><td><code>work_order</code></td><td>None</td></tr>
       <tr><td>Image Studio</td><td>Core Photo module (enhancement in Core)</td><td><code>vehicle_photo</code> (images stored in MySQL)</td><td>None; photos never go to AI</td></tr>
-      <tr><td>Customers and leads</td><td>Core Customer and Lead modules</td><td><code>customer</code>, <code>customer_vehicle</code>, <code>sales_lead</code>, <code>sales_lead_note</code></td><td>None</td></tr>
+      <tr><td>Customers and leads</td><td>Core Customer and Lead modules</td><td><code>customer</code>, <code>customer_vehicle</code>, <code>customer_attachment</code>, <code>sales_lead</code>, <code>sales_lead_note</code></td><td>None</td></tr>
       <tr><td>Payments and bill of sale</td><td>Core Payment module; the bill is printed by the browser</td><td><code>vehicle_payment</code></td><td>None</td></tr>
-      <tr><td>Ad compliance</td><td>Core runs the fixed OMVIC rules, then asks the AI service for advisory notes</td><td><code>listing</code>, <code>compliance_check</code>, <code>compliance_rule_override</code></td><td>AI service, then the model provider</td></tr>
+      <tr><td>Ad compliance</td><td>Core runs the fixed OMVIC rules, then asks the AI service for advisory notes</td><td><code>listing</code>, <code>compliance_check</code>, <code>compliance_rule_override</code>, <code>compliance_custom_rule</code></td><td>AI service, then the model provider</td></tr>
       <tr><td>Assistant</td><td>Core finds up to five of the dealership's records; the AI service words the answer</td><td>Reads existing tables only</td><td>AI service, then the model provider</td></tr>
       <tr><td>Buyer site</td><td>Core BuyerSite module with anonymous, rate-limited routes</td><td>Reads <code>listing</code> and <code>vehicle</code>; writes <code>customer</code>, <code>sales_lead</code></td><td>None</td></tr>
       <tr><td>Reports and dashboard</td><td>Core report endpoints, read-only</td><td>Reads vehicle, lead, work order and payment tables</td><td>None</td></tr>
@@ -2733,13 +2759,18 @@ footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--line);font-si
     <tbody>
       <tr><td>Marketplace publishing (Kijiji, AutoTrader.ca)</td><td><span class="chip amber">Simulated</span></td><td>Needs a partner agreement and dealer API credentials. The app offers Ready + TXT export, a labelled simulated publish flow, and the DealerOps buyer site as the real public channel.</td></tr>
       <tr><td>Card payment processing</td><td><span class="chip gray">Not built</span></td><td>Needs a merchant account and PCI scope. The payment ledger records payments taken at the dealership.</td></tr>
+      <tr><td>Refunds</td><td><span class="chip gray">Not built</span></td><td>There is no refund workflow. A sold vehicle with recorded payments cannot be returned to inventory (<code>PAYMENTS_RECORDED</code>); the owner or a manager removes the payments first, and the money is settled outside the system.</td></tr>
+      <tr><td>Sales tax</td><td><span class="chip blue">Single rate</span></td><td>One HST rate set in Core configuration (<code>Sales:HstRate</code>, default 13%, Ontario). It is not set per dealership or per province, and a sale recorded before HST was added (2026-12-09) keeps no HST. Revenue, gross profit and the sales report stay pre-tax.</td></tr>
+      <tr><td>Total cost for the customer</td><td><span class="chip blue">Price + HST only</span></td><td>The total is the sold price plus HST. Fees, warranty, financing and trade-in are not part of it.</td></tr>
+      <tr><td>Restricting a sales member's inventory</td><td><span class="chip blue">Other dealerships only</span></td><td>The owner or a manager can allow or stop a sales member seeing <i>other</i> dealerships' inventory (off by default). The dealership's own inventory is never restricted, because sales members need it to sell, link and follow up leads.</td></tr>
+      <tr><td>Shared inventory and customer files</td><td><span class="chip blue">Known limits</span></td><td>The row photo loads the full-size photo, as there is no thumbnail copy yet, so very large photos load a little slower. The CSV file name uses the browser's date, which can differ by a day from the server around midnight. Other dealerships see the list price today; whether to hide it, and whether managers should also export customers or see ID documents, are open questions to the client.</td></tr>
       <tr><td>OCR of documents</td><td><span class="chip gray">Not built</span></td><td>The configured model reads text only and no document type was specified; VIN decode covers vehicle data entry.</td></tr>
       <tr><td>Message queue, second database</td><td><span class="chip gray">Not built</span></td><td>No requirement needs them; they would add failure modes to the single-database design.</td></tr>
       <tr><td>Containerization</td><td><span class="chip amber">Changed</span></td><td>Replaced by Terraform + Azure Linux App Service packages.</td></tr>
       <tr><td>Automated production deployment</td><td><span class="chip amber">Partial</span></td><td>CI builds and validates; the production release is run by an operator because CI holds no Azure credential.</td></tr>
       <tr><td>Bill of sale</td><td><span class="chip blue">Template</span></td><td>Printable document, not a lawyer-reviewed contract.</td></tr>
       <tr><td>Custom domain</td><td><span class="chip blue">Supported, opt-in</span></td><td>Terraform binds a customer-owned hostname and an Azure-managed TLS certificate once the DNS record points at the web app. Not yet switched on: the default Azure host names are in use, and the dealership supplies the domain when it wants one.</td></tr>
-      <tr><td>Implementation acceptance</td><td><span class="chip green">Accepted</span></td><td>The current implementation was accepted on 2026-10-23. This page does not include a separate manual test-execution log or instructor sign-off.</td></tr>
+      <tr><td>Implementation acceptance</td><td><span class="chip green">Accepted</span></td><td>The current implementation was accepted on 2026-10-23. The additions of 2026-12-02, 2026-12-07 and 2026-12-09 are implemented and covered by Playwright specs, but not separately accepted by the client or claimed as deployed here. This page does not include a separate manual test-execution log or instructor sign-off.</td></tr>
     </tbody>
   </table></div>
   <div class="callout warn"><p>Rate-limit values and SLO targets ship with configurable defaults. They await the dealership's confirmation before production use.</p></div>
@@ -2752,7 +2783,7 @@ footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--line);font-si
       <tr><td>Four services, browser touches only the Gateway</td><td>§04</td><td>The C4 container diagram <code>design/assets/dealerops-c4-container-diagram.svg</code> and the service-boundary SVGs in <code>design/diagrams/architecture/</code> drawn before the build still match the four running apps on branch V3 (Figures 1, 1a, 1b)</td></tr>
       <tr><td>Role scopes are enforced on screen, not only by permission tables</td><td>§02, §07, §13</td><td>The three screenshots in §13 — Sales dashboard, Manager/Owner DMS, Platform Admin dealerships — taken from the running system show the exact separation the §02 table claims (<code>requirements/backup-data/*.png</code>)</td></tr>
       <tr><td>OMVIC rules fire before the AI, all three ad kinds covered</td><td>§09</td><td>The rule source <code>references/02-omvic.md</code>, the fixture catalogue <code>design/17-Ad-Check-Fixtures.md</code> and the Playwright specs under <code>playwright/tests/</code></td></tr>
-      <tr><td>Scope and change control honoured</td><td>§03, §16</td><td>Each scope move has its own record: iteration-2 role hierarchy CR (2026-11-03) and iteration-3 Other-source CR (2026-11-09) and community and social-share CR (2026-12-02) under <code>requirements/iteration-2/</code> and <code>requirements/iteration-3/</code>, each merged with the matching design update</td></tr>
+      <tr><td>Scope and change control honoured</td><td>§03, §16</td><td>Each scope move has its own record: iteration-2 role hierarchy CR (2026-11-03) and iteration-3 Other-source CR (2026-11-09), community and social-share CR (2026-12-02), admin dealership profile, search and rules CR and shared inventory and customer files CR (2026-12-07), and owner-level CRM, DMS and inventory CR (2026-12-09) under <code>requirements/iteration-2/</code> and <code>requirements/iteration-3/</code>, each merged with the matching design update</td></tr>
       <tr><td>Agile delivery with three sprints</td><td>§03</td><td>Sprint 1–3 reports and presentation decks under <code>project-plan/StatusReports1/</code>, <code>StatusReports2/</code>, <code>StatusReports3/</code>, plus eight weekly reports in <code>project-plan/weekly-report/</code> covering 2026-09-21 to 2026-11-15</td></tr>
       <tr><td>Implementation accepted</td><td>§16</td><td><code>project-plan/Implementation-Delivery-Status.md</code> records the 2026-10-23 acceptance; the Sprint 3 pack (<code>project-plan/StatusReports3/DealerOps_Status_Report_3_Completed.docx</code> and the final technical presentation) is the client-facing confirmation</td></tr>
       <tr><td>External sources recorded</td><td>§03</td><td><code>project-plan/Research-Log.md</code> lists every external source consulted during the build</td></tr>
@@ -2767,7 +2798,7 @@ footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--line);font-si
 <!-- 17 -->
 <section id="features">
   <h2><span class="num">17</span>Feature deep-dives: business logic and architecture</h2>
-  <p class="src"><b>Reference appendix.</b> Ten features, each one self-contained. Reach it from a <code>FLOW-nn</code> row in <a href="#trace">§8.0</a> or from a role card in §1, and read only the entry you need.</p>
+  <p class="src"><b>Reference appendix.</b> Thirteen features, each one self-contained. Reach it from a <code>FLOW-nn</code> row in <a href="#trace">§8.0</a> or from a role card in §1, and read only the entry you need.</p>
   <p>Each feature below is explained from two angles. The <b>business logic</b> column is what a staff member or buyer sees — what is accepted, what is refused, in what order. The <b>architecture</b> column is how the delivery runs — which service owns each step, which tables it writes, what it calls outside itself. A short <b>failure modes</b> paragraph closes each feature, so a reader can also predict what the screen shows when something goes wrong.</p>
 
   <h3>17.1 VIN decode (the add-vehicle form)</h3>
@@ -2823,17 +2854,18 @@ footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--line);font-si
     <div>
       <h4>Business logic</h4>
       <ol class="list">
-        <li>The Sell dialog on a vehicle shows purchase cost, workshop spend and list price, and requires the sold date, sold price and a buyer together.</li>
+        <li>The Sell dialog on a vehicle shows purchase cost, workshop spend and list price, and requires the sold date, sold price and a buyer together. As the price is typed it shows <b>HST (13%)</b> and the <b>Total cost for customer</b>.</li>
         <li>The buyer is either a CRM customer of the dealership (who is linked to the vehicle in the same transaction) or <b>Other</b> with a typed name.</li>
         <li>The sale is refused if the vehicle has open work orders, is already sold, if the date is before the date added or in the future, or if the price is missing or not positive.</li>
-        <li>After the sale, purchase fields lock (<code>SOLD_LOCKED</code>), the vehicle's open leads close — the buyer's as Won, the rest as Lost with reason "Vehicle sold" — and the salesperson's username is stored on the sale.</li>
+        <li>After the sale, purchase fields lock (<code>SOLD_LOCKED</code>), the vehicle's open leads close — the buyer's as Won, the rest as Lost with reason "Vehicle sold" — and the salesperson's username is stored on the sale. A CRM buyer's status becomes Purchased.</li>
+        <li>The sale stores its HST: the sold price × the configured rate, rounded to the cent half away from zero. The vehicle then answers with the HST and the total; revenue and gross profit stay pre-tax.</li>
       </ol>
     </div>
     <div>
       <h4>Architecture</h4>
       <ul>
-        <li><code>POST /vehicles/{id}/sell</code> on the Gateway → Core <code>VehicleService.Sell</code>.</li>
-        <li>Core opens one database transaction. Inside it: row-lock <code>vehicle</code>, verify no open <code>work_order</code>, verify not already sold, verify date and price, update the vehicle (<code>sold_on</code>, <code>sold_price</code>, <code>sold_by</code>, and <code>sold_to_name</code> only for a typed <b>Other</b> buyer), link or close <code>customer_vehicle</code> &mdash; a CRM buyer is recorded by that link, not by a customer id on the vehicle &mdash; close the vehicle's open <code>sales_lead</code> rows (Won for the buyer, Lost for the rest), and write one audit row.</li>
+        <li><code>POST /vehicles/{id}/sell</code> on the Gateway → Core <code>VehicleService.Sell</code>. The dialog reads the rate from <code>GET /vehicles/sales-tax</code> (Core configuration <code>Sales:HstRate</code>, default 0.13), never from a frontend constant; the stored amount is always computed by Core.</li>
+        <li>Core opens one database transaction. Inside it: row-lock <code>vehicle</code>, verify no open <code>work_order</code>, verify not already sold, verify date and price, update the vehicle (<code>sold_on</code>, <code>sold_price</code>, <code>sold_hst</code>, <code>sold_by</code>, and <code>sold_to_name</code> only for a typed <b>Other</b> buyer), set a CRM buyer's <code>status</code> to <code>PURCHASED</code>, link or close <code>customer_vehicle</code> &mdash; a CRM buyer is recorded by that link, not by a customer id on the vehicle &mdash; close the vehicle's open <code>sales_lead</code> rows (Won for the buyer, Lost for the rest), and write one audit row.</li>
         <li>Any failure rolls back the whole transaction; the client sees one coherent refusal, never a half-applied sale.</li>
         <li>Downstream: the ad's current check becomes Stale on the next read; the buyer site stops listing the vehicle because the Ready-and-current-pass condition no longer holds.</li>
       </ul>
@@ -2940,10 +2972,10 @@ footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--line);font-si
       <h4>Business logic</h4>
       <ol class="list">
         <li>Any member can record a payment on a sold vehicle: amount, method (cash, debit, credit card, cheque, bank transfer, financing, other), date and an optional note.</li>
-        <li>A payment must have at most two decimals, must not exceed the balance due and must be dated between the sale date and today.</li>
+        <li>A payment must have at most two decimals, must not exceed the balance due and must be dated between the sale date and today. The balance is measured against the total cost for the customer: the sold price plus its HST.</li>
         <li>Only the owner and managers see the ledger and the balance due; a sales member sees only the entry they just recorded.</li>
         <li>Owner and manager can remove a mistaken entry; the row is soft-deleted and the removal is itself audited.</li>
-        <li>The bill of sale is a printable page that combines dealer, buyer, vehicle, sale price, payments and balance. No card is ever charged.</li>
+        <li>The bill of sale is a printable page that combines dealer, buyer, vehicle, sale price, HST, total, payments and balance. No card is ever charged, and there is no refund workflow: payments must be removed before a sold vehicle can be returned to inventory.</li>
       </ol>
     </div>
     <div>
@@ -3003,6 +3035,76 @@ footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--line);font-si
     </div>
   </div>
   <p><b>Failure modes.</b> Finish without note or cost → <b>400</b>. Assignee is not a member of the dealership → <b>400</b>. Edit a Done or Cancelled task → <b>409</b>. Add a task to a sold vehicle → <b>409</b>.</p>
+  <h3>17.11 Return a sold vehicle to inventory</h3>
+  <div class="grid2">
+    <div>
+      <h4>Business logic</h4>
+      <ol class="list">
+        <li>The owner or a manager opens a sold vehicle's drawer and presses <b>Return to inventory</b>. A sales member has no such action.</li>
+        <li>The pop-up needs a reason &mdash; Customer return, Financing not approved, Deal cancelled, Data entry error or Other &mdash; and a note of up to 500 characters, required for Other.</li>
+        <li>The return is refused while any payment is recorded on the vehicle; the payments are removed first. There is no refund workflow.</li>
+        <li>The undone sale (date, price, HST, salesperson, buyer) is kept; the vehicle is back in stock with its sale fields cleared, and the buyer's link is removed. The customer record, its status and the leads the sale closed stay as they are.</li>
+        <li>Every member reads the vehicle's <b>Sale returns</b> in the drawer and the View pop-up: reason, note, who returned it and when, and the undone sale.</li>
+      </ol>
+    </div>
+    <div>
+      <h4>Architecture</h4>
+      <ul>
+        <li><code>POST /vehicles/{id}/return-to-inventory</code> with <code>{reason, note, version}</code> on the Gateway &rarr; Core <code>VehicleSaleReturnService</code>; <code>GET /vehicles/{id}/returns</code> lists the returns, newest first.</li>
+        <li>One transaction: lock the vehicle, check the version, the sale and that no payment is recorded, add a <code>vehicle_sale_return</code> row, set <code>status=IN_STOCK</code> and clear <code>sold_on</code>, <code>sold_price</code>, <code>sold_hst</code>, <code>sold_by</code> and <code>sold_to_name</code>, soft-delete the buyer's <code>customer_vehicle</code> link, and write the <code>VEHICLE</code>/<code>RETURN</code> and <code>CUSTOMER_VEHICLE</code>/<code>UNLINK</code> audit rows.</li>
+        <li>The audit row keeps the reason and the previous sale values; the note and the buyer's name are never copied into it.</li>
+        <li>Downstream: the buyer site lists the vehicle again under its usual rule, and the sales report no longer counts the sale.</li>
+      </ul>
+    </div>
+  </div>
+  <p><b>Failure modes.</b> A payment is recorded &rarr; <b>409</b> <code>PAYMENTS_RECORDED</code>. A sales member &rarr; <b>403</b>. Missing reason, Other without a note, or a vehicle that is not sold &rarr; <b>400</b> <code>VALIDATION</code>. Another dealership's vehicle &rarr; <b>404</b>. Record changed meanwhile &rarr; <b>409</b> <code>VERSION_CONFLICT</code>.</p>
+
+  <h3>17.12 Other dealerships' inventory, View pop-up and row photo</h3>
+  <div class="grid2">
+    <div>
+      <h4>Business logic</h4>
+      <ol class="list">
+        <li>The DMS page has a <b>My inventory</b> / <b>Other dealerships</b> tab bar for the owner, managers and any sales member the owner or a manager allowed on Team &rsaquo; Members (off by default; the owner and managers show <i>Always</i> there).</li>
+        <li>Other dealerships lists the in-stock and sold, non-deleted vehicles of every other active dealership, never the caller's own, with a Dealership column, a dealership filter, search, a status filter, sort and paging of 10.</li>
+        <li>It is read only: <b>View</b> is its only action. Purchase and repair cost, source, acquired-from details, sold price, buyer and salesperson are never sent, nor any customer, lead, payment, work-order or audit data; the dealership's name, phone, e-mail and address are shown so the caller can make contact.</li>
+        <li>In both tabs, each row shows the vehicle's first photo beside year, make and model, or a <i>No photo</i> box, and <b>View</b> opens a read-only pop-up with the details and a photo gallery. For the caller's own vehicle the pop-up shows every field, including costs, source, the sale with HST and total, and the sale returns.</li>
+        <li>The dealership's own inventory is never restricted for any tier.</li>
+      </ol>
+    </div>
+    <div>
+      <h4>Architecture</h4>
+      <ul>
+        <li><code>GET /vehicles/shared?q&amp;status&amp;dealerId&amp;sort&amp;page&amp;size</code>, <code>GET /vehicles/shared/{id}</code> and its <code>…/photos</code> and photo content routes &rarr; Core <code>SharedInventoryController</code> and <code>SharedInventoryService</code>, the one deliberate cross-dealership read. The response is a separate DTO without the private fields.</li>
+        <li>Access is checked on every request from the membership (<code>TenantGuard.RequireSharedInventoryAccess</code>): <code>OWNER</code> or <code>MANAGER</code>, or a <code>SALES</code> member with <code>membership.shared_inventory_access</code> on. <code>PUT /dealer/members/{username}/shared-inventory</code> (owner or manager) changes it from the next request, audited <code>MEMBERSHIP</code>/<code>UPDATE</code>; <code>/me</code> and <code>/members</code> carry <code>sharedInventoryAccess</code>.</li>
+        <li>Every own-inventory route keeps the tenant filter and still answers <b>404</b> for another dealership's vehicle. Shared reads are logged at Debug and not audited; nothing can be written through them.</li>
+        <li>The own and shared vehicle responses carry <code>coverPhotoId</code> (the oldest active photo), computed for a whole page in one query; the browser reads each image as a blob and releases it when the pop-up closes.</li>
+      </ul>
+    </div>
+  </div>
+  <p><b>Failure modes.</b> A sales member who was not allowed, the platform admin, or a member of an inactive dealership &rarr; <b>403</b>. The caller's own, a deleted, or an inactive dealership's vehicle on the shared detail, or another vehicle's photo id &rarr; <b>404</b>. A photo that cannot load shows the placeholder.</p>
+
+  <h3>17.13 Customer status, view, export and ID documents</h3>
+  <div class="grid2">
+    <div>
+      <h4>Business logic</h4>
+      <ol class="list">
+        <li>A new customer needs a <b>Status</b>, Test drive or Purchased. A second select then lists the dealership's in-stock cars: <b>Car purchased</b> (required) or <b>Car test-driven</b> (optional); the car is linked to the customer. Purchased is a CRM statement and does not sell the car; a DMS sale to a CRM customer sets them to Purchased.</li>
+        <li>Each row's <b>View</b> opens a read-only pop-up with the customer's details, status, linked vehicles, the first 10 leads and, for the owner only, the ID document names.</li>
+        <li>The owner's <b>Export CSV</b> downloads every active customer, newest first, as a UTF-8 file that opens in Excel; a cell starting with <code>=</code>, <code>+</code>, <code>-</code> or <code>@</code> is prefixed with <code>'</code>.</li>
+        <li>Any member who may create or edit a customer may upload ID documents (JPEG, PNG or PDF by content, 5 MB each, 3 per customer). Files picked on create upload after the customer is saved; a failed file leaves the customer saved and reopens it with the reason. Only the owner lists, downloads and deletes them.</li>
+      </ol>
+    </div>
+    <div>
+      <h4>Architecture</h4>
+      <ul>
+        <li>Status lives on <code>customer.status</code> (<code>TEST_DRIVE</code> | <code>PURCHASED</code> | empty); <code>GET /customers?status=</code> filters by it; each change is audited as the <code>status</code> field.</li>
+        <li><code>GET /customers/export</code> &rarr; Core <code>CustomerService</code>; the owner only, one <code>CUSTOMER</code>/<code>EXPORT</code> audit row with the count and no personal value.</li>
+        <li><code>/customers/{id}/attachments</code> &rarr; Core <code>CustomerAttachmentService</code>; files in <code>customer_attachment</code>, soft-deleted, counted under a lock on the customer so two uploads at once cannot pass 3. Upload and delete are audited with the type and size only.</li>
+        <li>The View pop-up reuses the existing customer, lead and attachment routes; it adds no endpoint.</li>
+      </ul>
+    </div>
+  </div>
+  <p><b>Failure modes.</b> No status on a new customer, or Purchased without a car &rarr; inline field errors. A manager or sales member exporting, or listing, downloading or deleting an ID document &rarr; <b>403</b>. Wrong file type, over 5 MB or a fourth file &rarr; <b>400</b> <code>VALIDATION</code> on <code>file</code>. Another dealership's or a deleted customer &rarr; <b>404</b>.</p>
 </section>
 
 <!-- 18 -->
@@ -3078,10 +3180,12 @@ footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--line);font-si
   <h4>18.2.5 Create a customer and link a vehicle</h4>
   <ol class="list">
     <li>Open <code>/crm</code> and press <b>Add customer</b>. Fill name, email, phone, home address and optionally notes.</li>
-    <li>Press <b>Save</b>. If any field matches another customer of the dealership, a warning appears — confirm and the record still saves (no customer field is unique).</li>
+    <li>Pick the <b>Status</b>: <b>Test drive</b> or <b>Purchased</b>. A second select lists the dealership's in-stock cars: for Purchased choose the <b>Car purchased</b> (required); for Test drive you may choose the <b>Car test-driven</b>. The chosen car is linked to the customer. Choosing Purchased does not sell the car; record the sale with <b>Sell</b> in DMS (§18.2.9).</li>
+    <li>Optionally, under <b>ID documents</b>, press <b>Add files</b> and pick up to 3 JPEG, PNG or PDF files of up to 5 MB each. They are listed as waiting.</li>
+    <li>Press <b>Save</b>. If any field matches another customer of the dealership, a warning appears — confirm and the record still saves (no customer field is unique). The waiting files then upload and the page says, for example, <i>Customer added. 1 file uploaded.</i> Only the owner sees the uploaded files; you see <i>Only the owner can view uploaded ID documents.</i></li>
     <li>In the customer drawer, press <b>Link vehicle</b> and pick any vehicle of the dealership that has no customer yet (in stock or sold).</li>
   </ol>
-  <p><b>If it refuses.</b> Trying to link a vehicle that already has a customer → <code>VEHICLE_ALREADY_LINKED</code>. Unlinking a sold vehicle → refused; sold links cannot be removed.</p>
+  <p><b>If it refuses.</b> No status, or Purchased without a car → inline field errors. Trying to link a vehicle that already has a customer → <code>VEHICLE_ALREADY_LINKED</code>. Unlinking a sold vehicle → refused; sold links cannot be removed. A file of the wrong type, over 5 MB, or a fourth file → the reason is shown beside the file; the customer stays saved and the form reopens on it.</p>
 
   <h4>18.2.6 Work a lead through to Won</h4>
   <ol class="list">
@@ -3112,8 +3216,8 @@ footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--line);font-si
   <ol class="list">
     <li>In the vehicle drawer on <code>/dms</code>, press <b>Sell</b>. The dialog shows purchase cost, workshop spend and list price.</li>
     <li>Pick the buyer: either a CRM customer of the dealership (they are linked to the vehicle in the same step) or <b>Other</b> with a typed buyer name.</li>
-    <li>Enter the sold date (between the date added and today) and the sold price (positive, at most two decimals).</li>
-    <li>Press <b>Confirm</b>. The vehicle becomes SOLD; purchase fields lock; open leads on the vehicle close (the buyer's lead as Won, the rest as Lost with reason "Vehicle sold"); the salesperson is recorded as you.</li>
+    <li>Enter the sold date (between the date added and today) and the sold price (positive, at most two decimals). As you type the price, the dialog shows <b>HST (13%)</b> and the <b>Total cost for customer</b> (price plus HST).</li>
+    <li>Press <b>Confirm</b>. The vehicle becomes SOLD with its HST stored; a CRM buyer's status becomes Purchased; purchase fields lock; open leads on the vehicle close (the buyer's lead as Won, the rest as Lost with reason "Vehicle sold"); the salesperson is recorded as you.</li>
   </ol>
   <p><b>If it refuses.</b> Open work orders → <code>WORK_ORDERS_OPEN</code>; finish or cancel them first. Vehicle already linked to another customer → <code>VEHICLE_ALREADY_LINKED</code>. Already sold → <code>SOLD_LOCKED</code>. Record changed since you opened the dialog → <code>VERSION_CONFLICT</code>; re-open and retry.</p>
 
@@ -3122,7 +3226,7 @@ footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--line);font-si
     <li>In the vehicle drawer, switch to <b>Payments</b>. Press <b>Record payment</b>.</li>
     <li>Enter amount, method (cash, debit, credit card, cheque, bank transfer, financing, other), date (between the sale date and today) and an optional note.</li>
     <li>Press <b>Save</b>. Your entry is confirmed; as a Sales member you see this entry only, not the ledger or the balance due.</li>
-    <li>When the balance reaches zero, open <b>Print bill of sale</b> from the drawer; the <code>/dms/{vehicleId}/bill-of-sale</code> page prints on one sheet.</li>
+    <li>When the total cost for the customer (price plus HST) is paid, open <b>Print bill of sale</b> from the drawer; it shows the sale price, HST, total, payments and balance; the <code>/dms/{vehicleId}/bill-of-sale</code> page prints on one sheet.</li>
   </ol>
   <p><b>If it refuses.</b> Amount larger than the remaining balance → <code>409</code>; the message carries the current balance. Three decimals → inline field error. Date before the sale → field error.</p>
 
@@ -3140,7 +3244,31 @@ footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--line);font-si
     <li>Read the units, revenue, gross profit and average days-to-sell; the per-salesperson table lists every member who sold in that period.</li>
     <li>Below, the lead funnel shows current open stages, the win rate, and the stage history by month; the workshop-settlement section totals finished work by month and assignee.</li>
     <li>The Dashboard (<code>/dashboard</code>) summarises inventory, sales, pipeline and workshop KPIs at a glance using the same period selector.</li>
+    <li>Revenue and gross profit are before tax: HST is not counted.</li>
   </ol>
+
+  <h4>18.2.13 View a vehicle or a customer</h4>
+  <ol class="list">
+    <li>On <code>/dms</code>, each row shows the vehicle's first photo beside year, make and model (a grey <i>No photo</i> box when it has none). Press <b>View</b> on a row.</li>
+    <li>A read-only pop-up shows the vehicle's details and its photos: click a thumbnail to show it large. A sold vehicle also shows the HST, the total and any <b>Sale returns</b>.</li>
+    <li>On <code>/crm</code>, press <b>View</b> on a customer row to see the name, status, contact details, notes, linked vehicles and the first 10 leads; press <b>Edit</b> to change the customer.</li>
+    <li>Close either pop-up with <b>Close</b>, a click outside it, or Escape.</li>
+  </ol>
+
+  <h4>18.2.14 Filter customers by status</h4>
+  <ol class="list">
+    <li>On <code>/crm</code>, use the Status filter to show only <b>Test drive</b> or <b>Purchased</b> customers; the list's Status column shows each customer's status.</li>
+    <li>To change a customer's status, press <b>Edit</b>, pick the new status and save. Older customers and customers from a buyer-site inquiry may have none.</li>
+  </ol>
+
+  <h4>18.2.15 Browse other dealerships' inventory (when allowed)</h4>
+  <ol class="list">
+    <li>On <code>/dms</code>, press the <b>Other dealerships</b> tab under the page header. The owner and managers always have it; a sales member has it only after the owner or a manager allows it (§18.3.6).</li>
+    <li>Search by VIN, stock number, make or model, and filter by dealership and by In stock or Sold.</li>
+    <li>Press <b>View</b> to see the vehicle, its photos and the dealership's name, phone, e-mail and address. Costs, the sold price, the buyer and the salesperson are never shown, and nothing can be edited, sold or shared.</li>
+    <li>Press <b>My inventory</b> to return to your own vehicles.</li>
+  </ol>
+  <p><b>If it refuses.</b> No <b>Other dealerships</b> tab → you were not allowed; ask the owner or a manager. Permission removed while you are on the tab → <b>403</b> on the next request.</p>
 
   <h3>18.3 Dealership Manager tasks</h3>
 
@@ -3172,6 +3300,22 @@ footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--line);font-si
     <li>Press <b>Details</b> to open a drawer with the full new and replaced values.</li>
   </ol>
 
+  <h4>18.3.5 Return a sold vehicle to inventory</h4>
+  <ol class="list">
+    <li>Open the sold vehicle's drawer on <code>/dms</code>. If payments are recorded, remove them first on <b>Payments</b> (§18.3.3): there is no refund workflow.</li>
+    <li>Press <b>Return to inventory</b>. Pick the <b>Return reason</b>: Customer return, Financing not approved, Deal cancelled, Data entry error or Other, and add a note (required for Other, up to 500 characters).</li>
+    <li>Confirm. The vehicle is back <code>IN_STOCK</code> with its sale fields cleared and the buyer's link removed; the customer and their leads are unchanged.</li>
+    <li>The vehicle's <b>Sale returns</b> list, in the drawer and the View pop-up, shows the reason, note, who returned it and when, and the undone sale.</li>
+  </ol>
+  <p><b>If it refuses.</b> Payments recorded → <code>PAYMENTS_RECORDED</code>; remove them and retry. Other without a note → field error. Record changed since you opened it → <code>VERSION_CONFLICT</code>.</p>
+
+  <h4>18.3.6 Allow a sales member to see other dealerships' inventory</h4>
+  <ol class="list">
+    <li>Open <code>/team</code> → <b>Members</b>. The <b>Other dealerships' inventory</b> column shows <i>Always</i> for the owner and managers and a checkbox for each sales member (off by default).</li>
+    <li>Tick the box to allow the member, or clear it to stop them. The change is audited and applies on their next request.</li>
+    <li>This only concerns other dealerships' vehicles: every member always keeps the dealership's own inventory.</li>
+  </ol>
+
   <h3>18.4 Dealership Owner tasks (manager tasks plus these)</h3>
 
   <h4>18.4.1 Approve or reject a join request</h4>
@@ -3183,7 +3327,7 @@ footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--line);font-si
   <h4>18.4.2 Edit the dealership profile (legal name, phone, email, address, logo)</h4>
   <ol class="list">
     <li>Open <code>/team</code> → <b>Profile</b> (owner-only tab).</li>
-    <li>Edit the legal name, phone, email, mailing address and upload a logo. Fields feed the OMVIC rule engine — the dealership's own contact details are what the ad is checked against.</li>
+    <li>Edit the legal name, phone, email, contact address and upload a logo. The dealer number, HST number, mailing address, staff count, notes and attachments are kept by the platform admin and are not on this tab. Fields feed the OMVIC rule engine — the dealership's own contact details are what the ad is checked against.</li>
     <li>Changing any such field marks every existing compliance check Stale; re-run the checks from <code>/ads</code>.</li>
   </ol>
 
@@ -3193,14 +3337,29 @@ footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--line);font-si
   </ol>
   <p><b>If it refuses.</b> Demoting or removing the dealership's only owner (yourself) → <code>LAST_OWNER</code>; ask the admin to appoint a replacement, which transfers the office.</p>
 
+  <h4>18.4.4 Export the customers to CSV</h4>
+  <ol class="list">
+    <li>Open <code>/crm</code> and press <b>Export CSV</b> (shown to the owner only).</li>
+    <li>The browser saves <code>customers-&lt;date&gt;.csv</code>. Open it in Excel: one row per active customer with name, phone, email, address, notes, linked vehicles and the date added.</li>
+    <li>A value starting with <code>=</code>, <code>+</code>, <code>-</code> or <code>@</code> shows a leading <code>'</code>, so a phone such as <code>+1…</code> appears as <code>'+1…</code>. The export is recorded in the activity log with the number of customers only.</li>
+  </ol>
+
+  <h4>18.4.5 View, download or delete a customer's ID documents</h4>
+  <ol class="list">
+    <li>Open the customer with <b>Edit</b> on <code>/crm</code>. The <b>ID documents</b> field lists the files with their size, who uploaded them and when.</li>
+    <li>Press a file's name to download it, or <b>Delete</b> to remove it; a deleted file no longer counts toward the 3-file limit.</li>
+    <li>The customer's <b>View</b> pop-up also lists the document names for you. Managers and sales members never see the list.</li>
+  </ol>
+
   <h3>18.5 Platform Admin tasks</h3>
 
   <h4>18.5.1 Open a new dealership and bind the first owner</h4>
   <ol class="list">
-    <li>Open <code>/admin</code> → <b>Dealerships</b> and press <b>New dealership</b>. Enter legal name, phone, email, mailing address.</li>
+    <li>Open <code>/admin</code> → <b>Dealerships</b> and press <b>New dealership</b>. Enter the legal name, contact phone, contact email and contact address, and the registration details: <b>Dealer number</b> (the OMVIC registration number), <b>HST number</b> (nine digits, <code>RT</code>, four digits; spaces and hyphens are removed) and <b>Mailing address</b> (press <b>Same as contact address</b> to copy it). Optionally enter the <b>Number of staff</b> (0–9999), <b>Notes</b> (only the admin ever sees them) and <b>Attachments</b> (PDF, JPEG or PNG, up to 10 MB each, 10 per dealership; they upload once the dealership is saved).</li>
     <li>In the dealership's Members tab, create an account (or pick a pending self-registered one) and press <b>Bind as owner</b>. This bootstrap only works while the dealership has no owner.</li>
     <li>After an owner exists, the same button files a join request to that dealership instead; the owner approves it from <code>/team</code>.</li>
   </ol>
+  <p><b>If it refuses.</b> Dealer number already used by another dealership → <code>DUP_DEALER_NUMBER</code>. HST number in the wrong form, or a field too long → inline field error. A file that fails leaves the dealership saved, with the reason beside the file.</p>
 
   <h4>18.5.2 Transfer a dealership's owner</h4>
   <ol class="list">
@@ -3217,7 +3376,7 @@ footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--line);font-si
 
   <h4>18.5.4 Edit the global OMVIC rule settings</h4>
   <ol class="list">
-    <li>Open <code>/admin</code> → <b>Compliance rules</b>.</li>
+    <li>Open <code>/admin</code> → <b>Ad rules</b>.</li>
     <li>For any rule, disable it, switch between BLOCK and REVIEW, or override the message shown to the user.</li>
     <li>Saving any change marks every existing compliance check Stale across the platform, so every ad is rechecked under the new rules.</li>
   </ol>
@@ -3226,6 +3385,21 @@ footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--line);font-si
   <ol class="list">
     <li>Open <code>/admin</code> → <b>Audit</b>. Rows cover every dealership plus sign-ins and admin actions.</li>
     <li>Filter by dealership, entity type, actor, date range, or search inside the recorded change values.</li>
+  </ol>
+
+  <h4>18.5.6 Find a dealership and keep its registration details</h4>
+  <ol class="list">
+    <li>On <code>/admin</code> → <b>Dealerships</b>, type in the <b>Dealership name or phone</b> box. A name matches its legal name; a phone matches on digits alone once you type at least three digits, formatted or not.</li>
+    <li>Open the dealership's edit form to change the registration details, number of staff and notes, and to upload, download or delete attachments.</li>
+    <li>A dealership created before these fields existed can be saved while they are still blank; once a registration field is stored it cannot be cleared.</li>
+  </ol>
+
+  <h4>18.5.7 Add an admin-defined ad rule</h4>
+  <ol class="list">
+    <li>Open <code>/admin</code> → <b>Ad rules</b> and press <b>Add rule</b>.</li>
+    <li>Enter a name, choose <b>Must contain one of</b> or <b>Must not contain</b>, list 1–20 phrases, pick every ad or one ad type (cash, finance, lease), the severity (BLOCK or REVIEW) and the message the salesperson will see.</li>
+    <li>Save. Phrases match the ad title and body as plain text, ignoring case, and the finding appears after the built-in rules in the check result. Edit, disable or delete the rule from its row; built-in rules can only be disabled, not deleted.</li>
+    <li>Every change makes earlier checks out of date, so Ready ads must be checked again before they are exported or listed.</li>
   </ol>
 </section>
 
@@ -3238,14 +3412,14 @@ footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--line);font-si
       <tr><td>Delivery scope and errata</td><td><code>design/SCOPE-BASELINE.md</code>, with the 2026-10-23 acceptance recorded in <code>project-plan/Implementation-Delivery-Status.md</code></td></tr>
       <tr><td>Client source (original)</td><td><code>requirements/iteration-1/DealerOps-Specification.pdf</code>, <code>requirements/iteration-1/Dos Car dealership.docx</code> and <code>Dos Car dealership2.docx</code>, Chinese transcription at <code>requirements/backup-data/需求原文.md</code></td></tr>
       <tr><td>Requirement IDs and analysis</td><td><code>requirements/iteration-1/DealerOps-Requirements.md</code>, and the analysis set 01–10 under the same folder: Roles &amp; Tenancy, DMS, CRM, Ad Compliance, Cross-Cutting, Pages &amp; Acceptance, Open Questions, Design Review, Verification Checklist, Change Review</td></tr>
-      <tr><td>Change requests (iterations 2 and 3)</td><td>Iteration 2: <code>requirements/iteration-2/CR-Role-Hierarchy-2026-11-03.md</code>, <code>CR-Analysis-2026-11-03.md</code>, <code>CR-Source-Review-2026-11-03.md</code>, <code>CR-Followup-2026-11-03.md</code>, <code>CR-Client-Summary-2026-11-03.md</code>, <code>CLIENT-DELIVERY-NOTE.md</code>, <code>ANALYSIS-SUMMARY.md</code>, <code>2026-11-03-development-report.html</code>, <code>Changes Document.docx</code>. Iteration 3: <code>requirements/iteration-3/CR-Vehicle-Source-Other-2026-11-09.md</code>, <code>REVIEW-Vehicle-Source-Other-2026-11-10.md</code>, <code>CR-Community-and-Social-Share-2026-12-02.md</code>, <code>REVIEW-Community-and-Social-Share-2026-12-02.md</code></td></tr>
+      <tr><td>Change requests (iterations 2 and 3)</td><td>Iteration 2: <code>requirements/iteration-2/CR-Role-Hierarchy-2026-11-03.md</code>, <code>CR-Analysis-2026-11-03.md</code>, <code>CR-Source-Review-2026-11-03.md</code>, <code>CR-Followup-2026-11-03.md</code>, <code>CR-Client-Summary-2026-11-03.md</code>, <code>CLIENT-DELIVERY-NOTE.md</code>, <code>ANALYSIS-SUMMARY.md</code>, <code>2026-11-03-development-report.html</code>, <code>Changes Document.docx</code>. Iteration 3: <code>requirements/iteration-3/CR-Vehicle-Source-Other-2026-11-09.md</code>, <code>REVIEW-Vehicle-Source-Other-2026-11-10.md</code>, <code>CR-Community-and-Social-Share-2026-12-02.md</code>, <code>REVIEW-Community-and-Social-Share-2026-12-02.md</code>, <code>CR-Admin-Dealer-Profile-Search-Rules-2026-12-07.md</code>, <code>CR-Shared-Inventory-and-Customer-Files-2026-12-07.md</code>, <code>CLIENT-UPDATE-Shared-Inventory-and-Customer-Files-2026-12-07.md</code>, <code>CLIENT-VERIFICATION-2026-12-07.md</code>, <code>CR-Owner-Level-CRM-DMS-Inventory-2026-12-09.md</code></td></tr>
       <tr><td>Architecture and diagrams</td><td><code>design/07-Azure-Microservices-Architecture.md</code>, <code>design/diagrams/</code> (<code>architecture/</code>: service boundaries, Azure release path, ad-check flow; <code>business/</code>: one flow per module; <code>integration/</code>: all modules connected, business data flow, data matrix; the SVG files are loaded by relative path, so keep the <code>design/diagrams/</code> folders alongside this page; see <code>design/diagrams/README.md</code>). The standard C4 container view is <code>design/assets/dealerops-c4-container-diagram.svg</code> (PNG beside it)</td></tr>
       <tr><td>Technology baseline</td><td><code>design/TECHNOLOGY-STACK.md</code></td></tr>
       <tr><td>Backend design</td><td><code>design/DEVELOPMENT-DESIGN.md</code>, <code>design/18-Backend-Core-Engineering.md</code>, <code>design/19-Gateway-and-AI-Engineering.md</code></td></tr>
       <tr><td>API contract</td><td><code>design/14-Backend-API-Contract.md</code>, <code>dealer-platform/openapi.yaml</code></td></tr>
       <tr><td>Data, authentication, gateway, cloud</td><td><code>design/15-Data-Auth-and-Gateway.md</code></td></tr>
       <tr><td>Frontend</td><td><code>design/12-Frontend-UI-Conventions.md</code>, <code>design/13-Frontend-Engineering.md</code>. UI pattern references: <code>references/04-uiux-patterns.md</code></td></tr>
-      <tr><td>Feature extensions</td><td><code>design/21-Feature-Extensions.md</code></td></tr>
+      <tr><td>Feature extensions</td><td><code>design/21-Feature-Extensions.md</code> (§7.1 admin dealership details and rules, §11 shared inventory and customer files, §12 December index, §13 customer status, sale tax, returns and shared inventory access)</td></tr>
       <tr><td>Acceptance and test</td><td><code>design/16-Acceptance-and-Test.md</code>, <code>design/17-Ad-Check-Fixtures.md</code>, <code>design/TESTING-AND-ACCEPTANCE-GUIDE.md</code></td></tr>
       <tr><td>Observability</td><td><code>design/20-Observability.md</code></td></tr>
       <tr><td>Requirements governance</td><td><code>design/11-Requirements-Governance-and-Agile.md</code>, <code>design/IMPLEMENTATION-BRIEF.md</code>, <code>design/PREP-CHECKLIST.md</code></td></tr>
@@ -3264,7 +3438,7 @@ footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--line);font-si
   </table></div>
 </section>
 
-<footer>DealerOps · Team G2 · System design briefing, 2026-12-02, written from the source of the four running services on branch V3. A guided overview of the documents in <code>design/</code> (§19); where this page and one of those documents differ, the document wins. Evidence states are defined below the header.</footer>
+<footer>DealerOps · Team G2 · System design briefing, 2026-12-09, written from the source of the four running services on branch V3. A guided overview of the documents in <code>design/</code> (§19); where this page and one of those documents differ, the document wins. Evidence states are defined below the header.</footer>
 </main>
 </div>
 </body>

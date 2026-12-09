@@ -140,7 +140,7 @@ export default function SharedInventoryView({ onView }: Props) {
       </div>
       <PageState loading={loading} error={error} forbidden={forbidden} empty={!loading && !error && !forbidden && !rows.length}
         emptyText="No vehicles at other dealerships match." loadingText="Loading other dealerships' vehicles…"
-        forbiddenText="Only a dealership owner or manager can see other dealerships' inventory.">
+        forbiddenText="Only a dealership owner or manager, or a salesperson they allow, can see other dealerships' inventory.">
         <DataTable rows={rows} total={total} page={page}
           columns={columns} onPage={p => { setPage(p); void load(p); }}
           actions={row => <button className="btn-link" onClick={() => onView(row.id)}>View</button>}

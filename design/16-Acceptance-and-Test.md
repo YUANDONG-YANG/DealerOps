@@ -197,7 +197,7 @@ INV-01–INV-03 (DMS-21 shared inventory) come from the same 2026-12-07 change r
 | Case | Steps | Expected |
 |---|---|---|
 | **INV-01** Other dealerships | Manager of A opens `/dms` → **Other dealerships**; filters by dealership, status and B's VIN; calls `GET /api/v1/vehicles/shared` | B's in-stock and sold vehicles are listed with B's name and View as the only action; none of A's; deleted vehicles and inactive dealerships never appear; no `purchaseCost`, `repairCost`, `source`, `sourceOther`, `acquiredFromName`, `acquiredFromAddress`, `soldPrice`, `soldToName` or `soldBy` key in the response |
-| **INV-02** Sales and admin refused | Sales of A opens `/dms` and calls the shared list; the admin calls it | Sales sees no switch and gets **403** `Only a dealership owner or manager can see other dealerships' inventory.`; admin → **403** |
+| **INV-02** Sales and admin refused | Sales of A opens `/dms` and calls the shared list; the admin calls it | Sales sees no switch and gets **403** `Only a dealership owner or manager, or a salesperson they allow, can see other dealerships' inventory.`; admin → **403** |
 | **INV-03** Own routes still isolated | Manager of A calls `GET /api/v1/vehicles/{B's id}` (and its photos, PATCH, DELETE) | **404**, as before |
 
 INV-04 (DMS-22 vehicle view) comes from the same change request and is automated in `playwright/tests/api/shared-inventory-photos.spec.ts` and `playwright/tests/ui/dms-vehicle-view.spec.ts`:

@@ -219,9 +219,9 @@ Every `Information` line ends with `by {Actor}` (the signed-in username) unless 
 | Auth (`AuthService`, `AdminSeeder`) | Account registered; Sign-in succeeded; Seeded platform admin account | `userId`, `username`, `method` (`password`/`google`/`firebase`) — *self/system* |
 | Me (`MeController`) | Profile updated; Account self-deleted | `userId`, `username`, `fields` — *self* |
 | Dealer admin | Dealer created; Dealer updated | `fields` |
-| Membership | Member bound; Member role changed; Member password reset; Member unbound | `username`, `newLogin`, `PreviousRole`→`Role` |
+| Membership | Member bound; Member role changed; Member password reset; Member unbound; Member shared inventory access changed (DMS-26) | `username`, `newLogin`, `PreviousRole`→`Role`, `allowed` |
 | Join requests | Join request filed (*self*); approved; rejected | `username`, `membershipId` |
-| Vehicle | created; updated; sold; repair cost updated; deleted | `vehicleId`, `stockNumber`, `fields` |
+| Vehicle | created; updated; sold; repair cost updated; deleted; returned to inventory (DMS-25, `VehicleSaleReturnService`) | `vehicleId`, `stockNumber`, `fields`; `returnId`, `reason`, `buyerCustomerId` |
 | Vehicle photo | uploaded; enhanced; deleted | `photoId`, `vehicleId`, `bytes`, `preset`, `previousPreset` |
 | Payment | Payment recorded; Payment removed | `paymentId`, `vehicleId`, `amount`, `method`, `paidOn` |
 | Customer | created; updated; deleted; vehicle linked; vehicle unlinked | `customerId`, `fields`, `linkId`, `vehicleId` |
@@ -239,6 +239,7 @@ Every `Information` line ends with `by {Actor}` (the signed-in username) unless 
 | Sign-in failed | `username` (`anonymous` when no account matched), `method`, `reason` | `AuthService` (with a `LOGIN_FAILED` audit row) |
 | Manager removal rejected | `dealerId`, `username`, actor | `MembershipService` |
 | Self-deletion refused for platform admin | `username` | `MeController` |
+| Vehicle return rejected (DMS-25) | `vehicleId`, `dealerId`, `reason`, actor | `VehicleSaleReturnService` |
 | Change to closed work order rejected | `workOrderId`, `status`, `dealerId`, actor | `WorkOrderService` |
 | Vehicle photo enhancement rejected | `photoId`, `vehicleId`, `preset`, `code` | `VehiclePhotoService` |
 | Ad check AI unavailable | `listingId`, `dealerId`, actor, with the exception | `ComplianceCheckService` (check stored as `UNAVAILABLE`) |

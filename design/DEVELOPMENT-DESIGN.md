@@ -102,7 +102,7 @@ Reset pagination on filter/sort changes, with stable server ordering. Loading/em
 
 ## 7. December coverage
 
-[21 section 12](21-Feature-Extensions.md#12-december-2026-design-coverage) maps every December addition: SHOP-06 through SHOP-10, COMM-01 through COMM-12 (including deferred subfeatures), DLR-01 through DLR-07, AD-18, DMS-21 through DMS-23 and CRM-17 through CRM-18. Keep exact payloads/limits in canonical contract sections rather than inventing parallel DTO definitions.
+[21 section 12](21-Feature-Extensions.md#12-december-2026-design-coverage) maps every December addition: SHOP-06 through SHOP-10, COMM-01 through COMM-12 (including deferred subfeatures), DLR-01 through DLR-07, AD-18, DMS-21 through DMS-23, CRM-17 through CRM-18, and the 2026-12-09 owner feedback CRM-19, CRM-20 and DMS-24 through DMS-26 ([21 section 13](21-Feature-Extensions.md#13-customer-status-sale-tax-returns-and-shared-inventory-access-owner-feedback-2026-12-09)). Keep exact payloads/limits in canonical contract sections rather than inventing parallel DTO definitions.
 
 ## 8. Verification and handoff
 
