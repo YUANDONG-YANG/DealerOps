@@ -10,7 +10,7 @@ type Details = Vehicle & {
 };
 
 type Ledger = {
-  soldPrice: number; paidTotal: number; balanceDue: number;
+  soldPrice: number; soldHst: number | null; soldTotal: number; paidTotal: number; balanceDue: number;
   items: { id: number; amount: number; method: string; paidOn: string; note: string | null }[];
 };
 
@@ -112,19 +112,22 @@ test.describe('PAY-01 to PAY-04: payments on a sold vehicle', () => {
     expect(res.status(), await res.text()).toBe(400);
   });
 
-  test('PAY-02: payments reduce the balance due; removing one restores it', async ({ staffApi }) => {
+  // DMS-24: the buyer owes the sold price plus 13% HST, so an $18,000 sale has a $20,340 total.
+  test('PAY-02 / DMS-24: payments reduce the balance due on the HST-inclusive total; removing one restores it', async ({ staffApi }) => {
     const v = await soldVehicle(staffApi);
     const path = `/api/v1/vehicles/${v.id}/payments`;
 
     const empty = await staffApi.get(path);
     await expectStatus(empty, 200);
-    expect(await empty.json()).toMatchObject({ soldPrice: 18000, paidTotal: 0, balanceDue: 18000, items: [] });
+    expect(await empty.json()).toMatchObject({
+      soldPrice: 18000, soldHst: 2340, soldTotal: 20340, paidTotal: 0, balanceDue: 20340, items: [],
+    });
 
     const first = await staffApi.post(path, { amount: 5000, method: 'BANK_TRANSFER', paidOn: SOLD_ON, note: 'Deposit' });
     await expectStatus(first, 201);
-    expect(await first.json()).toMatchObject({ paidTotal: 5000, balanceDue: 13000 });
+    expect(await first.json()).toMatchObject({ paidTotal: 5000, balanceDue: 15340 });
 
-    const second = await staffApi.post(path, { amount: 13000, method: 'FINANCING', paidOn: '2026-10-16' });
+    const second = await staffApi.post(path, { amount: 15340, method: 'FINANCING', paidOn: '2026-10-16' });
     await expectStatus(second, 201);
     const settled = (await second.json()) as Ledger;
     expect(settled.balanceDue).toBe(0);
@@ -133,14 +136,15 @@ test.describe('PAY-01 to PAY-04: payments on a sold vehicle', () => {
     const financing = settled.items.find((i) => i.method === 'FINANCING')!;
     const removed = await staffApi.delete(`${path}/${financing.id}`);
     await expectStatus(removed, 200);
-    expect(await removed.json()).toMatchObject({ paidTotal: 5000, balanceDue: 13000 });
+    expect(await removed.json()).toMatchObject({ paidTotal: 5000, balanceDue: 15340 });
   });
 
   test('PAY-03: overpayment and out-of-range dates are rejected', async ({ staffApi }) => {
     const v = await soldVehicle(staffApi);
     const path = `/api/v1/vehicles/${v.id}/payments`;
     const cases: [Record<string, unknown>, string][] = [
-      [{ amount: 18000.01, method: 'CASH', paidOn: SOLD_ON }, 'amount'],
+      // One cent over the HST-inclusive total (DMS-24).
+      [{ amount: 20340.01, method: 'CASH', paidOn: SOLD_ON }, 'amount'],
       [{ amount: 10, method: 'CASH', paidOn: '2026-10-14' }, 'paidOn'],
       [{ amount: 10, method: 'CASH', paidOn: '2099-01-01' }, 'paidOn'],
       [{ amount: 0, method: 'CASH', paidOn: SOLD_ON }, 'amount'],

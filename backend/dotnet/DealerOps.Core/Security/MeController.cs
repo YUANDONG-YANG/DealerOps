@@ -80,7 +80,8 @@ public class MeController : ControllerBase
             dealer?.ContactEmail, dealer?.ContactAddress,
             dealer?.LogoDataUrl,
             appUser?.Email, appUser?.Phone, signInMethod,
-            appUser?.GivenName, appUser?.FamilyName, appUser?.AvatarUrl, appUser?.Locale, user.DealerRole);
+            appUser?.GivenName, appUser?.FamilyName, appUser?.AvatarUrl, appUser?.Locale, user.DealerRole,
+            user.SeesSharedInventory);
     }
 
     /// <summary>

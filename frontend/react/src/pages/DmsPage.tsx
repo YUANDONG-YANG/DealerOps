@@ -17,7 +17,8 @@ import VehicleShareDialog from '../components/VehicleShareDialog';
 import VehicleThumb from '../components/VehicleThumb';
 import VehicleViewDialog from '../components/VehicleViewDialog';
 import SharedInventoryView from '../components/SharedInventoryView';
-import { vehiclesApi } from '../api/vehicles';
+import SaleReturnHistory from '../components/SaleReturnHistory';
+import { hstOn, SALE_RETURN_REASONS, vehiclesApi, type SaleReturnReason } from '../api/vehicles';
 import { customersApi } from '../api/customers';
 import { cad, dateTimeLocal, enumLabel, MONEY_PATTERN } from '../format';
 import { catalogApi, vinDecodeError } from '../api/catalog';
@@ -177,19 +178,27 @@ function mapWrite(e: unknown) {
   return describeError(e, 'save vehicle');
 }
 
+function mapReturn(e: unknown) {
+  if (codeOf(e) === 'PAYMENTS_RECORDED') return 'This sale has recorded payments. Refund them and remove them from the Payments section, then return the vehicle.';
+  return mapWrite(e);
+}
+
 /** Sell-dialog buyer choice for a buyer who is not a CRM customer. */
 const OTHER_BUYER = 'OTHER';
 
 const yearOptions = Array.from({ length: new Date().getFullYear() + 2 - 1900 }, (_, i) => new Date().getFullYear() + 1 - i);
 
 /**
- * Dealership inventory: search, add, edit, and sell vehicles, with workshop, photos, and payments. An
- * owner or manager can switch to the read-only inventory of other dealerships (DMS-21).
+ * Dealership inventory: search, add, edit, sell and return vehicles, with workshop, photos, and
+ * payments. The owner, a manager, or a sales member they allow can switch to the read-only
+ * inventory of other dealerships (DMS-21, DMS-26).
  */
 export default function DmsPage() {
-  // Record history is for the owner and managers (AUD-17); a sales member never calls the audit API.
-  // The same roles see other dealerships' inventory (DMS-21).
-  const canManage = isTeamAdmin(useSessionStore().dealerRole);
+  const session = useSessionStore();
+  // Record history and sale returns are for the owner and managers (AUD-17, DMS-25); a sales member
+  // never calls the audit API.
+  const canManage = isTeamAdmin(session.dealerRole);
+  const canSeeShared = session.sharedInventoryAccess;
   const [inventoryView, setInventoryView] = useState<'mine' | 'shared'>('mine');
   // The vehicle in the read-only View pop-up (DMS-22); shared marks another dealership's vehicle.
   const [viewing, setViewing] = useState<{ id: number; shared: boolean } | null>(null);
@@ -239,6 +248,13 @@ export default function DmsPage() {
   const [sellForm, setSellForm] = useState({ soldOn: '', soldPrice: '', buyerId: '', buyerName: '' });
   const [buyers, setBuyers] = useState<any[]>([]);
   const [sellError, setSellError] = useState('');
+  // HST rate for the sell dialog's preview (DMS-24); null until loaded.
+  const [hstRate, setHstRate] = useState<number | null>(null);
+  // Return-to-inventory dialog (DMS-25).
+  const [returnOpen, setReturnOpen] = useState(false);
+  const [returnForm, setReturnForm] = useState<{ reason: SaleReturnReason | ''; note: string }>({ reason: '', note: '' });
+  const [returnError, setReturnError] = useState('');
+  const [returnCount, setReturnCount] = useState(0);
 
   const listSeqRef = useRef(0);
   const detailSeqRef = useRef(0);
@@ -492,6 +508,7 @@ export default function DmsPage() {
     setSellOpen(true);
     collectAllPages<any>((p) => customersApi.list({ page: p, size: 100 }))
       .then(setBuyers).catch(() => setBuyers([]));
+    if (hstRate == null) vehiclesApi.salesTax().then(r => setHstRate(r.data.rate)).catch(() => setHstRate(null));
   }
 
   async function openSell(id: number) {
@@ -541,6 +558,29 @@ export default function DmsPage() {
     } catch (e) {
       if (seq !== detailSeqRef.current) return;
       setSellError(mapWrite(e));
+    }
+  }
+
+  function beginReturn() {
+    setReturnError('');
+    setReturnForm({ reason: '', note: '' });
+    setReturnOpen(true);
+  }
+
+  async function returnToInventory() {
+    setReturnError('');
+    const note = returnForm.note.trim();
+    if (!returnForm.reason) { setReturnError('Choose why the vehicle is coming back'); return; }
+    if (returnForm.reason === 'OTHER' && !note) { setReturnError('Describe the reason'); return; }
+    try {
+      await vehiclesApi.returnToInventory(edit.id, { reason: returnForm.reason, note: note || null, version: edit.version });
+      setReturnOpen(false);
+      setReturnCount(c => c + 1);
+      await openEdit(edit.id);
+      setSaveNotice('Vehicle returned to inventory.');
+      await load();
+    } catch (e) {
+      setReturnError(mapReturn(e));
     }
   }
 
@@ -604,6 +644,10 @@ export default function DmsPage() {
   const sellTitle = edit
     ? `Sell ${edit.modelYear} ${edit.make} ${edit.model} · VIN ${edit.vin}`
     : 'Sell vehicle';
+  // Live HST preview (DMS-24) once the price is a valid amount; the server stores its own figure.
+  const previewPrice = MONEY_PATTERN.test(sellForm.soldPrice.trim()) ? Number(sellForm.soldPrice.trim()) : null;
+  const previewHst = previewPrice != null && previewPrice > 0 && hstRate != null ? hstOn(previewPrice, hstRate) : null;
+  const hstLabel = hstRate != null ? `HST (${+(hstRate * 100).toFixed(2)}%)` : 'HST';
 
   const columns = [
     {
@@ -673,7 +717,7 @@ export default function DmsPage() {
           </div>
           {inventoryView === 'mine' && <button className="btn btn-primary" onClick={openCreate}>Add vehicle</button>}
         </div>
-        {canManage && (
+        {canSeeShared && (
           <div className="tab-bar">
             <button className={`tab-btn ${inventoryView === 'mine' ? 'active' : ''}`} onClick={() => setInventoryView('mine')}>My inventory</button>
             <button className={`tab-btn ${inventoryView === 'shared' ? 'active' : ''}`} onClick={() => setInventoryView('shared')}>Other dealerships</button>
@@ -741,7 +785,7 @@ export default function DmsPage() {
         )}
       </div>
 
-      <FormDrawer title={edit ? 'Edit vehicle' : 'Add vehicle'} open={drawer} dirty={vehicleBaseline.dirty} onClose={() => { if (!sellOpen) setDrawer(false); }}>
+      <FormDrawer title={edit ? 'Edit vehicle' : 'Add vehicle'} open={drawer} dirty={vehicleBaseline.dirty} onClose={() => { if (!sellOpen && !returnOpen) setDrawer(false); }}>
         <form onSubmit={e => { e.preventDefault(); void save(); }}>
           {purchaseFields.map(field => (
             <div className="form-item" key={field.key}>
@@ -922,6 +966,11 @@ export default function DmsPage() {
               <div className="form-item"><label className="form-label">Sold date</label><span>{edit.soldOn}</span></div>
               <div className="form-item"><label className="form-label">Sold price</label><span>{cad(edit.soldPrice)}</span></div>
               <div className="form-item">
+                <label className="form-label">HST</label>
+                {edit.soldHst != null ? <span>{cad(edit.soldHst)}</span> : <span className="muted">Not recorded (sold before HST was tracked)</span>}
+              </div>
+              <div className="form-item"><label className="form-label">Total paid by customer</label><span>{cad(edit.soldTotal)}</span></div>
+              <div className="form-item">
                 <label className="form-label">Profit (sold price − purchase cost − repair cost)</label>
                 <span className={((profit(edit) ?? 0) < 0) ? 'danger-text' : ''}>{cad(profit(edit))}</span>
               </div>
@@ -965,8 +1014,13 @@ export default function DmsPage() {
             {edit?.id && !isSold && (
               <button type="button" className="btn" onClick={() => beginSell()}>Mark as sold</button>
             )}
+            {isSold && canManage && (
+              <button type="button" className="btn" onClick={beginReturn}>Return to inventory</button>
+            )}
           </div>
         </form>
+
+        {edit?.id && <SaleReturnHistory vehicleId={edit.id} refreshKey={returnCount} />}
 
         {isSold && <PaymentPanel vehicleId={edit.id} onChanged={() => loadAudit(edit.id, detailSeqRef.current)} />}
         {edit?.id && <WorkOrderPanel vehicleId={edit.id} sold={isSold} onChanged={refreshAfterWorkOrder} />}
@@ -997,7 +1051,17 @@ export default function DmsPage() {
         </div>
         <div className="form-item">
           <label className="form-label form-required">Sold price</label>
-          <input className="input" value={sellForm.soldPrice} onChange={e => setSellForm(f => ({ ...f, soldPrice: e.target.value }))} />
+          <input className="input" aria-label="Sold price" value={sellForm.soldPrice} onChange={e => setSellForm(f => ({ ...f, soldPrice: e.target.value }))} />
+        </div>
+        <div className="form-item">
+          <label className="form-label">{hstLabel}</label>
+          {previewHst != null ? <span aria-label="HST amount">{cad(previewHst)}</span> : <span className="muted">Enter the sold price</span>}
+        </div>
+        <div className="form-item">
+          <label className="form-label">Total cost for customer</label>
+          {previewHst != null && previewPrice != null
+            ? <strong aria-label="Total cost for customer">{cad(previewPrice + previewHst)}</strong>
+            : <span className="muted">Enter the sold price</span>}
         </div>
         <div className="form-item">
           <label className="form-label form-required">Buyer</label>
@@ -1018,6 +1082,24 @@ export default function DmsPage() {
           </div>
         )}
         {sellError && <p className="danger-text">{sellError}</p>}
+      </ConfirmDialog>
+      <ConfirmDialog open={returnOpen} title={edit ? `Return ${edit.modelYear} ${edit.make} ${edit.model} to inventory` : 'Return to inventory'}
+        confirmLabel="Return to inventory" onCancel={() => setReturnOpen(false)} onConfirm={() => void returnToInventory()}>
+        <p className="muted">The sale is undone: the vehicle goes back in stock, the buyer is unlinked, and the sale is kept in the vehicle&apos;s sale returns.</p>
+        <div className="form-item">
+          <label className="form-label form-required" htmlFor="return-reason">Return reason</label>
+          <select id="return-reason" className="select" value={returnForm.reason}
+            onChange={e => setReturnForm(f => ({ ...f, reason: e.target.value as SaleReturnReason }))}>
+            <option value="">Choose a reason</option>
+            {SALE_RETURN_REASONS.map(r => <option key={r} value={r}>{enumLabel(r)}</option>)}
+          </select>
+        </div>
+        <div className="form-item">
+          <label className={`form-label${returnForm.reason === 'OTHER' ? ' form-required' : ''}`} htmlFor="return-note">Note</label>
+          <textarea id="return-note" className="input" rows={3} maxLength={500} value={returnForm.note}
+            onChange={e => setReturnForm(f => ({ ...f, note: e.target.value }))} />
+        </div>
+        {returnError && <p className="danger-text">{returnError}</p>}
       </ConfirmDialog>
       <VehicleShareDialog vehicleId={shareId} onClose={closeShare} />
       <VehicleViewDialog vehicleId={viewing?.id ?? null} shared={viewing?.shared ?? false} onClose={closeView} />

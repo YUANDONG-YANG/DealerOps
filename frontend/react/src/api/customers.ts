@@ -23,12 +23,19 @@ export type CustomerAttachment = {
   uploadedBy: string; createdAt: string;
 };
 
+/** Where a customer stands (CRM-19): after a test drive, or once they bought. Older customers have none. */
+export type CustomerStatus = 'TEST_DRIVE' | 'PURCHASED';
+export const CUSTOMER_STATUSES: CustomerStatus[] = ['TEST_DRIVE', 'PURCHASED'];
+
+type CustomerBody = { name: string; email: string; phone: string; homeAddress: string; notes?: string; status?: CustomerStatus | null };
+
 /** CRM customers for the signed-in dealership, including linking and unlinking a vehicle. */
 export const customersApi = {
   list(p: Record<string, unknown> = {}) {
     const params: Record<string, unknown> = { page: p.page ?? 0, size: p.size ?? 10 };
     if (p.q) params.q = p.q;
     if (p.linked === true || p.linked === false || p.linked === 'true' || p.linked === 'false') params.linked = p.linked;
+    if (p.status) params.status = p.status;
     return http.get('/api/v1/customers', { params });
   },
   get: (id: number) => http.get(`/api/v1/customers/${id}`),
@@ -37,9 +44,9 @@ export const customersApi = {
     http.get<{ fields: string[] }>('/api/v1/customers/duplicates', {
       params: { name: b.name, email: b.email, phone: b.phone, homeAddress: b.homeAddress, excludeId },
     }),
-  create: (b: { name: string; email: string; phone: string; homeAddress: string; notes?: string }) =>
+  create: (b: CustomerBody) =>
     http.post('/api/v1/customers', b),
-  update: (id: number, b: { version: number; name: string; email: string; phone: string; homeAddress: string; notes?: string }) =>
+  update: (id: number, b: CustomerBody & { version: number }) =>
     http.patch(`/api/v1/customers/${id}`, b),
   delete: (id: number) => http.delete(`/api/v1/customers/${id}`),
   link: (id: number, vehicleId: number) => http.put(`/api/v1/customers/${id}/vehicles/${vehicleId}`),

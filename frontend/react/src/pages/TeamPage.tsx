@@ -173,6 +173,17 @@ export default function TeamPage() {
     await load();
   }
 
+  // DMS-26: the owner or a manager lets a sales member see other dealerships' inventory, or stops it.
+  async function toggleSharedInventory(m: MemberRecord) {
+    setError('');
+    try {
+      await teamApi.setSharedInventory(m.username, !m.sharedInventoryAccess);
+    } catch (err) {
+      setError(describeError(err, `change inventory access for ${m.username}`));
+    }
+    await load();
+  }
+
   /**
    * Whether the signed-in member may edit, re-role and remove this row: the owner acts on every
    * member below owner, a manager only on sales members, and nobody on the owner row.
@@ -311,6 +322,7 @@ export default function TeamPage() {
               <SortableTh label="Role" sortKey="dealerRole" sort={memberSort.sort} onSort={memberSort.toggle} />
               <SortableTh label="Source" sortKey="source" sort={memberSort.sort} onSort={memberSort.toggle} />
               <SortableTh label="Joined" sortKey="joinedAt" sort={memberSort.sort} onSort={memberSort.toggle} />
+              <th>Other dealerships&apos; inventory</th>
               <th>Actions</th>
             </tr>
           </thead>
@@ -322,6 +334,18 @@ export default function TeamPage() {
                 <td><span className={`tag ${ROLE_TAG[m.dealerRole]}`}>{enumLabel(m.dealerRole)}</span></td>
                 <td><span className="tag">{accountSourceLabel(m.source)}</span></td>
                 <td style={{ whiteSpace: 'nowrap' }}>{dateTimeLocal(m.joinedAt)}</td>
+                <td style={{ whiteSpace: 'nowrap' }}>
+                  {m.dealerRole !== 'SALES' ? (
+                    <span className="muted">Always</span>
+                  ) : (
+                    <label>
+                      <input type="checkbox" checked={m.sharedInventoryAccess}
+                        aria-label={`Let ${m.displayName} see other dealerships' inventory`}
+                        onChange={() => void toggleSharedInventory(m)} />{' '}
+                      {m.sharedInventoryAccess ? 'Allowed' : 'Not allowed'}
+                    </label>
+                  )}
+                </td>
                 <td style={{ whiteSpace: 'nowrap' }}>
                   {m.username === signedInUser ? (
                     <span className="muted">You</span>

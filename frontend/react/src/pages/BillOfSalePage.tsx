@@ -98,6 +98,8 @@ export default function BillOfSalePage() {
             <h2>Price and payments</h2>
             <table className="table"><tbody>
               <Row label="Sale price" value={cad(vehicle.soldPrice)} />
+              {vehicle.soldHst != null && <Row label="HST" value={cad(vehicle.soldHst)} />}
+              <Row label="Total price" value={cad(vehicle.soldTotal)} />
               {ledger && (
                 <>
                   {ledger.items.map(p => (

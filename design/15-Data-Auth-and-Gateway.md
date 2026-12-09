@@ -158,6 +158,9 @@ Decided 2026-11-03 (`requirements/iteration-2/CR-Role-Hierarchy-2026-11-03.md`, 
 | Approve or reject join requests (`/dealer/join-requests/**`) | yes | no | no |
 | Dealership audit log (`GET /dealer/audit`) and a record's audit history (`GET /audit`, AUD-17) | yes | yes | no |
 | Payment ledger of a sold vehicle (`GET /vehicles/{id}/payments`, `DELETE …/payments/{paymentId}`, PAY-05) | yes | yes | no |
+| Return a sold vehicle to inventory (`POST /vehicles/{id}/return-to-inventory`, DMS-25) | yes | yes | no |
+| Other dealerships' inventory (`/vehicles/shared/**`, DMS-21) | yes | yes | only when allowed (DMS-26) |
+| Allow or stop a sales member seeing other dealerships' inventory (`PUT /dealer/members/{username}/shared-inventory`, DMS-26) | yes | yes | no |
 | Set a sales member to manager | yes | yes | no |
 | Set a manager to sales | yes | no | no |
 | Edit a member's full name and phone | any member below owner | sales only | no |
@@ -201,7 +204,7 @@ The dealer community ([21](21-Feature-Extensions.md) §10, built as a demo for c
 The shared inventory ([21](21-Feature-Extensions.md) §11, DMS-21/DMS-22) is the one place where a dealership reads another dealership's business rows. It is a second deliberate exception to the tenant rule, kept read only and narrow:
 
 - Only `/api/v1/vehicles/shared/**` (`SharedInventoryController`, `SharedInventoryService`) crosses the boundary. Every own-inventory route (`/api/v1/vehicles/{id}`, its photos, ad, sale, work orders, payments) keeps the tenant filter and still answers **404** for another dealership's vehicle.
-- The caller must be a bound dealer user whose membership is `OWNER` or `MANAGER` (`TenantGuard.RequireSharedInventoryAccess`). A Sales member → **403** `Only a dealership owner or manager can see other dealerships' inventory.`; the platform admin → **403** at the Gateway (AUTH-08) and in Core. The caller's own dealership must be active and not deleted; otherwise every shared route → **403** with the same message. Each denial is logged at Warning before it is thrown.
+- The caller must be a bound dealer user whose membership is `OWNER` or `MANAGER`, or a `SALES` member whose `membership.shared_inventory_access` the owner or a manager turned on (DMS-26, 2026-12-09; `TenantGuard.RequireSharedInventoryAccess`, read from the membership on every request, so a change applies to the member's next request without a new sign-in). Any other Sales member → **403** `Only a dealership owner or manager, or a salesperson they allow, can see other dealerships' inventory.`; the platform admin → **403** at the Gateway (AUTH-08) and in Core. The caller's own dealership must be active and not deleted; otherwise every shared route → **403** with the same message. Each denial is logged at Warning before it is thrown.
 - The service bypasses the vehicle tenant filter explicitly (`IgnoreQueryFilters`) and re-applies the rest by hand: the vehicle is not soft-deleted, its dealership is active and not deleted, and it is not the caller's dealership. Anything else, including the caller's own vehicle on the shared detail, → **404**.
 - The response is a separate DTO (`SharedVehicleResponse`) that never carries purchase cost, repair cost, source, custom source, acquired-from name and address, sold price, sold-to name or sold-by, and no customer, lead, payment, work-order or audit data. Photos are served by vehicle and photo id only, without the uploader.
 - Reads are logged at Debug with the caller's dealership id and username and are not audited; nothing can be written through these routes.
@@ -220,6 +223,7 @@ The shared inventory ([21](21-Feature-Extensions.md) §11, DMS-21/DMS-22) is the
 | PATCH in-stock | must not change `status` to `SOLD` (sell only via `POST .../sell`) |
 | POST sell | `{soldOn, soldPrice, version}` **missing either → 400 `SOLD_PAIR_REQUIRED`**; on success `status=SOLD` and both fields are written together |
 | Sell again after sold | **409** `SOLD_LOCKED`; do not overwrite the original sale |
+| POST return-to-inventory on a sold vehicle (DMS-25, owner or manager) | `{reason, note?, version}`; the sale is first copied to `vehicle_sale_return`, then `status=IN_STOCK` with `sold_on`, `sold_price`, `sold_hst`, `sold_by` and `sold_to_name` cleared together and the buyer link soft-deleted. Refused while payments are recorded (**409** `PAYMENTS_RECORDED`) or when the vehicle is not sold (400). This is the only way back from `SOLD` |
 
 Illegal strings (`ACTIVE`, `DRAFT`, and similar) → 400; do not silently persist them.
 

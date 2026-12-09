@@ -5,6 +5,7 @@ import { photosApi, sharedPhotosApi } from '../api/photos';
 import { describeError } from '../api/errors';
 import { cad, enumLabel, km } from '../format';
 import StatusTag from './StatusTag';
+import SaleReturnHistory from './SaleReturnHistory';
 
 /** The caller's own vehicle as `GET /api/v1/vehicles/{id}` returns it; only the fields shown here. */
 interface OwnVehicle {
@@ -13,6 +14,7 @@ interface OwnVehicle {
   purchaseCost: number; addedOn: string; conditionCode: string; bodyType: string; repairCost: number | null;
   carfaxUrl: string | null; mileageKm: number | null; exteriorColor: string | null; fuelType: string | null;
   stockNumber: string | null; listPrice: number | null; soldOn: string | null; soldPrice: number | null;
+  soldHst: number | null; soldTotal: number | null;
   soldBy: string | null; soldToName: string | null; status: string;
   linkedCustomer: { id: number; name: string } | null; openWorkOrders: number; leadCount: number;
 }
@@ -62,6 +64,8 @@ function ownFields(v: OwnVehicle): [string, ReactNode][] {
     ['Purchase cost', cad(v.purchaseCost)],
     ['Repair cost', v.repairCost != null ? cad(v.repairCost) : notSet],
     ['Sold price', v.soldPrice != null ? cad(v.soldPrice) : notSet],
+    ['HST', v.soldHst != null ? cad(v.soldHst) : notSet],
+    ['Total paid by customer', v.soldTotal != null ? cad(v.soldTotal) : notSet],
     ['Sold by', text(v.soldBy)],
     ['Sold to', text(v.linkedCustomer?.name || v.soldToName)],
     ['Open work orders', v.openWorkOrders ?? 0],
@@ -211,6 +215,7 @@ export default function VehicleViewDialog({ vehicleId, shared, onClose }: Props)
                   </div>
                 ))}
               </dl>
+              {!shared && <SaleReturnHistory vehicleId={vehicleId} />}
             </>
           )}
         </div>

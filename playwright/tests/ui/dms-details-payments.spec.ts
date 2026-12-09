@@ -153,7 +153,9 @@ test('PAY-01 to PAY-04 / SALE-01: record and remove payments on a sold vehicle, 
   await row.getByRole('button', { name: 'Edit' }).click();
   const drawer = page.getByRole('dialog', { name: 'Edit vehicle' });
   const panel = drawer.getByRole('region', { name: 'Payments' });
-  await expect(panel.getByText('Balance due $21,000.00')).toBeVisible(LOAD);
+  // DMS-24: the balance is the HST-inclusive total, $21,000 + 13% HST.
+  await expect(panel.getByText('Sold for $21,000.00 + HST $2,730.00 = $23,730.00')).toBeVisible(LOAD);
+  await expect(panel.getByText('Balance due $23,730.00')).toBeVisible(LOAD);
 
   // Overpayment is refused with the server message; nothing is recorded.
   await panel.getByLabel('Payment amount').fill('25000');
@@ -161,14 +163,14 @@ test('PAY-01 to PAY-04 / SALE-01: record and remove payments on a sold vehicle, 
   await panel.getByLabel('Payment date').fill(SOLD_ON);
   await panel.getByRole('button', { name: 'Record payment' }).click();
   await expect(panel.locator('.danger-text')).not.toBeEmpty();
-  await expect(panel.getByText('Balance due $21,000.00')).toBeVisible();
+  await expect(panel.getByText('Balance due $23,730.00')).toBeVisible();
 
   await panel.getByLabel('Payment amount').fill('6000');
   await panel.getByLabel('Payment note').fill('Deposit');
   await panel.getByRole('button', { name: 'Record payment' }).click();
-  await expect(panel.getByText('Balance due $15,000.00')).toBeVisible(LOAD);
+  await expect(panel.getByText('Balance due $17,730.00')).toBeVisible(LOAD);
 
-  await panel.getByLabel('Payment amount').fill('15000');
+  await panel.getByLabel('Payment amount').fill('17730');
   await panel.getByLabel('Payment method').selectOption('FINANCING');
   await panel.getByLabel('Payment date').fill(SOLD_ON);
   await panel.getByRole('button', { name: 'Record payment' }).click();
@@ -179,14 +181,14 @@ test('PAY-01 to PAY-04 / SALE-01: record and remove payments on a sold vehicle, 
 
   await panel.getByRole('button', { name: 'Remove' }).first().click();
   await page.getByRole('button', { name: 'Remove payment' }).click();
-  await expect(panel.getByText(/Balance due \$(6,000|15,000)\.00/)).toBeVisible(LOAD);
+  await expect(panel.getByText(/Balance due \$(6,000|17,730)\.00/)).toBeVisible(LOAD);
   await expect(drawer.getByText(/paymentRemoved/).first()).toBeVisible(LOAD);
 
   // SALE-01: the bill of sale carries the dealer, buyer, vehicle and payment figures.
   await drawer.getByRole('link', { name: 'Open printable bill of sale' }).click();
   const doc = page.getByRole('article', { name: 'Bill of sale' });
   await expect(doc).toBeVisible(LOAD);
-  for (const text of [env.dealerA.legalName, customer.name, v.vin, '38,200 km', 'Red', '$21,000.00']) {
+  for (const text of [env.dealerA.legalName, customer.name, v.vin, '38,200 km', 'Red', '$21,000.00', '$2,730.00', '$23,730.00']) {
     await expect(doc).toContainText(text);
   }
   await page.emulateMedia({ media: 'print' });

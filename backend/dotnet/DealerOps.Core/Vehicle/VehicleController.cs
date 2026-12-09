@@ -13,10 +13,12 @@ namespace DealerOps.Core.Vehicle;
 public class VehicleController : ControllerBase
 {
     private readonly VehicleService _vehicleService;
+    private readonly VehicleSaleReturnService _returns;
 
-    public VehicleController(VehicleService vehicleService)
+    public VehicleController(VehicleService vehicleService, VehicleSaleReturnService returns)
     {
         _vehicleService = vehicleService;
+        _returns = returns;
     }
 
     /// <summary>Lists vehicles matching the filters, newest first unless <c>sort=field,asc|desc</c> is given.</summary>
@@ -62,6 +64,10 @@ public class VehicleController : ControllerBase
     [HttpGet("report/sales")]
     public SalesReport SalesReport([FromQuery] SalesPeriod? period = null) => _vehicleService.SalesReport(period);
 
+    /// <summary>The sales tax a sale adds, for the sell dialog's preview (DMS-24).</summary>
+    [HttpGet("sales-tax")]
+    public SalesTaxResponse SalesTax() => _vehicleService.SalesTax();
+
     /// <summary>Returns one vehicle.</summary>
     [HttpGet("{id}")]
     public VehicleResponse Get(long id)
@@ -82,6 +88,18 @@ public class VehicleController : ControllerBase
     {
         return _vehicleService.Sell(id, body);
     }
+
+    /// <summary>Returns a sold vehicle to inventory with a reason (DMS-25); owner or manager; 204.</summary>
+    [HttpPost("{id}/return-to-inventory")]
+    public IActionResult Return(long id, [FromBody] ReturnVehicleRequest body)
+    {
+        _returns.Return(id, body);
+        return NoContent();
+    }
+
+    /// <summary>The vehicle's undone sales, newest first (DMS-25).</summary>
+    [HttpGet("{id}/returns")]
+    public List<SaleReturnItem> Returns(long id) => _returns.List(id);
 
     /// <summary>Soft-deletes a vehicle and returns 204.</summary>
     [HttpDelete("{id}")]

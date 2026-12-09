@@ -46,7 +46,8 @@ public class MemberDirectoryService
                 return teamAccess
                     ? new MemberOption(m.Username, displayName,
                         sources.GetValueOrDefault(m.Username), m.DealerRole, user?.Phone,
-                        DateTime.SpecifyKind(m.CreatedAt, DateTimeKind.Utc))
+                        DateTime.SpecifyKind(m.CreatedAt, DateTimeKind.Utc),
+                        m.DealerRole != DealerRole.Sales || m.SharedInventoryAccess)
                     : new MemberOption(m.Username, displayName);
             })
             .ToList();

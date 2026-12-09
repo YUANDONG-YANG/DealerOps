@@ -24,10 +24,11 @@ public class CustomerController : ControllerBase
     public PageResponse<CustomerListItem> List(
         [FromQuery] string? q,
         [FromQuery] bool? linked,
+        [FromQuery] CustomerStatus? status = null,
         [FromQuery] int page = 0,
         [FromQuery] int size = 10)
     {
-        return _service.List(q, linked, page, size);
+        return _service.List(q, linked, page, size, status);
     }
 
     /// <summary>

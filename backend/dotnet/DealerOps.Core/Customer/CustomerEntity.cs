@@ -41,6 +41,10 @@ public class CustomerEntity : ITenantOwned
     [MaxLength(2000)]
     public string? Notes { get; set; }
 
+    /// <summary>TEST_DRIVE or PURCHASED (CRM-19); null for customers that predate it.</summary>
+    [Column("status")]
+    public CustomerStatus? Status { get; set; }
+
     [Column("version")]
     [ConcurrencyCheck]
     public int Version { get; set; }

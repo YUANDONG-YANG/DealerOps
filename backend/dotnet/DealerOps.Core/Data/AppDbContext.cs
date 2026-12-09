@@ -38,6 +38,7 @@ public class AppDbContext : DbContext
     public DbSet<VehiclePhotoEntity> VehiclePhotos => Set<VehiclePhotoEntity>();
     public DbSet<WorkOrderEntity> WorkOrders => Set<WorkOrderEntity>();
     public DbSet<VehiclePaymentEntity> VehiclePayments => Set<VehiclePaymentEntity>();
+    public DbSet<VehicleSaleReturnEntity> VehicleSaleReturns => Set<VehicleSaleReturnEntity>();
     public DbSet<NotificationEntity> Notifications => Set<NotificationEntity>();
     public DbSet<RuleOverrideEntity> RuleOverrides => Set<RuleOverrideEntity>();
     public DbSet<CustomRuleEntity> CustomRules => Set<CustomRuleEntity>();
@@ -76,6 +77,17 @@ public class AppDbContext : DbContext
             e.Property(v => v.FuelType).HasConversion(new EnumSnakeCaseConverter<FuelType>()).HasMaxLength(16);
             e.Property(v => v.Status).HasConversion(new EnumSnakeCaseConverter<VehicleStatus>()).HasMaxLength(16);
         });
+        // Same schema as the CREATE TABLE in Program.cs, for a database built by EnsureCreated (DMS-25).
+        mb.Entity<VehicleSaleReturnEntity>(e =>
+        {
+            e.Property(r => r.DealerId).IsRequired();
+            e.Property(r => r.Reason).HasConversion(new EnumSnakeCaseConverter<SaleReturnReason>()).HasMaxLength(24);
+            e.HasIndex(r => new { r.DealerId, r.VehicleId }).HasDatabaseName("idx_vehicle_sale_return_vehicle");
+            e.HasOne<DealerEntity>().WithMany().HasForeignKey(r => r.DealerId)
+                .HasConstraintName("fk_vehicle_sale_return_dealer").OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<VehicleEntity>().WithMany().HasForeignKey(r => r.VehicleId)
+                .HasConstraintName("fk_vehicle_sale_return_vehicle").OnDelete(DeleteBehavior.Restrict);
+        });
     }
 
     private static void ConfigureCustomer(ModelBuilder mb)
@@ -89,6 +101,8 @@ public class AppDbContext : DbContext
             e.HasIndex(cv => cv.ActiveVehicleId).IsUnique().HasDatabaseName("uk_cv_active_vehicle");
             e.HasIndex(cv => cv.VehicleId).HasDatabaseName("idx_cv_vehicle");
         });
+        mb.Entity<CustomerEntity>(e =>
+            e.Property(c => c.Status).HasConversion(new EnumSnakeCaseConverter<CustomerStatus>()).HasMaxLength(16));
         // Same schema as the CREATE TABLE in Program.cs, for a database built by EnsureCreated (CRM-18).
         mb.Entity<CustomerAttachmentEntity>(e =>
         {
@@ -204,6 +218,8 @@ public class AppDbContext : DbContext
         {
             e.HasIndex(m => new { m.DealerId, m.Username }).IsUnique().HasDatabaseName("uk_membership");
             e.Property(m => m.DealerRole).HasConversion(new EnumSnakeCaseConverter<DealerRole>()).HasMaxLength(16);
+            // Seed rows that predate DMS-26 omit the column, so the database supplies the default.
+            e.Property(m => m.SharedInventoryAccess).HasDefaultValue(false);
         });
     }
 
@@ -239,6 +255,7 @@ public class AppDbContext : DbContext
         mb.Entity<LeadNoteEntity>().HasQueryFilter(e => _tenantDealerId != null && e.DealerId == _tenantDealerId);
         mb.Entity<WorkOrderEntity>().HasQueryFilter(e => _tenantDealerId != null && e.DealerId == _tenantDealerId);
         mb.Entity<VehiclePhotoEntity>().HasQueryFilter(e => _tenantDealerId != null && e.DealerId == _tenantDealerId && e.DeletedAt == null);
+        mb.Entity<VehicleSaleReturnEntity>().HasQueryFilter(e => _tenantDealerId != null && e.DealerId == _tenantDealerId);
         mb.Entity<VehiclePaymentEntity>().HasQueryFilter(e => _tenantDealerId != null && e.DealerId == _tenantDealerId && e.DeletedAt == null);
     }
 

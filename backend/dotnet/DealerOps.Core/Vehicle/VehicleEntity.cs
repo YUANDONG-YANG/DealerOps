@@ -93,6 +93,10 @@ public class VehicleEntity : ITenantOwned
     [Column("sold_price", TypeName = "decimal(12,2)")]
     public decimal? SoldPrice { get; set; }
 
+    /// <summary>HST charged on the sold price (DMS-24); null for sales recorded before it was tracked.</summary>
+    [Column("sold_hst", TypeName = "decimal(12,2)")]
+    public decimal? SoldHst { get; set; }
+
     /// <summary>Username of the member who recorded the sale.</summary>
     [Column("sold_by")]
     [MaxLength(64)]

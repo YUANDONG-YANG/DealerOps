@@ -84,7 +84,7 @@ export default function PaymentPanel({ vehicleId, onChanged }: Props) {
       {error && <p className="danger-text">{error}</p>}
       {ledger && (
         <p>
-          Sold for {cad(ledger.soldPrice)} · Paid {cad(ledger.paidTotal)} ·{' '}
+          Sold for {cad(ledger.soldPrice)}{ledger.soldHst != null ? ` + HST ${cad(ledger.soldHst)} = ${cad(ledger.soldTotal)}` : ''} · Paid {cad(ledger.paidTotal)} ·{' '}
           <strong className={settled ? '' : 'warning-text'}>Balance due {cad(ledger.balanceDue)}</strong>
         </p>
       )}

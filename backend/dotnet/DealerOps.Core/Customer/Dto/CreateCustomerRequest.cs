@@ -23,4 +23,8 @@ public record CreateCustomerRequest(
     string HomeAddress,
 
     [MaxLength(2000, ErrorMessage = "Notes must be at most 2000 characters.")]
-    string? Notes = null);
+    string? Notes = null,
+
+    // CRM-19: TEST_DRIVE or PURCHASED. Optional, so lead creation and older clients still work;
+    // on a patch, null keeps the stored status.
+    CustomerStatus? Status = null);

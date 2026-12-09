@@ -310,6 +310,36 @@ public class MembershipService
     }
 
     /// <summary>
+    /// The owner or a manager allows or stops a sales member of their own dealership seeing other
+    /// dealerships' inventory (DMS-26). The owner and managers always see it, so only a sales member's
+    /// access can be set. The change applies from the member's next request.
+    /// </summary>
+    public void SetSharedInventoryAccess(string username, bool allowed)
+    {
+        var caller = TenantGuard.RequireTeamAccess();
+        var tenant = caller.TenantDealerId!.Value;
+        var membership = ActiveMembership(tenant, username);
+        if (membership.DealerRole != DealerRole.Sales)
+        {
+            _logger.LogWarning(
+                "Member action rejected dealerId={DealerId} username={Username} reason={Reason} outcome={Outcome} by {Actor}",
+                tenant, username, "shared_inventory_not_sales", "validation", TenantContext.ActorUsername());
+            throw new ApiException(ErrorCode.Validation,
+                "Owners and managers always see other dealerships' inventory; only a sales member's access can be changed.");
+        }
+        if (membership.SharedInventoryAccess == allowed) return;
+
+        _audit.Record("MEMBERSHIP", membership.Id, "UPDATE", tenant, TenantContext.ActorUsername(),
+            new Dictionary<string, object> { ["username"] = username, ["sharedInventoryAccess"] = allowed },
+            new Dictionary<string, object?> { ["sharedInventoryAccess"] = membership.SharedInventoryAccess });
+        membership.SharedInventoryAccess = allowed;
+        _db.SaveChanges();
+        _logger.LogInformation(
+            "Member shared inventory access changed dealerId={DealerId} username={Username} allowed={Allowed} by {Actor}",
+            tenant, username, allowed, TenantContext.ActorUsername());
+    }
+
+    /// <summary>
     /// The owner or a manager edits the full name and phone of a member of their own dealership
     /// (AUTH-27). An owner edits any member below owner; a manager edits sales members only. The
     /// phone stays unique across accounts because it is also a sign-in name.

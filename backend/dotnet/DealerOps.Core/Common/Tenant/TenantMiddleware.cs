@@ -118,7 +118,8 @@ public class TenantMiddleware
                     return;
                 }
 
-                TenantContext.Set(new CurrentUser(username, role, dealerId, rows.Count == 1 ? rows[0].DealerRole : null));
+                TenantContext.Set(new CurrentUser(username, role, dealerId, rows.Count == 1 ? rows[0].DealerRole : null,
+                    rows.Count == 1 && rows[0].SharedInventoryAccess));
                 db.SetTenantDealerId(dealerId);
 
                 if (path.StartsWith("/api/v1/admin", StringComparison.OrdinalIgnoreCase))

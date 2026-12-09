@@ -7,6 +7,7 @@ public record CustomerDetail(
     string? Phone,
     string? HomeAddress,
     string? Notes,
+    CustomerStatus? Status,
     List<LinkedVehicleItem> LinkedVehicles,
     int Version,
     // Set when the saved email matches another customer here. The save still succeeds (CRM-13).

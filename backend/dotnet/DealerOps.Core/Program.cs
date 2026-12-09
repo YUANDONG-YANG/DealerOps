@@ -215,6 +215,9 @@ builder.Services.AddScoped<JoinRequestService>();
 builder.Services.AddScoped<DealerOps.Core.Notifications.NotificationService>();
 builder.Services.AddScoped<MemberDirectoryService>();
 builder.Services.AddScoped<VehicleService>();
+builder.Services.AddScoped<VehicleSaleReturnService>();
+// HST on a vehicle sale (DMS-24); Ontario's 13% unless Sales:HstRate says otherwise.
+builder.Services.AddSingleton(new SalesTax(builder.Configuration.GetValue("Sales:HstRate", 0.13m)));
 builder.Services.AddScoped<SharedInventoryService>();
 builder.Services.AddScoped<CustomerService>();
 builder.Services.AddScoped<CustomerAttachmentService>();
@@ -348,6 +351,9 @@ using (var scope = app.Services.CreateScope())
         "ALTER TABLE vehicle ADD COLUMN source_other VARCHAR(100) NULL",
         "ALTER TABLE vehicle ADD COLUMN acquired_from_name VARCHAR(120) NULL",
         "ALTER TABLE vehicle ADD COLUMN acquired_from_address VARCHAR(255) NULL",
+        "ALTER TABLE vehicle ADD COLUMN sold_hst DECIMAL(12,2) NULL",
+        "ALTER TABLE customer ADD COLUMN status VARCHAR(16) NULL",
+        "ALTER TABLE membership ADD COLUMN shared_inventory_access BOOLEAN NOT NULL DEFAULT FALSE",
         "ALTER TABLE customer ADD COLUMN deleted_at DATETIME(6) NULL",
         "ALTER TABLE dealer ADD COLUMN deleted_at DATETIME(6) NULL",
         "ALTER TABLE dealer ADD COLUMN dealer_number VARCHAR(20) NULL",
@@ -583,6 +589,26 @@ using (var scope = app.Services.CreateScope())
             KEY idx_vehicle_payment_vehicle (dealer_id, vehicle_id),
             CONSTRAINT fk_vehicle_payment_dealer FOREIGN KEY (dealer_id) REFERENCES dealer (id),
             CONSTRAINT fk_vehicle_payment_vehicle FOREIGN KEY (vehicle_id) REFERENCES vehicle (id)
+        )");
+    // Undone sales of a vehicle (DMS-25); rows are only ever added.
+    EnsureTable(db, @"
+        CREATE TABLE IF NOT EXISTS vehicle_sale_return (
+            id BIGINT PRIMARY KEY AUTO_INCREMENT,
+            dealer_id BIGINT NOT NULL,
+            vehicle_id BIGINT NOT NULL,
+            reason VARCHAR(24) NOT NULL,
+            note VARCHAR(500) NULL,
+            sold_on DATE NOT NULL,
+            sold_price DECIMAL(12,2) NOT NULL,
+            sold_hst DECIMAL(12,2) NULL,
+            sold_by VARCHAR(64) NULL,
+            buyer_customer_id BIGINT NULL,
+            sold_to_name VARCHAR(120) NULL,
+            returned_by VARCHAR(64) NOT NULL,
+            returned_at DATETIME(6) NOT NULL,
+            KEY idx_vehicle_sale_return_vehicle (dealer_id, vehicle_id),
+            CONSTRAINT fk_vehicle_sale_return_dealer FOREIGN KEY (dealer_id) REFERENCES dealer (id),
+            CONSTRAINT fk_vehicle_sale_return_vehicle FOREIGN KEY (vehicle_id) REFERENCES vehicle (id)
         )");
     // Dealer community (COMM-02, COMM-09): platform-wide, so neither table carries a tenant filter.
     EnsureTable(db, @"

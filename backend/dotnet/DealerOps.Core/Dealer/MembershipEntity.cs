@@ -30,6 +30,13 @@ public class MembershipEntity
     [Column("dealer_role")]
     public DealerRole DealerRole { get; set; } = DealerRole.Sales;
 
+    /// <summary>
+    /// A sales member the owner or a manager allowed to see other dealerships' inventory (DMS-26).
+    /// The owner and managers always see it, whatever this holds.
+    /// </summary>
+    [Column("shared_inventory_access")]
+    public bool SharedInventoryAccess { get; set; }
+
     [Column("created_by")]
     [MaxLength(64)]
     [Required]

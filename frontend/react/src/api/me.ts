@@ -13,6 +13,8 @@ export type Profile = {
   avatarUrl: string | null; locale: string | null;
   /** Role inside the bound dealership; null for the admin and unbound accounts. */
   dealerRole: DealerRole | null;
+  /** Whether the DMS shows other dealerships' inventory: owner, manager, or an allowed sales member (DMS-26). */
+  sharedInventoryAccess: boolean;
 };
 
 /** The three dealership tiers: the owner, a manager, and a sales member. */

@@ -462,6 +462,10 @@ textarea.input, .textarea { height: auto; padding: 10px 12px; resize: vertical; 
   border-radius: var(--radius);
   width: 380px;
   max-width: calc(100vw - 32px);
+  /* A tall dialog (the sell pop-up with HST and total) scrolls its body and keeps the buttons in view. */
+  max-height: calc(100vh - 48px);
+  display: flex;
+  flex-direction: column;
   box-shadow: var(--shadow-lg);
   overflow: hidden;
   animation: dialog-pop .2s ease-out;
@@ -474,7 +478,7 @@ textarea.input, .textarea { height: auto; padding: 10px 12px; resize: vertical; 
   text-transform: uppercase;
   letter-spacing: var(--tracking);
 }
-.dialog-body { padding: 16px 24px; }
+.dialog-body { padding: 16px 24px; overflow-y: auto; min-height: 0; }
 .dialog-footer {
   display: flex;
   justify-content: flex-end;

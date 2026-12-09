@@ -12,7 +12,7 @@ namespace DealerOps.Core.Payment;
 
 /// <summary>
 /// Payment ledger of a sold vehicle (design/14 payments): lists, records and removes payments
-/// against the sold price, and writes each change to the vehicle's audit history.
+/// against the sale total (sold price plus HST, DMS-24), and writes each change to the vehicle's audit history.
 /// </summary>
 public class VehiclePaymentService
 {
@@ -69,7 +69,7 @@ public class VehiclePaymentService
             throw FieldError("amount", "Use at most 2 decimals.");
         }
         var paid = PaymentsOf(vehicle).Sum(p => (decimal?)p.Amount) ?? 0;
-        if (amount > vehicle.SoldPrice.Value - paid)
+        if (amount > SaleTotal(vehicle)!.Value - paid)
         {
             RejectPayment(vehicle.Id, tenant, actor, "AmountExceedsBalance");
             throw FieldError("amount", "Amount is more than the balance due.");
@@ -164,8 +164,12 @@ public class VehiclePaymentService
             .Select(p => new PaymentItem(p.Id, p.Amount, p.Method, p.PaidOn, p.Note, p.RecordedBy, DateTime.SpecifyKind(p.CreatedAt, DateTimeKind.Utc)))
             .ToList();
         var paid = items.Sum(p => p.Amount);
-        return new PaymentLedger(vehicle.SoldPrice, paid, vehicle.SoldPrice - paid, items);
+        var total = SaleTotal(vehicle);
+        return new PaymentLedger(vehicle.SoldPrice, vehicle.SoldHst, total, paid, total - paid, items);
     }
+
+    /// <summary>What the buyer owes in all: the sold price plus its HST (DMS-24); null while unsold.</summary>
+    private static decimal? SaleTotal(VehicleEntity vehicle) => vehicle.SoldPrice + (vehicle.SoldHst ?? 0);
 
     /// <summary>Payments of one vehicle, scoped to the vehicle's dealership.</summary>
     private IQueryable<VehiclePaymentEntity> PaymentsOf(VehicleEntity vehicle) =>

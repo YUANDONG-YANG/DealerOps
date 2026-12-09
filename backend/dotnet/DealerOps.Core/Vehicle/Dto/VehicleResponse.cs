@@ -23,6 +23,10 @@ public record VehicleResponse(
     decimal? ListPrice,
     DateOnly? SoldOn,
     decimal? SoldPrice,
+    // DMS-24: HST on the sold price and the price the buyer pays (sold price + HST). A sale
+    // recorded before HST was tracked has a null HST and a total equal to the sold price.
+    decimal? SoldHst,
+    decimal? SoldTotal,
     string? SoldBy,
     string? SoldToName,
     VehicleStatus Status,

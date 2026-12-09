@@ -25,14 +25,17 @@ public class VehicleService
     private readonly DealerOps.Core.Catalog.VehicleCatalogService _catalog;
     private readonly DealerOps.Core.BuyerSite.BuyerSiteService _buyerSite;
     private readonly DealerOps.Core.Photo.VehiclePhotoService _photos;
+    private readonly SalesTax _salesTax;
 
     public VehicleService(AppDbContext db, IAuditService audit, ILogger<VehicleService> logger,
         DealerOps.Core.Notifications.NotificationService notifications,
         DealerOps.Core.Catalog.VehicleCatalogService catalog,
         DealerOps.Core.BuyerSite.BuyerSiteService buyerSite,
-        DealerOps.Core.Photo.VehiclePhotoService photos)
+        DealerOps.Core.Photo.VehiclePhotoService photos,
+        SalesTax salesTax)
     {
         _photos = photos;
+        _salesTax = salesTax;
         _db = db;
         _audit = audit;
         _logger = logger;
@@ -381,6 +384,13 @@ public class VehicleService
             .ToList();
     }
 
+    /// <summary>The sales tax a sale adds (DMS-24), for the sell dialog's preview.</summary>
+    public SalesTaxResponse SalesTax()
+    {
+        TenantGuard.RequireDealerUser();
+        return new SalesTaxResponse("HST", _salesTax.Rate);
+    }
+
     /// <summary>Returns one vehicle of this dealer, or NOT_FOUND.</summary>
     public VehicleResponse Get(long id)
     {
@@ -518,7 +528,10 @@ public class VehicleService
         return ToResponse(vehicle);
     }
 
-    /// <summary>Marks an in-stock vehicle SOLD with its sold date and price; open work orders must be settled first.</summary>
+    /// <summary>
+    /// Marks an in-stock vehicle SOLD with its sold date, price and the HST on that price (DMS-24);
+    /// open work orders must be settled first. A CRM buyer's status becomes PURCHASED (CRM-19).
+    /// </summary>
     public VehicleResponse Sell(long id, SellVehicleRequest body)
     {
         var tenant = TenantGuard.RequireTenantId();
@@ -591,6 +604,9 @@ public class VehicleService
 
         var actor = TenantContext.ActorUsername();
         var (changed, previous) = ChangedSellFields(vehicle, body);
+        var hst = _salesTax.On(body.SoldPrice.Value);
+        changed["soldHst"] = hst;
+        previous["soldHst"] = (object?)vehicle.SoldHst ?? "";
         changed["soldBy"] = actor;
         previous["soldBy"] = vehicle.SoldBy ?? "";
         if (buyer != null)
@@ -603,6 +619,7 @@ public class VehicleService
         vehicle.Status = VehicleStatus.Sold;
         vehicle.SoldOn = body.SoldOn;
         vehicle.SoldPrice = body.SoldPrice;
+        vehicle.SoldHst = hst;
         vehicle.SoldBy = actor;
         vehicle.SoldToName = buyer == null ? buyerName : null;
         vehicle.UpdatedAt = DateTime.UtcNow;
@@ -629,6 +646,16 @@ public class VehicleService
             }
             _audit.Record("CUSTOMER_VEHICLE", link.Id, "LINK", tenant, actor,
                 new Dictionary<string, object> { ["customerId"] = buyer.Id, ["vehicleId"] = vehicle.Id });
+        }
+
+        if (buyer != null && buyer.Status != DealerOps.Core.Customer.CustomerStatus.Purchased)
+        {
+            // The buyer has now purchased (CRM-19); the change is in the customer's own history.
+            _audit.Record("CUSTOMER", buyer.Id, "UPDATE", tenant, actor,
+                new Dictionary<string, object> { ["status"] = EnumWireName.Of(DealerOps.Core.Customer.CustomerStatus.Purchased) },
+                new Dictionary<string, object?> { ["status"] = buyer.Status is { } oldStatus ? EnumWireName.Of(oldStatus) : null });
+            buyer.Status = DealerOps.Core.Customer.CustomerStatus.Purchased;
+            buyer.UpdatedAt = DateTime.UtcNow;
         }
 
         var closedLeads = CloseLeadsForSale(vehicle.Id, buyer?.Id, tenant, actor);
@@ -795,6 +822,8 @@ public class VehicleService
             vehicle.ListPrice,
             vehicle.SoldOn,
             vehicle.SoldPrice,
+            vehicle.SoldHst,
+            vehicle.SoldPrice is { } price ? price + (vehicle.SoldHst ?? 0) : null,
             vehicle.SoldBy,
             vehicle.SoldToName,
             vehicle.Status,

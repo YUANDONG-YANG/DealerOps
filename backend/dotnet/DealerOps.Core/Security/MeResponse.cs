@@ -24,4 +24,6 @@ public record MeResponse(
     string? AvatarUrl,
     string? Locale,
     // OWNER, MANAGER or SALES inside the bound dealership; null for the admin and unbound users.
-    DealerOps.Core.Dealer.DealerRole? DealerRole);
+    DealerOps.Core.Dealer.DealerRole? DealerRole,
+    // Whether the DMS shows the Other dealerships view: the owner, a manager, or an allowed sales member (DMS-26).
+    bool SharedInventoryAccess = false);

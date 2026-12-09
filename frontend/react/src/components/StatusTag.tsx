@@ -11,11 +11,11 @@ interface Props {
 /** The colour tone of a known status value; unknown values are neutral. */
 function defaultTone(status: string): StatusTone {
   const value = status.toUpperCase();
-  if (['PASSED', 'IN_STOCK', 'DONE', 'ACTIVE'].includes(value)) return 'success';
+  if (['PASSED', 'IN_STOCK', 'DONE', 'ACTIVE', 'PURCHASED'].includes(value)) return 'success';
   // AI_UNAVAILABLE is a failed check, so it shares the BLOCKED tone rather than the STALE one.
   if (['BLOCKED', 'AI_UNAVAILABLE', 'SOLD', 'FAILED', 'CANCELLED'].includes(value)) return 'danger';
   if (['STALE', 'REVIEW', 'PENDING'].includes(value)) return 'warning';
-  if (['NEEDS_AI', 'RUNNING', 'IN_PROGRESS'].includes(value)) return 'info';
+  if (['NEEDS_AI', 'RUNNING', 'IN_PROGRESS', 'TEST_DRIVE'].includes(value)) return 'info';
   return 'neutral';
 }
 

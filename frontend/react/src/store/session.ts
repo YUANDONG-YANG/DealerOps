@@ -8,6 +8,8 @@ interface SessionState {
   dealerId: number | null;
   /** The dealership tier: OWNER and MANAGER see Team, SALES does not (AUTH-27). */
   dealerRole: DealerRole | null;
+  /** Other dealerships' inventory: the owner, managers, and sales members they allow (DMS-21, DMS-26). */
+  sharedInventoryAccess: boolean;
   dealerLegalName: string | null;
   dealerContactPhone: string | null;
   dealerContactEmail: string | null;
@@ -44,6 +46,7 @@ export const useSessionStore = create<SessionState>((set) => ({
   role: null,
   dealerId: null,
   dealerRole: null,
+  sharedInventoryAccess: false,
   dealerLegalName: null,
   dealerContactPhone: null,
   dealerContactEmail: null,
@@ -60,6 +63,7 @@ export const useSessionStore = create<SessionState>((set) => ({
       role,
       dealerId,
       dealerRole: (p.dealerRole as DealerRole) ?? null,
+      sharedInventoryAccess: p.sharedInventoryAccess === true,
       dealerLegalName: (p.dealerLegalName as string) ?? null,
       dealerContactPhone: (p.dealerContactPhone as string) ?? null,
       dealerContactEmail: (p.dealerContactEmail as string) ?? null,
@@ -76,6 +80,7 @@ export const useSessionStore = create<SessionState>((set) => ({
       role: null,
       dealerId: null,
       dealerRole: null,
+      sharedInventoryAccess: false,
       dealerLegalName: null,
       dealerContactPhone: null,
       dealerContactEmail: null,

@@ -11,5 +11,6 @@ namespace DealerOps.Core.Dealer.Dto;
 /// <param name="DealerRole">Record field: the member's role inside the dealership.</param>
 /// <param name="Phone">Record field: the account's own phone, or <c>null</c>; an owner or a manager edits it on the Team page, within their scope.</param>
 /// <param name="JoinedAt">Record field: when the membership row was created (UTC).</param>
+/// <param name="SharedInventoryAccess">Record field: whether the member sees other dealerships' inventory; always true for the owner and managers (DMS-26).</param>
 public record MemberOption(string Username, string? DisplayName, string? Source = null,
-    DealerRole? DealerRole = null, string? Phone = null, DateTime? JoinedAt = null);
+    DealerRole? DealerRole = null, string? Phone = null, DateTime? JoinedAt = null, bool? SharedInventoryAccess = null);

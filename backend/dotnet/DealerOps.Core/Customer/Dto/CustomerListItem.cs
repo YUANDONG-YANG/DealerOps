@@ -6,6 +6,7 @@ public record CustomerListItem(
     string? Email,
     string? Phone,
     string? HomeAddress,
+    CustomerStatus? Status,
     LinkedVehicleBrief? LinkedVehicle,
     int LinkedVehicleCount,
     int LeadCount,

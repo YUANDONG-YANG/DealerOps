@@ -81,6 +81,7 @@ test('CRM-18 / CUS-02: Sales creates a customer with an ID image; the Owner down
   await drawer.getByLabel('Email', { exact: true }).fill(customer.email);
   await drawer.getByLabel('Phone', { exact: true }).fill(customer.phone);
   await drawer.getByLabel('Home address', { exact: true }).fill(customer.homeAddress);
+  await drawer.getByLabel('Status', { exact: true }).selectOption({ label: 'Test drive' });
   await expect(idDocuments(page)).toContainText(OWNER_ONLY);
   await idDocuments(page).locator('input[type=file]').setInputFiles({ name: 'driver-licence.png', mimeType: 'image/png', buffer: png });
   await expect(fileList(page)).toContainText('driver-licence.png');

@@ -1,6 +1,6 @@
 import type { APIRequestContext, Page } from '@playwright/test';
 import { test, expect } from '../../support/fixtures';
-import { apiLogin } from '../../support/api';
+import { addMember, apiLogin, bindOwner, createDealership } from '../../support/api';
 import { env } from '../../support/env';
 
 // DMS-21 (requirements/iteration-3/CR-Shared-Inventory-and-Customer-Files-2026-12-07.md): an Owner
@@ -93,4 +93,40 @@ test('DMS-21 / INV-02: a sales member does not see the switch', async ({ page, r
   await expect(page.getByRole('button', { name: 'Add vehicle' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Other dealerships' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'My inventory' })).toHaveCount(0);
+});
+
+// DMS-26 (requirements/iteration-3/CR-Owner-Level-CRM-DMS-Inventory-2026-12-09.md): on the Team page
+// the owner or a manager ticks "Other dealerships' inventory" for a sales member; that member then
+// gets the DMS switch. Owners and managers show "Always". A throwaway dealership keeps the seeded
+// sales member restricted.
+test('DMS-26 / INV-06: the owner allows a sales member on the Team page, who then gets the switch', async ({
+  page, browser, request, adminApi,
+}) => {
+  const dealer = await createDealership(adminApi, 'E2E Shared Grant UI');
+  const owner = await bindOwner(request, adminApi, dealer.id, 'e2e.grantui.owner');
+  const sales = await addMember(request, adminApi, dealer.id, owner, 'SALES', 'e2e.grantui.sales');
+
+  await signInAs(page, request, owner);
+  await page.goto('/team');
+  // The owner lands on Join requests; the access column is on Members.
+  await page.locator('.tab-bar').getByRole('button', { name: 'Members', exact: true }).click();
+  // Match the username cell exactly: the sales row also names the owner as its approver.
+  const ownerRow = page.locator('table.table tbody tr')
+    .filter({ has: page.getByRole('cell', { name: owner.username, exact: true }) });
+  await expect(ownerRow).toContainText('Always', LOAD);
+  const box = page.getByLabel(`Let ${sales.displayName} see other dealerships' inventory`);
+  await expect(box).not.toBeChecked(LOAD);
+  const saved = page.waitForResponse((r) => r.url().endsWith('/shared-inventory') && r.request().method() === 'PUT');
+  // The box shows the saved state, so it turns on only after the PUT and reload: click, then wait.
+  await box.click();
+  expect((await saved).status()).toBe(204);
+  await expect(box).toBeChecked(LOAD);
+
+  const salesContext = await browser.newContext();
+  const salesPage = await salesContext.newPage();
+  await signInAs(salesPage, request, sales);
+  await openDms(salesPage);
+  await salesPage.locator('.tab-bar').getByRole('button', { name: 'Other dealerships' }).click();
+  await expect(salesPage.locator('.page thead')).toContainText('Dealership', LOAD);
+  await salesContext.close();
 });

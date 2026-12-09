@@ -18,10 +18,12 @@ export type MemberOption = {
   phone?: string | null;
   /** Team access only: when the membership was created, UTC. */
   joinedAt?: string;
+  /** Team access only: whether the member sees other dealerships' inventory; always true for owner and managers (DMS-26). */
+  sharedInventoryAccess?: boolean;
 };
 
 /** The full member record, as a caller with team access receives it (the Team members table). */
-export type MemberRecord = MemberOption & { dealerRole: DealerRole; phone: string | null; joinedAt: string };
+export type MemberRecord = MemberOption & { dealerRole: DealerRole; phone: string | null; joinedAt: string; sharedInventoryAccess: boolean };
 
 /** The member fields the owner or a manager may edit; a null phone clears it. */
 export type MemberPatchBody = { displayName: string; phone: string | null };
@@ -59,6 +61,9 @@ export const teamApi = {
   remove: (username: string) => http.delete(`/api/v1/dealer/members/${encodeURIComponent(username)}`),
   setRole: (username: string, dealerRole: DealerRole) =>
     http.put(`/api/v1/dealer/members/${encodeURIComponent(username)}/role`, { dealerRole }),
+  /** Allows or stops a sales member seeing other dealerships' inventory (DMS-26). */
+  setSharedInventory: (username: string, allowed: boolean) =>
+    http.put(`/api/v1/dealer/members/${encodeURIComponent(username)}/shared-inventory`, { allowed }),
   update: (username: string, body: MemberPatchBody) =>
     http.patch(`/api/v1/dealer/members/${encodeURIComponent(username)}`, body),
   profile: () => http.get<DealerProfile>('/api/v1/dealer/profile').then(r => r.data),

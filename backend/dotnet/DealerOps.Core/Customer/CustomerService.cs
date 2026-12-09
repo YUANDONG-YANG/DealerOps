@@ -28,8 +28,8 @@ public class CustomerService
         _logger = logger;
     }
 
-    /// <summary>Lists this dealership's customers newest first, filtered by search term and link state.</summary>
-    public PageResponse<CustomerListItem> List(string? q, bool? linked, int page, int size)
+    /// <summary>Lists this dealership's customers newest first, filtered by search term, link state and status.</summary>
+    public PageResponse<CustomerListItem> List(string? q, bool? linked, int page, int size, CustomerStatus? status = null)
     {
         var tenant = TenantGuard.RequireTenantId();
         var p = Paging.ClampPage(page);
@@ -67,6 +67,9 @@ public class CustomerService
                 ? query.Where(c => linkedCustomerIds.Contains(c.Id))
                 : query.Where(c => !linkedCustomerIds.Contains(c.Id));
         }
+
+        if (status.HasValue)
+            query = query.Where(c => c.Status == status);
 
         var total = query.Count();
         var items = query.OrderByDescending(c => c.CreatedAt).ThenByDescending(c => c.Id)
@@ -173,7 +176,8 @@ public class CustomerService
             Email = email,
             Phone = phone,
             HomeAddress = homeAddress,
-            Notes = NormalizeNotes(body.Notes)
+            Notes = NormalizeNotes(body.Notes),
+            Status = body.Status
         };
         // A caller such as lead creation may already own a transaction (LEAD-01); begin one
         // only when none is active, and commit only the one begun here.
@@ -182,6 +186,7 @@ public class CustomerService
         _db.SaveChanges();
         var createdFields = ContactFieldChanges(null, null, null, null, name, email, phone, homeAddress);
         if (customer.Notes != null) createdFields["notes"] = customer.Notes;
+        if (customer.Status is { } createdStatus) createdFields["status"] = EnumWireName.Of(createdStatus);
         _audit.Record("CUSTOMER", customer.Id, "CREATE", tenant, TenantContext.ActorUsername(), createdFields);
         _db.SaveChanges();
         tx?.Commit();
@@ -222,6 +227,8 @@ public class CustomerService
             name, email, phone, homeAddress);
         var notes = NormalizeNotes(body.Notes);
         if (notes != customer.Notes) fieldSummary["notes"] = notes ?? "";
+        var status = body.Status ?? customer.Status;
+        if (status != customer.Status) fieldSummary["status"] = EnumWireName.Of(status!.Value);
 
         // Like a vehicle patch, a save that changes nothing writes no audit entry.
         if (fieldSummary.Count == 0)
@@ -233,7 +240,8 @@ public class CustomerService
         {
             ["name"] = customer.Name, ["email"] = customer.Email,
             ["phone"] = customer.Phone, ["homeAddress"] = customer.HomeAddress,
-            ["notes"] = customer.Notes
+            ["notes"] = customer.Notes,
+            ["status"] = customer.Status is { } previousStatus ? EnumWireName.Of(previousStatus) : null
         };
         var previous = fieldSummary.Keys.ToDictionary(k => k, k => before[k]);
         customer.Name = name;
@@ -241,6 +249,7 @@ public class CustomerService
         customer.Phone = phone;
         customer.HomeAddress = homeAddress;
         customer.Notes = notes;
+        customer.Status = status;
         customer.UpdatedAt = DateTime.UtcNow;
 
         _audit.Record("CUSTOMER", customer.Id, "UPDATE", tenant, TenantContext.ActorUsername(), fieldSummary, previous);
@@ -379,7 +388,7 @@ public class CustomerService
 
         return new CustomerListItem(
             customer.Id, customer.Name, customer.Email, customer.Phone,
-            customer.HomeAddress, brief, links.Count, leadCount, customer.Version);
+            customer.HomeAddress, customer.Status, brief, links.Count, leadCount, customer.Version);
     }
 
     private CustomerDetail ToDetail(CustomerEntity customer, string? emailWarning = null)
@@ -396,7 +405,7 @@ public class CustomerService
 
         return new CustomerDetail(
             customer.Id, customer.Name, customer.Email, customer.Phone,
-            customer.HomeAddress, customer.Notes, items, customer.Version, emailWarning);
+            customer.HomeAddress, customer.Notes, customer.Status, items, customer.Version, emailWarning);
     }
 
     // Email may be shared (CRM-13): the caller warns and still saves. On a Patch, excludingId

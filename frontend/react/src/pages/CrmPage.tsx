@@ -8,7 +8,7 @@ import PageState from '../components/PageState';
 import ConfirmDialog from '../components/ConfirmDialog';
 import AuditTrail from '../components/AuditTrail';
 import { sortParam, type SortState } from '../components/TableSort';
-import { customersApi, duplicateCustomerMessage } from '../api/customers';
+import { CUSTOMER_STATUSES, customersApi, duplicateCustomerMessage, type CustomerStatus } from '../api/customers';
 import { vehiclesApi } from '../api/vehicles';
 import { auditApi } from '../api/audit';
 import { isClosedStage, leadsApi, stageLabel } from '../api/leads';
@@ -19,6 +19,8 @@ import { isTeamAdmin, useSessionStore } from '../store/session';
 import SearchSuggest, { SUGGEST_LIMIT } from '../components/SearchSuggest';
 import CustomerAttachmentsField, { uploadError, uploadedNotice } from '../components/CustomerAttachmentsField';
 import { saveBlob } from '../components/attachments';
+import StatusTag from '../components/StatusTag';
+import CustomerViewDialog from '../components/CustomerViewDialog';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+$/;
 const PHONE_PATTERN = /^(?=(?:\D*\d){7,20}\D*$)[0-9+\-() ]+$/;
@@ -28,10 +30,12 @@ const LINK_OPTION_PAGE_SIZE = 100;
 
 interface CustomerForm {
   name: string; email: string; phone: string; homeAddress: string; notes: string;
+  /** TEST_DRIVE or PURCHASED (CRM-19); '' until chosen, or for a customer that predates it. */
+  status: CustomerStatus | '';
 }
 
 function blankForm(): CustomerForm {
-  return { name: '', email: '', phone: '', homeAddress: '', notes: '' };
+  return { name: '', email: '', phone: '', homeAddress: '', notes: '', status: '' };
 }
 
 function linkedLabel(v: any) {
@@ -61,12 +65,17 @@ function trimForm(form: CustomerForm): CustomerForm {
     phone: form.phone.trim(),
     homeAddress: form.homeAddress.trim(),
     notes: form.notes.trim(),
+    status: form.status,
   };
 }
 
-// Expects an already trimmed form (see trimForm).
-function validateCustomer(form: CustomerForm): Validation {
+// Expects an already trimmed form (see trimForm). A new customer needs a status, and a new
+// Purchased customer the car they bought (CRM-19); an older customer without a status can still
+// be saved without choosing.
+function validateCustomer(form: CustomerForm, isNew: boolean, vehicleId: number | undefined): Validation {
   const e: Validation = {};
+  if (isNew && !form.status) e.status = 'Choose Test drive or Purchased';
+  if (isNew && form.status === 'PURCHASED' && vehicleId === undefined) e.vehicle = 'Choose the car they purchased';
   if (!form.name) e.name = 'Check required fields';
   else if (form.name.length > 100) e.name = 'At most 100 characters';
   if (!form.email) e.email = 'Check required fields';
@@ -137,9 +146,12 @@ export default function CrmPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [forbidden, setForbidden] = useState(false);
-  const [filters, setFilters] = useState({ q: '', linked: '' });
+  const [filters, setFilters] = useState({ q: '', linked: '', status: '' });
   // Filters actually sent to the API; updated from `filters` after the debounce.
-  const [applied, setApplied] = useState({ q: '', linked: '' });
+  const [applied, setApplied] = useState({ q: '', linked: '', status: '' });
+  // The customer in the read-only View pop-up (CRM-20).
+  const [viewingId, setViewingId] = useState<number | null>(null);
+  const closeView = useCallback(() => setViewingId(null), []);
 
   const [drawer, setDrawer] = useState(false);
   const [selected, setSelected] = useState<any>(null);
@@ -175,7 +187,7 @@ export default function CrmPage() {
   const listSeqRef = useRef(0);
   const editSeqRef = useRef(0);
 
-  const load = useCallback(async (p: number, f: { q: string; linked: string }) => {
+  const load = useCallback(async (p: number, f: { q: string; linked: string; status: string }) => {
     const seq = ++listSeqRef.current;
     setLoading(true);
     setError('');
@@ -200,12 +212,12 @@ export default function CrmPage() {
   // Typing only moves `filters`; the request waits until typing pauses.
   useEffect(() => {
     const q = filters.q.trim();
-    const linked = filters.linked;
+    const { linked, status } = filters;
     const timer = setTimeout(() => {
-      setApplied(prev => (prev.q === q && prev.linked === linked ? prev : { q, linked }));
+      setApplied(prev => (prev.q === q && prev.linked === linked && prev.status === status ? prev : { q, linked, status }));
     }, SEARCH_DEBOUNCE_MS);
     return () => clearTimeout(timer);
-  }, [filters.q, filters.linked]);
+  }, [filters.q, filters.linked, filters.status]);
 
   useEffect(() => { void load(page, applied); }, [load, page, applied]);
 
@@ -296,7 +308,7 @@ export default function CrmPage() {
       const r = await customersApi.get(id);
       if (seq !== editSeqRef.current) return;
       setSelected(r.data);
-      const loaded = { name: r.data.name ?? '', email: r.data.email ?? '', phone: r.data.phone ?? '', homeAddress: r.data.homeAddress ?? '', notes: r.data.notes ?? '' };
+      const loaded: CustomerForm = { name: r.data.name ?? '', email: r.data.email ?? '', phone: r.data.phone ?? '', homeAddress: r.data.homeAddress ?? '', notes: r.data.notes ?? '', status: r.data.status ?? '' };
       setForm(loaded);
       setPendingFiles([]);
       customerBaseline.reset({ ...loaded, pendingFiles: 0 });
@@ -321,7 +333,7 @@ export default function CrmPage() {
     setSaveNotice('');
     setServerErrors({});
     const payload = trimForm(form);
-    const errors = validateCustomer(payload);
+    const errors = validateCustomer(payload, !selected, linkId);
     setValidationErrors(errors);
     if (Object.keys(errors).length || saving) return;
 
@@ -350,7 +362,9 @@ export default function CrmPage() {
 
   // Expects `saving` to be set already; clears it when done.
   async function persist() {
-    const payload = trimForm(form);
+    const { status, ...fields } = trimForm(form);
+    // An unchosen status is sent as null, which keeps an older customer's empty status.
+    const payload = { ...fields, status: status || null };
     try {
       if (selected) {
         const saved = await customersApi.update(selected.id, { ...payload, version: selected.version });
@@ -474,12 +488,14 @@ export default function CrmPage() {
     }
   }
 
-  const updateForm = (key: keyof CustomerForm, value: string) => {
+  const updateForm = <K extends keyof CustomerForm>(key: K, value: CustomerForm[K]) => {
     setForm(prev => ({ ...prev, [key]: value }));
     setValidationErrors(prev => { const n = { ...prev }; delete n[key]; return n; });
   };
 
   const vehicleOptions = vehicles.filter(v => matchesVehicleQuery(v, vehicleQuery.trim()));
+  // The create form offers only cars still in stock (CRM-19): the sale itself is recorded in DMS.
+  const inStockVehicles = vehicles.filter(v => v.status === 'IN_STOCK');
 
   const columns = [
     { key: 'name', label: 'Name' },
@@ -500,10 +516,19 @@ export default function CrmPage() {
       },
     },
     { key: 'leadCount', label: 'Leads' },
+    {
+      key: 'status', label: 'Status',
+      render: (row: any) => row.status
+        ? <StatusTag status={row.status}>{enumLabel(row.status)}</StatusTag>
+        : <span className="muted">Not set</span>,
+    },
   ];
 
   const actions = (row: any) => (
-    <button className="btn-link" onClick={() => openEdit(row.id)}>Edit</button>
+    <>
+      <button className="btn-link" onClick={() => setViewingId(row.id)}>View</button>
+      <button className="btn-link" onClick={() => openEdit(row.id)}>Edit</button>
+    </>
   );
 
   return (
@@ -531,16 +556,21 @@ export default function CrmPage() {
               const r = await customersApi.list({ q, linked: filters.linked, size: SUGGEST_LIMIT });
               return (r.data.items || []).map((c: any) => ({ value: c.name, label: c.name, hint: [c.email, c.phone].filter(Boolean).join(' · ') }));
             }}
-            onPick={s => { setFilters(f => ({ ...f, q: s.value })); setPage(0); setApplied({ q: s.value, linked: filters.linked }); }}
-            onEnter={() => { setPage(0); setApplied({ q: filters.q.trim(), linked: filters.linked }); }} />
+            onPick={s => { setFilters(f => ({ ...f, q: s.value })); setPage(0); setApplied({ q: s.value, linked: filters.linked, status: filters.status }); }}
+            onEnter={() => { setPage(0); setApplied({ q: filters.q.trim(), linked: filters.linked, status: filters.status }); }} />
           <select className="select" aria-label="Link status" value={filters.linked}
             onChange={e => { setFilters(f => ({ ...f, linked: e.target.value })); setPage(0); }}>
             <option value="">Any</option>
             <option value="true">Linked</option>
             <option value="false">Not linked</option>
           </select>
-          <button className="btn" onClick={() => { setPage(0); setApplied({ q: filters.q.trim(), linked: filters.linked }); }}>Search</button>
-          <button className="btn" onClick={() => { setFilters({ q: '', linked: '' }); setPage(0); }}>Reset</button>
+          <select className="select" aria-label="Customer status" value={filters.status}
+            onChange={e => { setFilters(f => ({ ...f, status: e.target.value })); setPage(0); }}>
+            <option value="">Any status</option>
+            {CUSTOMER_STATUSES.map(s => <option key={s} value={s}>{enumLabel(s)}</option>)}
+          </select>
+          <button className="btn" onClick={() => { setPage(0); setApplied({ q: filters.q.trim(), linked: filters.linked, status: filters.status }); }}>Search</button>
+          <button className="btn" onClick={() => { setFilters({ q: '', linked: '', status: '' }); setPage(0); }}>Reset</button>
         </div>
         {saveNotice && !drawer && <p className="success-text" role="status">{saveNotice}</p>}
         <PageState loading={loading} error={error} forbidden={forbidden} empty={!loading && !error && !forbidden && !rows.length}
@@ -568,6 +598,37 @@ export default function CrmPage() {
             </div>
           ))}
           <div className="form-item">
+            <label className={`form-label${selected ? '' : ' form-required'}`} htmlFor="customer-status">Status</label>
+            <select id="customer-status" className="select" value={form.status}
+              onChange={e => updateForm('status', e.target.value as CustomerForm['status'])}>
+              {/* A new customer must choose; an older customer without a status may keep none. */}
+              {(!selected || !selected.status) && <option value="">{selected ? 'Not set' : 'Choose a status'}</option>}
+              {CUSTOMER_STATUSES.map(s => <option key={s} value={s}>{enumLabel(s)}</option>)}
+            </select>
+            {(validationErrors.status || serverErrors.status) && (
+              <div className="form-error">{validationErrors.status || serverErrors.status}</div>
+            )}
+          </div>
+          {!selected && form.status && <div className="form-item">
+            <label className={`form-label${form.status === 'PURCHASED' ? ' form-required' : ''}`} htmlFor="customer-vehicle">
+              {form.status === 'PURCHASED' ? 'Car purchased' : 'Car test-driven'}
+            </label>
+            <select id="customer-vehicle" className="select" value={linkId ?? ''}
+              onChange={e => {
+                setLinkId(e.target.value ? Number(e.target.value) : undefined);
+                setValidationErrors(prev => { const n = { ...prev }; delete n.vehicle; return n; });
+              }}>
+              <option value="">{form.status === 'PURCHASED' ? 'Choose a car' : 'Choose later'}</option>
+              {inStockVehicles.map(v => <option key={v.id} value={v.id}>{vehicleOptionLabel(v)}</option>)}
+            </select>
+            <span className="muted">
+              {form.status === 'PURCHASED'
+                ? 'In-stock cars from your inventory. Record the sale price and HST with Sell in DMS.'
+                : 'In-stock cars from your inventory.'}
+            </span>
+            {validationErrors.vehicle && <div className="form-error">{validationErrors.vehicle}</div>}
+          </div>}
+          <div className="form-item">
             <label className="form-label" htmlFor="customer-notes">Notes</label>
             <textarea id="customer-notes" className="input" rows={4} maxLength={2000}
               value={form.notes} onChange={e => updateForm('notes', e.target.value)} />
@@ -577,15 +638,6 @@ export default function CrmPage() {
           </div>
           <CustomerAttachmentsField customerId={selected?.id ?? null} isOwner={isOwner}
             pending={pendingFiles} onPending={setPendingFiles} />
-          {!selected && <div className="form-item">
-            <label className="form-label" htmlFor="customer-purchased-vehicle">Car(s) purchased</label>
-            <select id="customer-purchased-vehicle" className="select" value={linkId ?? ''}
-              onChange={e => setLinkId(e.target.value ? Number(e.target.value) : undefined)}>
-              <option value="">No vehicle linked yet</option>
-              {vehicles.map(v => <option key={v.id} value={v.id}>{vehicleOptionLabel(v)}</option>)}
-            </select>
-            <span className="muted">Optional for customers who have not purchased a vehicle.</span>
-          </div>}
           {emailWarning && <div className="alert">{emailWarning}</div>}
           {formError && <p className="danger-text">{formError}</p>}
           {saveNotice && !customerBaseline.dirty && <p className="success-text" role="status">{saveNotice}</p>}
@@ -684,6 +736,8 @@ export default function CrmPage() {
         )}
       </FormDrawer>
 
+      <CustomerViewDialog customerId={viewingId} onClose={closeView}
+        onEdit={id => { setViewingId(null); void openEdit(id); }} />
       <ConfirmDialog open={confirmVisible} title="Unlink vehicle" message="Remove this vehicle link?"
         onCancel={() => { setConfirmVisible(false); setUnlinkVehicleId(null); }} onConfirm={unlink} />
       <ConfirmDialog open={!!duplicateMessage} title="Possible duplicate customer" message={duplicateMessage}

@@ -29,6 +29,22 @@ function vehicleWriteBody(b: any) {
   return body;
 }
 
+/** Why a sold vehicle went back into inventory (DMS-25); OTHER needs a note. */
+export type SaleReturnReason = 'CUSTOMER_RETURN' | 'FINANCING_NOT_APPROVED' | 'DEAL_CANCELLED' | 'DATA_ENTRY_ERROR' | 'OTHER';
+export const SALE_RETURN_REASONS: SaleReturnReason[] = ['CUSTOMER_RETURN', 'FINANCING_NOT_APPROVED', 'DEAL_CANCELLED', 'DATA_ENTRY_ERROR', 'OTHER'];
+
+/** One undone sale of a vehicle (DMS-25). */
+export interface SaleReturn {
+  id: number; reason: SaleReturnReason; note: string | null; soldOn: string; soldPrice: number;
+  soldHst: number | null; soldBy: string | null; buyerCustomerId: number | null; soldToName: string | null;
+  returnedBy: string; returnedAt: string;
+}
+
+/** HST on a pre-tax price, rounded to the cent like the server (DMS-24). */
+export function hstOn(price: number, rate: number): number {
+  return Math.round(price * rate * 100 + Number.EPSILON) / 100;
+}
+
 /** Inventory for the signed-in dealership. An omitted body type lets the server default a new vehicle to OTHER. */
 export const vehiclesApi = {
   list(p: Record<string, unknown> = {}) {
@@ -70,6 +86,13 @@ export const vehiclesApi = {
       buyerCustomerId: b.buyerCustomerId ?? null,
       buyerName: b.buyerName ?? null,
     }),
+  /** The HST a sale adds (DMS-24), for the sell dialog's preview; the server computes the stored amount. */
+  salesTax: () => http.get<{ name: string; rate: number }>('/api/v1/vehicles/sales-tax'),
+  /** Returns a sold vehicle to inventory with a reason (DMS-25); owner or manager only. */
+  returnToInventory: (id: number, b: { reason: SaleReturnReason; note: string | null; version: number }) =>
+    http.post(`/api/v1/vehicles/${id}/return-to-inventory`, b),
+  /** The vehicle's undone sales, newest first (DMS-25). */
+  returns: (id: number) => http.get<SaleReturn[]>(`/api/v1/vehicles/${id}/returns`),
   delete: (id: number) => http.delete(`/api/v1/vehicles/${id}`),
   /** Share content for a vehicle listed on the buyer site (SHOP-08, SHOP-09); 409 when it is not listed. */
   share: (id: number) => http.get<VehicleShare>(`/api/v1/vehicles/${id}/share`),

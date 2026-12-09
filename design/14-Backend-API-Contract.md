@@ -217,11 +217,12 @@ Only `idToken` (≤ 4096) is required; `username` (≤ 64), `displayName` (≤ 1
   "familyName": null,
   "avatarUrl": null,
   "locale": null,
-  "dealerRole": "MANAGER"
+  "dealerRole": "MANAGER",
+  "sharedInventoryAccess": true
 }
 ```
 
-`dealerRole` is `OWNER`, `MANAGER` or `SALES` inside the bound dealership (design/15 §2.5, design/21 AUTH-26) and `null` for the admin and unbound accounts.
+`dealerRole` is `OWNER`, `MANAGER` or `SALES` inside the bound dealership (design/15 §2.5, design/21 AUTH-26) and `null` for the admin and unbound accounts. `sharedInventoryAccess` says whether the DMS offers Other dealerships (§4.3d): `true` for the owner and managers, the allowed value for a sales member (DMS-26, §5.8), and `false` for the admin and unbound accounts.
 
 Admin: `dealerId`, `dealerLegalName`, the three `dealerContact*` fields, and `dealerLogoDataUrl` are `null`. They are display-only derived fields (the ad page shows the contact fields, UI-41; the app header shows the legal name and logo), not a second set of dealership data. `dealerLogoDataUrl` is `null` when the dealership has no logo.
 
@@ -632,11 +633,11 @@ A ledger of payments the dealership has already received (design/21 PAY-01–04)
 
 A sales member may only record payments (PAY-05): reading the ledger and removing a payment are for the dealership owner or a manager (§5.8); a sales member → **403** `FORBIDDEN` (`Only a dealership owner or manager can do this.`).
 
-`PaymentLedger`: `{ "soldPrice": 21000.00, "paidTotal": 6000.00, "balanceDue": 15000.00, "items": [ PaymentItem ] }`, items newest `paidOn` first (then newest `id`). `PaymentItem`: `{ "id", "amount", "method", "paidOn", "note", "recordedBy", "createdAt" }`. `method` is `CASH`\|`DEBIT`\|`CREDIT_CARD`\|`CHEQUE`\|`BANK_TRANSFER`\|`FINANCING`\|`OTHER`.
+`PaymentLedger`: `{ "soldPrice": 21000.00, "soldHst": 2730.00, "soldTotal": 23730.00, "paidTotal": 6000.00, "balanceDue": 17730.00, "items": [ PaymentItem ] }`. The buyer owes the HST-inclusive `soldTotal` (DMS-24): `balanceDue = soldTotal − paidTotal`. A sale recorded before HST was tracked has `soldHst: null` and `soldTotal = soldPrice`, items newest `paidOn` first (then newest `id`). `PaymentItem`: `{ "id", "amount", "method", "paidOn", "note", "recordedBy", "createdAt" }`. `method` is `CASH`\|`DEBIT`\|`CREDIT_CARD`\|`CHEQUE`\|`BANK_TRANSFER`\|`FINANCING`\|`OTHER`.
 
 | Method and path | Body | Result |
 |---|---|---|
-| `GET /api/v1/vehicles/{vehicleId}/payments` | — | Owner or manager only. 200 ledger; `soldPrice` and `balanceDue` are null while the vehicle is in stock |
+| `GET /api/v1/vehicles/{vehicleId}/payments` | — | Owner or manager only. 200 ledger; `soldPrice`, `soldHst`, `soldTotal` and `balanceDue` are null while the vehicle is in stock |
 | `POST /api/v1/vehicles/{vehicleId}/payments` | `amount` (> 0, two decimals), `method`, `paidOn`, `note?` (≤ 200) | Every dealer user. 201: an owner or a manager gets the updated ledger; a sales member gets only the recorded `PaymentItem` (PAY-05). In-stock vehicle → `400 VALIDATION` "Record the sale before adding payments."; more than the balance due → `400 VALIDATION` on `amount`; `paidOn` after today or before `soldOn` → `400 VALIDATION` on `paidOn` |
 | `DELETE /api/v1/vehicles/{vehicleId}/payments/{paymentId}` | — | Owner or manager only. 200 ledger. The payment is soft-deleted (row kept, `deleted_at` set) and leaves the ledger totals |
 
@@ -646,7 +647,7 @@ Adding and removing write `VEHICLE`/`UPDATE` audit rows `{paymentAdded, paymentM
 
 ### 4.3d Shared inventory: `GET /api/v1/vehicles/shared` and `GET /api/v1/vehicles/shared/{id}`
 
-Other dealerships' vehicles, read only ([21](21-Feature-Extensions.md) DMS-21, DMS-22; the tenancy exception is [15](15-Data-Auth-and-Gateway.md) §2.7). A bound Owner or Manager only: a Sales member → **403** `FORBIDDEN` with the message `Only a dealership owner or manager can see other dealerships' inventory.`; admin → **403**; unbound → **403**; an Owner or Manager whose own dealership is inactive → **403** with the same message. The ids are numeric route constraints, so these routes never shadow §4.3.
+Other dealerships' vehicles, read only ([21](21-Feature-Extensions.md) DMS-21, DMS-22; the tenancy exception is [15](15-Data-Auth-and-Gateway.md) §2.7). A bound Owner or Manager, or a Sales member the owner or a manager allowed (DMS-26, §5.8): any other Sales member → **403** `FORBIDDEN` with the message `Only a dealership owner or manager, or a salesperson they allow, can see other dealerships' inventory.`; admin → **403**; unbound → **403**; an Owner or Manager whose own dealership is inactive → **403** with the same message. The ids are numeric route constraints, so these routes never shadow §4.3.
 
 `GET /api/v1/vehicles/shared` lists the in-stock and sold, non-deleted vehicles of every other active (not deleted) dealership; the caller's own dealership is never included. Query: `q` (as §4: VIN, make, model or stock number), `status`=`IN_STOCK`\|`SOLD`, `dealerId` (one dealership; the caller's own id matches nothing), `page`, `size` (default 10, at most 100). Default `createdAt` descending; optional `sort=field,asc|desc` with `field` one of `dealerName`, `stockNumber`, `bodyType`, `conditionCode`, `listPrice`, `addedOn`, `status`, `soldOn` (anything else → `400 VALIDATION` on `sort`). Returns the §1.1 page envelope of `SharedVehicleResponse`.
 
@@ -662,9 +663,28 @@ The own-inventory routes (§4.1–§4.8) are unchanged: another dealership's veh
 { "soldOn": "2026-09-20", "soldPrice": 18900.00, "version": 1, "buyerCustomerId": 4, "buyerName": null }
 ```
 
-Both values must be present together. Server sets `status=SOLD` and `soldBy` (the acting username). Response = detail.  
+Both values must be present together. Server sets `status=SOLD`, `soldBy` (the acting username) and `soldHst` (DMS-24): the sold price × the configured HST rate (`Sales:HstRate`, default `0.13`), rounded to the cent half away from zero. The vehicle detail carries `soldHst` and `soldTotal` (`soldPrice + soldHst`); a sale recorded before DMS-24 has `soldHst: null` and `soldTotal = soldPrice`. The sales report (§4.3b) stays pre-tax. With a CRM buyer whose `status` is not `PURCHASED`, the sale sets it to `PURCHASED` (CRM-19) with a `CUSTOMER`/`UPDATE` audit row. Response = detail.  
 The buyer is required (CR D-10): `buyerCustomerId` (a customer of this dealership) or, for "Other", a typed `buyerName` (≤ 120, stored as `soldToName`). With a customer, the sale links that customer to the vehicle in the same transaction (`CUSTOMER_VEHICLE`/`LINK` audit), replacing the separate `PUT` link call; a vehicle already linked must be sold to that customer. On sale, every open lead on the vehicle closes (CR L6): the buyer customer's leads become `WON`, all others `LOST` with `lostReason` "Vehicle sold" (`LEAD`/`UPDATE` audit rows).  
-`400 SOLD_PAIR_REQUIRED` (date or price missing, or `soldPrice` ≤ 0); `400 VALIDATION` (`soldOn` in the future or before `addedOn`; no buyer → field `buyerName`; unknown customer → field `buyerCustomerId`); vehicle linked to another customer → `409 VEHICLE_ALREADY_LINKED`; selling again after sold → `409 SOLD_LOCKED`; an `OPEN` or `IN_PROGRESS` work order exists → `409 WORK_ORDERS_OPEN` ("Finish or cancel open work orders before selling."); `409 VERSION_CONFLICT`; `404`. Audit `VEHICLE`/`SELL` (adds `soldBy`, and `buyerCustomerId` or `soldToName: true`; the typed name is not copied).
+`400 SOLD_PAIR_REQUIRED` (date or price missing, or `soldPrice` ≤ 0); `400 VALIDATION` (`soldOn` in the future or before `addedOn`; no buyer → field `buyerName`; unknown customer → field `buyerCustomerId`); vehicle linked to another customer → `409 VEHICLE_ALREADY_LINKED`; selling again after sold → `409 SOLD_LOCKED`; an `OPEN` or `IN_PROGRESS` work order exists → `409 WORK_ORDERS_OPEN` ("Finish or cancel open work orders before selling."); `409 VERSION_CONFLICT`; `404`. Audit `VEHICLE`/`SELL` (adds `soldHst`, `soldBy`, and `buyerCustomerId` or `soldToName: true`; the typed name is not copied).
+
+### 4.5a `GET /api/v1/vehicles/sales-tax`
+
+Dealer.User. `{ "name": "HST", "rate": 0.13 }`: the tax the sell pop-up previews (DMS-24). The rate is configuration (`Sales:HstRate`), never a frontend constant; the stored amount is always computed by §4.5.
+
+### 4.5b `POST /api/v1/vehicles/{id}/return-to-inventory` → 204
+
+Owner or manager (DMS-25). Puts a sold vehicle back in stock:
+
+```json
+{ "reason": "CUSTOMER_RETURN", "note": "Changed their mind", "version": 4 }
+```
+
+`reason` is `CUSTOMER_RETURN`\|`FINANCING_NOT_APPROVED`\|`DEAL_CANCELLED`\|`DATA_ENTRY_ERROR`\|`OTHER`; `note` ≤ 500, required for `OTHER`. In one transaction the server adds a `vehicle_sale_return` row with the undone sale (`soldOn`, `soldPrice`, `soldHst`, `soldBy`, the buyer customer id or typed name), the reason, note, actor and time; sets `status=IN_STOCK` and clears `soldOn`, `soldPrice`, `soldHst`, `soldBy` and `soldToName`; and removes the buyer's active `customer_vehicle` link (`CUSTOMER_VEHICLE`/`UNLINK` audit). The customer record, its status and the leads the sale closed are unchanged. Audit `VEHICLE`/`RETURN` `{status: IN_STOCK, returnReason, hasNote}` with the previous `status`, `soldOn`, `soldPrice`, `soldHst`, `soldBy`; the note and buyer name are not copied. The buyer site lists the vehicle again under its usual rule.  
+Another dealership's vehicle → 404 (before the role check); a sales member → **403** `FORBIDDEN`; missing `reason` or `version` → `400 VALIDATION`; `OTHER` without a note → `400 VALIDATION` on `note`; a vehicle that is not sold → `400 VALIDATION`; any recorded payment → `409 PAYMENTS_RECORDED` ("Remove the recorded payments before returning this vehicle to inventory."); `409 VERSION_CONFLICT`.
+
+### 4.5c `GET /api/v1/vehicles/{id}/returns`
+
+Dealer.User. The vehicle's undone sales, newest first: `[{ "id", "reason", "note", "soldOn", "soldPrice", "soldHst", "soldBy", "buyerCustomerId", "soldToName", "returnedBy", "returnedAt" }]` (`soldToName` is the CRM customer's name or the typed name). Another dealership's vehicle → 404.
 
 ### 4.6 Vehicle catalog: `GET /api/v1/catalog/makes` and `GET /api/v1/catalog/models?make=`
 
@@ -766,7 +786,7 @@ Admin hitting any URL in this section → **403** `FORBIDDEN`. Staff with no val
 
 ### 5.1 `GET /api/v1/customers`
 
-Query: `q` (name/email/phone; a phone-like term (only digits, spaces, `-`, `(`, `)`, `+`, `.`) with 3 or more digits also matches the phone ignoring spaces, `-`, `(`, `)` and `+`, so `4035550123` finds `403-555-0123`), `linked`=`true`\|`false` (whether at least one vehicle is linked), `page`, `size`.
+Query: `q` (name/email/phone; a phone-like term (only digits, spaces, `-`, `(`, `)`, `+`, `.`) with 3 or more digits also matches the phone ignoring spaces, `-`, `(`, `)` and `+`, so `4035550123` finds `403-555-0123`), `linked`=`true`\|`false` (whether at least one vehicle is linked), `status`=`TEST_DRIVE`\|`PURCHASED` (CRM-19), `page`, `size`.
 
 ```json
 {
@@ -777,6 +797,7 @@ Query: `q` (name/email/phone; a phone-like term (only digits, spaces, `-`, `(`, 
       "email": "jane@example.com",
       "phone": "403-555-0199",
       "homeAddress": "12 Oak St",
+      "status": "PURCHASED",
       "linkedVehicle": { "id": 10, "modelYear": 2020, "make": "Toyota", "model": "Camry" },
       "linkedVehicleCount": 1,
       "leadCount": 2,
@@ -799,11 +820,12 @@ Query: `q` (name/email/phone; a phone-like term (only digits, spaces, `-`, `(`, 
   "email": "jane@example.com",
   "phone": "403-555-0199",
   "homeAddress": "12 Oak St",
-  "notes": "Prefers text messages."
+  "notes": "Prefers text messages.",
+  "status": "TEST_DRIVE"
 }
 ```
 
-Field rules: `name` ≤ 100, `email` valid, ≤ 254, trimmed and stored lower-case (`customer.email` is `VARCHAR(254)` since `V20261007_2`), `phone` 7–20 digits using only digits, `+`, `-`, `(`, `)`, spaces (≤ 40 chars), `homeAddress` ≤ 300; all non-blank. `notes` is optional free text ≤ 2000 (`customer.notes VARCHAR(2000)`, CR R3), stored trimmed; blank is stored as `null`. No customer field is unique (CR R4). Before saving, the client calls §5.2a and, when any field matches another customer, asks "A customer with this <field> already exists. Create anyway?" ("Save anyway?" on an edit) and saves only after the user confirms. A duplicate email still sets `emailWarning` with an English sentence in the detail (CRM-13). Ignore `dealerId`. `400 VALIDATION`. Audit `CUSTOMER`/`CREATE`. Response = detail (`linkedVehicles: []`).
+Field rules: `name` ≤ 100, `email` valid, ≤ 254, trimmed and stored lower-case (`customer.email` is `VARCHAR(254)` since `V20261007_2`), `phone` 7–20 digits using only digits, `+`, `-`, `(`, `)`, spaces (≤ 40 chars), `homeAddress` ≤ 300; all non-blank. `notes` is optional free text ≤ 2000 (`customer.notes VARCHAR(2000)`, CR R3), stored trimmed; blank is stored as `null`. `status` (CRM-19) is optional, `TEST_DRIVE` or `PURCHASED` (anything else → `400 VALIDATION`); a customer without one (created before CRM-19, or through a lead) has `status: null`. The CRM form requires it on create and, for `PURCHASED`, a car, which it links with §6.1 after the create. No customer field is unique (CR R4). Before saving, the client calls §5.2a and, when any field matches another customer, asks "A customer with this <field> already exists. Create anyway?" ("Save anyway?" on an edit) and saves only after the user confirms. A duplicate email still sets `emailWarning` with an English sentence in the detail (CRM-13). Ignore `dealerId`. `400 VALIDATION`. Audit `CUSTOMER`/`CREATE`. Response = detail (`linkedVehicles: []`).
 
 ### 5.2a `GET /api/v1/customers/duplicates`
 
@@ -823,6 +845,7 @@ Customer export (CRM-17, [21](21-Feature-Extensions.md) §11). The dealership Ow
   "phone": "403-555-0199",
   "homeAddress": "12 Oak St",
   "notes": "Prefers text messages.",
+  "status": "PURCHASED",
   "linkedVehicles": [
     {
       "id": 10,
@@ -852,7 +875,7 @@ Cross-dealership **404**.
 }
 ```
 
-All fields except `notes` are required (full replacement, same rules as 5.2; no field is unique). An omitted or blank `notes` clears the notes. A notes change is audited as the `notes` field. A duplicate email still saves and sets `emailWarning` (CRM-13). Ignore `dealerId`. `400 VALIDATION`, `409 VERSION_CONFLICT`. Audit `CUSTOMER`/`UPDATE`. `fieldSummary` **must not** contain full phone/email/address text.
+All fields except `notes` and `status` are required (full replacement, same rules as 5.2; no field is unique). An omitted or blank `notes` clears the notes. An omitted or `null` `status` keeps the stored status; a change is audited as the `status` field with the previous value (CRM-19). A notes change is audited as the `notes` field. A duplicate email still saves and sets `emailWarning` (CRM-13). Ignore `dealerId`. `400 VALIDATION`, `409 VERSION_CONFLICT`. Audit `CUSTOMER`/`UPDATE`. `fieldSummary` **must not** contain full phone/email/address text.
 
 ### 5.4a `DELETE /api/v1/customers/{id}`
 
@@ -899,7 +922,7 @@ The caller's dealership's active members, sorted by username, for the lead owner
 The list itself stays open to every member, including sales, because the lead owner and work-order assignee pickers need it; only the Team page's administration actions are restricted (§5.8). The caller's `dealerRole` therefore decides the **payload**, in two shapes:
 
 - **Picker fields**, for every bound member: `username` and `displayName` only. The record fields are omitted from the row, not sent as `null`.
-- **Full record**, for a caller with team access (`OWNER` or `MANAGER`): the picker fields plus `source`, `dealerRole`, `phone` and `joinedAt`. `source` is how the account was created (below). `phone` is the account's own phone, omitted when the account has no phone. `joinedAt` is the membership's `created_at` (UTC), shown as Team › Members › Joined.
+- **Full record**, for a caller with team access (`OWNER` or `MANAGER`): the picker fields plus `source`, `dealerRole`, `phone`, `joinedAt` and `sharedInventoryAccess` (DMS-26: `true` for the owner and managers, the allowed value for a sales member). `source` is how the account was created (below). `phone` is the account's own phone, omitted when the account has no phone. `joinedAt` is the membership's `created_at` (UTC), shown as Team › Members › Joined.
 
 Full record, as the owner or a manager sees it:
 
@@ -952,6 +975,7 @@ Design/21 AUTH-27 and design/15 §2.5. The dealership is the caller's own, never
 | `PATCH /api/v1/dealer/profile` | `version`, `legalName`, `contactPhone`, `contactEmail`, `contactAddress`, `logoDataUrl` (same rules as §3.4; `active` stays with the admin) | Owner only. 200 dealership. Stale `version` → `409 VERSION_CONFLICT`. Audit `DEALER`/`UPDATE` with the changed keys |
 | `DELETE /api/v1/dealer/members/{username}` | — | 204, unbinds exactly as §3.7. An owner removes a `MANAGER` or a `SALES` member; a manager removes `SALES` members only. The `OWNER`, the caller included → **403** `FORBIDDEN` (only the admin removes an owner); a manager targeting another `MANAGER` → **403** `FORBIDDEN`; no active member of that name → 404 |
 | `PUT /api/v1/dealer/members/{username}/role` | `{ "dealerRole": "MANAGER" \| "SALES" }` | 204. Sets another active member of the caller's dealership, as §3.7b. An owner sets any member below owner to `MANAGER` or `SALES`; a manager may only promote a `SALES` member to `MANAGER`. `"OWNER"` from inside the dealership → **403** `FORBIDDEN` (only the platform admin appoints an owner, §3.7b); the `OWNER` as target → **403** `FORBIDDEN`; a manager targeting another `MANAGER` → **403** `FORBIDDEN`; the caller's own username → **403** `FORBIDDEN` ("You cannot change your own role."); missing or unknown `dealerRole` → `400 VALIDATION`; no active member of that name in this dealership → 404. Same role again is a no-op. Audit `MEMBERSHIP`/`UPDATE` `{username, dealerRole}` with the previous role |
+| `PUT /api/v1/dealer/members/{username}/shared-inventory` | `{ "allowed": true \| false }` | 204 (DMS-26). Lets an active `SALES` member see other dealerships' inventory (§4.3d), or stops it; the owner and managers always see it. Owner or manager; a `MANAGER` or `OWNER` target → `400 VALIDATION`; missing `allowed` → `400 VALIDATION`; no active member of that name in this dealership → 404. Takes effect on the member's next request. Same value again is a no-op; otherwise audit `MEMBERSHIP`/`UPDATE` `{username, sharedInventoryAccess}` with the previous value |
 | `PATCH /api/v1/dealer/members/{username}` | `{ "displayName", "phone" }` (`displayName` required, at most 120 characters; `phone` optional, at most 40, blank or `null` clears it) | 204. Edits an active member's full name and phone: an owner edits any member below owner, a manager edits `SALES` members only. The `OWNER` as target → **403** `FORBIDDEN` (the owner's own details are edited in Profile); a manager targeting a `MANAGER` → **403** `FORBIDDEN`. The phone is stored in canonical `+digits` form; an invalid phone → `400 VALIDATION` (`phone`); a phone used by another account → `409 PHONE_TAKEN`; no active member of that name in this dealership → 404. Nothing changed → no audit row. Otherwise audit `APP_USER`/`UPDATE` `{username, displayName?, phone?}` with the previous values |
 
 ---
@@ -1332,6 +1356,7 @@ Success: `{ "success": true, "allowed": false, "rule": "PRICE_TERMS" }`. `rule` 
 | `LEAD_DUPLICATE` | 409 | a second open lead for the same customer and vehicle (§5.5) |
 | `WORK_ORDER_CLOSED` | 409 | change to a `DONE` or `CANCELLED` work order (§4.7) |
 | `WORK_ORDERS_OPEN` | 409 | sell while `OPEN`/`IN_PROGRESS` work orders exist (§4.5) |
+| `PAYMENTS_RECORDED` | 409 | return a sold vehicle to inventory while payments are recorded on it (§4.5b) |
 | `VEHICLE_ALREADY_LINKED` | 409 | vehicle already linked to a customer |
 | `SOLD_LOCKED` | 409 | sold purchase edit, sell again, **unlink a sold vehicle**, or delete the buyer of a sold vehicle (§5.4a) |
 | `CHECK_STALE` | 409 | check expired at Ready/Export |

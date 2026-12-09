@@ -1,7 +1,7 @@
 import type { APIRequestContext } from '@playwright/test';
 import { test, expect } from '../../support/fixtures';
 import {
-  Api, bindOwner, createDealership, expectError, expectStatus, meOf, type Vehicle,
+  Api, addMember, bindOwner, createDealership, expectError, expectStatus, meOf, type Vehicle,
 } from '../../support/api';
 import { env } from '../../support/env';
 
@@ -12,7 +12,7 @@ import { env } from '../../support/env';
 // answer 404 for another dealership's vehicle. Dealer A is E2E Motors, dealer B is E2E Rival Autos.
 
 const SHARED = '/api/v1/vehicles/shared';
-const SHARED_DENIED = "Only a dealership owner or manager can see other dealerships' inventory.";
+const SHARED_DENIED = "Only a dealership owner or manager, or a salesperson they allow, can see other dealerships' inventory.";
 
 // §2 of the change request: none of these keys may appear on another dealership's vehicle.
 const HIDDEN_KEYS = [
@@ -178,5 +178,71 @@ test.describe('DMS-21 shared inventory API', () => {
     await expectError(
       await manager.patch(`/api/v1/vehicles/${inStock.id}`, { ...inStock, listPrice: 1 }), 404, 'NOT_FOUND');
     await expectError(await manager.delete(`/api/v1/vehicles/${inStock.id}`), 404, 'NOT_FOUND');
+  });
+});
+
+// DMS-26 (requirements/iteration-3/CR-Owner-Level-CRM-DMS-Inventory-2026-12-09.md): the owner or a
+// manager lets a sales member see other dealerships' inventory, or stops it, per member. Owners
+// and managers always see it. Each spec uses its own dealership so the seeded tiers stay unchanged.
+test.describe('DMS-26 shared inventory access for sales members', () => {
+  const ACCESS = (username: string) => `/api/v1/dealer/members/${encodeURIComponent(username)}/shared-inventory`;
+
+  async function accessOf(api: Api, username: string) {
+    const res = await api.get('/api/v1/members');
+    await expectStatus(res, 200);
+    return ((await res.json()) as { username: string; sharedInventoryAccess?: boolean }[])
+      .find((m) => m.username === username)?.sharedInventoryAccess;
+  }
+
+  test('DMS-26 / INV-06: an owner allows a sales member, who then sees the shared inventory, and stops it again', async ({
+    request, adminApi,
+  }) => {
+    const dealer = await createDealership(adminApi, 'E2E Shared Grant');
+    const owner = await bindOwner(request, adminApi, dealer.id, 'e2e.grant.owner');
+    const sales = await addMember(request, adminApi, dealer.id, owner, 'SALES', 'e2e.grant.sales');
+
+    expect(((await meOf(owner.api)) as { sharedInventoryAccess?: boolean }).sharedInventoryAccess).toBe(true);
+    expect(((await meOf(sales.api)) as { sharedInventoryAccess?: boolean }).sharedInventoryAccess).toBe(false);
+    expect(await accessOf(owner.api, owner.username)).toBe(true);
+    expect(await accessOf(owner.api, sales.username)).toBe(false);
+    const denied = await sales.api.get(SHARED);
+    await expectError(denied, 403, 'FORBIDDEN');
+    expect((await denied.json()).message).toBe(SHARED_DENIED);
+
+    await expectStatus(await owner.api.put(ACCESS(sales.username), { allowed: true }), 204);
+    // The same token works on the next request: access is read from the membership each time.
+    await expectStatus(await sales.api.get(SHARED), 200);
+    expect(((await meOf(sales.api)) as { sharedInventoryAccess?: boolean }).sharedInventoryAccess).toBe(true);
+    expect(await accessOf(owner.api, sales.username)).toBe(true);
+
+    const audit = await owner.api.get('/api/v1/dealer/audit', { entityType: 'MEMBERSHIP' });
+    await expectStatus(audit, 200);
+    const rows = (await audit.json()).items as { fieldSummary: Record<string, unknown> }[];
+    expect(rows.some((r) => r.fieldSummary?.username === sales.username && r.fieldSummary?.sharedInventoryAccess === true),
+      JSON.stringify(rows)).toBe(true);
+
+    await expectStatus(await owner.api.put(ACCESS(sales.username), { allowed: false }), 204);
+    await expectError(await sales.api.get(SHARED), 403, 'FORBIDDEN');
+  });
+
+  test('DMS-26 / INV-07: only an owner or manager sets it, and only on a sales member', async ({ request, adminApi }) => {
+    const dealer = await createDealership(adminApi, 'E2E Shared Grant Rules');
+    const owner = await bindOwner(request, adminApi, dealer.id, 'e2e.grant2.owner');
+    const manager = await addMember(request, adminApi, dealer.id, owner, 'MANAGER', 'e2e.grant2.manager');
+    const sales = await addMember(request, adminApi, dealer.id, owner, 'SALES', 'e2e.grant2.sales');
+    const other = await addMember(request, adminApi, dealer.id, owner, 'SALES', 'e2e.grant2.other');
+
+    // A manager may allow a sales member.
+    await expectStatus(await manager.api.put(ACCESS(sales.username), { allowed: true }), 204);
+    await expectStatus(await sales.api.get(SHARED), 200);
+    // Owners and managers always have it, so their access cannot be set.
+    await expectError(await owner.api.put(ACCESS(manager.username), { allowed: false }), 400, 'VALIDATION');
+    await expectError(await manager.api.put(ACCESS(owner.username), { allowed: false }), 400, 'VALIDATION');
+    // A sales member cannot change anyone's access, even with access of their own.
+    await expectError(await sales.api.put(ACCESS(other.username), { allowed: true }), 403, 'FORBIDDEN');
+    await expectError(await other.api.get(SHARED), 403, 'FORBIDDEN');
+    // Another dealership's member is not found; a missing body value is refused.
+    await expectError(await owner.api.put(ACCESS(env.staff2.username), { allowed: true }), 404, 'NOT_FOUND');
+    expect((await owner.api.put(ACCESS(other.username), {})).status()).toBe(400);
   });
 });

@@ -39,6 +39,14 @@ public class DealerTeamController : ControllerBase
         return NoContent();
     }
 
+    /// <summary>Allows or stops a sales member seeing other dealerships' inventory (DMS-26).</summary>
+    [HttpPut("members/{username}/shared-inventory")]
+    public IActionResult SetSharedInventoryAccess(string username, [FromBody] SetSharedInventoryAccessRequest body)
+    {
+        _memberships.SetSharedInventoryAccess(username, body.Allowed!.Value);
+        return NoContent();
+    }
+
     /// <summary>Edits a member's full name and phone.</summary>
     [HttpPatch("members/{username}")]
     public IActionResult PatchMember(string username, [FromBody] PatchMemberRequest body)

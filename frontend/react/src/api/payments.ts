@@ -12,9 +12,12 @@ export interface PaymentItem {
   createdAt: string;
 }
 
-/** Payments received for a sold vehicle; balanceDue is soldPrice − paidTotal. */
+/** Payments received for a sold vehicle; balanceDue is soldTotal − paidTotal, where soldTotal is soldPrice + HST (DMS-24). */
 export interface PaymentLedger {
   soldPrice: number | null;
+  /** Null for a sale recorded before HST was tracked. */
+  soldHst: number | null;
+  soldTotal: number | null;
   paidTotal: number;
   balanceDue: number | null;
   items: PaymentItem[];

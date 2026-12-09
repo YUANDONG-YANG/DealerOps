@@ -54,6 +54,11 @@ async function search(page: Page, q: string) {
   await page.getByRole('button', { name: 'Search' }).click();
 }
 
+/** CRM-19: a new customer is either after a test drive or has purchased. */
+async function chooseStatus(drawer: Locator, status: 'Test drive' | 'Purchased') {
+  await drawer.getByLabel('Status', { exact: true }).selectOption({ label: status });
+}
+
 async function fillCustomer(drawer: Locator, c: { name: string; email: string; phone: string; homeAddress: string }) {
   await drawer.getByLabel('Name', { exact: true }).fill(c.name);
   await drawer.getByLabel('Email', { exact: true }).fill(c.email);
@@ -116,6 +121,25 @@ test.describe('CRM list', () => {
     await expect(page.getByText('No customers match.')).toBeVisible();
   });
 
+  test('CRM-19 / CRM-03: the Status column and filter', async ({ staffPage: page, staffApi }) => {
+    const token = uniqueSuffix();
+    const drive = await staffApi.createCustomer({ name: `E2E Status ${token} drive`, status: 'TEST_DRIVE' });
+    const bought = await staffApi.createCustomer({ name: `E2E Status ${token} bought`, status: 'PURCHASED' });
+
+    await page.goto('/crm');
+    await expect(page.getByRole('columnheader', { name: 'Status' })).toBeVisible();
+    await search(page, `E2E Status ${token}`);
+    await expect(rowOf(page, drive.email).getByRole('cell').nth(6)).toHaveText('Test drive');
+    await expect(rowOf(page, bought.email).getByRole('cell').nth(6)).toHaveText('Purchased');
+
+    await page.getByLabel('Customer status').selectOption({ label: 'Purchased' });
+    await expect(rowOf(page, drive.email)).toHaveCount(0);
+    await expect(rowOf(page, bought.email)).toHaveCount(1);
+    await page.getByLabel('Customer status').selectOption({ label: 'Test drive' });
+    await expect(rowOf(page, bought.email)).toHaveCount(0);
+    await expect(rowOf(page, drive.email)).toHaveCount(1);
+  });
+
   test('UI-30: Linked / Not linked filter', async ({ staffPage: page, staffApi }) => {
     const token = uniqueSuffix();
     const linked = await staffApi.createCustomer({ name: `E2E Filter ${token} linked` });
@@ -127,7 +151,7 @@ test.describe('CRM list', () => {
     await expect(rowOf(page, linked.email)).toHaveCount(1);
     await expect(rowOf(page, unlinked.email)).toHaveCount(1);
 
-    const select = page.locator('.filters select');
+    const select = page.getByLabel('Link status');
     await select.selectOption({ label: 'Linked' });
     await expect(rowOf(page, unlinked.email)).toHaveCount(0);
     await expect(rowOf(page, linked.email)).toHaveCount(1);
@@ -186,6 +210,7 @@ test.describe('CRM create and edit', () => {
     await page.getByRole('button', { name: 'Add customer' }).click();
     const drawer = drawerOf(page);
     const valid = customerBody();
+    await chooseStatus(drawer, 'Test drive');
     const labels: [keyof typeof valid, string][] = [
       ['name', 'Name'], ['email', 'Email'], ['phone', 'Phone'], ['homeAddress', 'Home address'],
     ];
@@ -213,7 +238,7 @@ test.describe('CRM create and edit', () => {
     await expect(drawer).toBeVisible();
   });
 
-  test('AT-29 / CRM-01: create with a purchased car selected links that car', async ({ staffPage: page, staffApi }) => {
+  test('AT-29 / CRM-01 / CRM-19: a Purchased customer is created with the car they bought linked', async ({ staffPage: page, staffApi }) => {
     const vehicle = await staffApi.createVehicle({ make: 'Mazda', model: 'CX-5', modelYear: 2021 });
     const c = freshCustomer();
 
@@ -221,8 +246,11 @@ test.describe('CRM create and edit', () => {
     await page.getByRole('button', { name: 'Add customer' }).click();
     const drawer = drawerOf(page);
     await fillCustomer(drawer, c);
+    // No car picker until a status is chosen.
+    await expect(drawer.locator('#customer-vehicle')).toHaveCount(0);
+    await chooseStatus(drawer, 'Purchased');
 
-    const picker = drawer.getByLabel('Car(s) purchased');
+    const picker = drawer.getByLabel('Car purchased');
     const label = `2021 Mazda CX-5 · ${vehicle.vin} · In stock`;
     await expect(picker.locator('option', { hasText: vehicle.vin })).toHaveCount(1, { timeout: 60_000 });
     await picker.selectOption({ label });
@@ -252,16 +280,46 @@ test.describe('CRM create and edit', () => {
 
     const after = await staffApi.getVehicle(vehicle.id);
     expect(after.linkedCustomer?.name).toBe(c.name);
+    // CRM-19: the car stays in stock until the sale is recorded in DMS; the customer is Purchased.
+    expect(after.status).toBe('IN_STOCK');
+    await expect(row.getByRole('cell').nth(6)).toHaveText('Purchased');
   });
 
-  test('AT-29 / CRM-01: create without a car saves an unlinked customer', async ({ staffPage: page, staffApi }) => {
+  test('CRM-19: Purchased needs the car; a new customer needs a status', async ({ staffPage: page }) => {
+    await page.goto('/crm');
+    await page.getByRole('button', { name: 'Add customer' }).click();
+    const drawer = drawerOf(page);
+    await fillCustomer(drawer, freshCustomer());
+    let posts = 0;
+    page.on('request', (r) => {
+      if (r.method() === 'POST' && new URL(r.url()).pathname.endsWith('/api/v1/customers')) posts++;
+    });
+
+    await drawer.getByRole('button', { name: 'Save' }).click();
+    await expect(drawer.getByText('Choose Test drive or Purchased')).toBeVisible();
+    await chooseStatus(drawer, 'Purchased');
+    await drawer.getByRole('button', { name: 'Save' }).click();
+    await expect(drawer.getByText('Choose the car they purchased')).toBeVisible();
+    expect(posts, 'nothing is created while the form is invalid').toBe(0);
+
+    // The picker offers in-stock cars only.
+    const picker = drawer.getByLabel('Car purchased');
+    await expect(picker.locator('option').nth(1)).toBeAttached({ timeout: 60_000 });
+    for (const label of await picker.locator('option').allInnerTexts()) {
+      if (label === 'Choose a car') continue;
+      expect(label).toMatch(/· In stock$/);
+    }
+  });
+
+  test('AT-29 / CRM-01 / CRM-19: a Test drive customer may be saved without a car', async ({ staffPage: page, staffApi }) => {
     const c = freshCustomer();
 
     await page.goto('/crm');
     await page.getByRole('button', { name: 'Add customer' }).click();
     const drawer = drawerOf(page);
     await fillCustomer(drawer, c);
-    await expect(drawer.getByLabel('Car(s) purchased')).toHaveValue('');
+    await chooseStatus(drawer, 'Test drive');
+    await expect(drawer.getByLabel('Car test-driven')).toHaveValue('');
 
     const created = waitForCustomerWrite(page, 'POST');
     await drawer.getByRole('button', { name: 'Save' }).click();
@@ -277,7 +335,10 @@ test.describe('CRM create and edit', () => {
 
     const detail = await staffApi.get(`/api/v1/customers/${id}`);
     await expectStatus(detail, 200);
-    expect(((await detail.json()) as Customer).linkedVehicles).toEqual([]);
+    const body = (await detail.json()) as Customer & { status: string };
+    expect(body.linkedVehicles).toEqual([]);
+    expect(body.status).toBe('TEST_DRIVE');
+    await expect(row.getByRole('cell').nth(6)).toHaveText('Test drive');
   });
 
   test('CRM-02 / UI-31 / AT-26: edited fields persist after reopening', async ({ staffPage: page, staffApi }) => {
@@ -290,8 +351,8 @@ test.describe('CRM create and edit', () => {
     await expect(drawer.getByLabel('Email', { exact: true })).toHaveValue(customer.email);
     await expect(drawer.getByLabel('Phone', { exact: true })).toHaveValue(customer.phone);
     await expect(drawer.getByLabel('Home address', { exact: true })).toHaveValue(customer.homeAddress);
-    // The purchase picker is only offered on create.
-    await expect(drawer.getByLabel('Car(s) purchased')).toHaveCount(0);
+    // The car picker is only offered on create; linking on edit uses the Link vehicle list.
+    await expect(drawer.locator('#customer-vehicle')).toHaveCount(0);
 
     await fillCustomer(drawer, changed);
     const saved = waitForCustomerWrite(page, 'PATCH');
@@ -326,6 +387,7 @@ test.describe('CRM create and edit', () => {
     await page.getByRole('button', { name: 'Add customer' }).click();
     const drawer = drawerOf(page);
     await fillCustomer(drawer, c);
+    await chooseStatus(drawer, 'Test drive');
 
     // R4: the matching email is only a warning the user confirms.
     const created = waitForCustomerWrite(page, 'POST');
@@ -356,6 +418,7 @@ test.describe('CRM create and edit', () => {
     await page.getByRole('button', { name: 'Add customer' }).click();
     const drawer = drawerOf(page);
     await fillCustomer(drawer, c);
+    await chooseStatus(drawer, 'Test drive');
 
     let posts = 0;
     page.on('request', (r) => {

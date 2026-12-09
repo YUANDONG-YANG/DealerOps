@@ -14,6 +14,8 @@ test('staff creates a customer and finds it by search', async ({ staffPage: page
   await drawer.getByLabel('Phone').fill(`+1403${stamp.slice(-7)}`);
   // An address of its own: the drawer's duplicate check (R4) asks to confirm a shared one.
   await drawer.getByLabel('Home address').fill(`${stamp} Test Street, Calgary, AB`);
+  // CRM-19: a new customer needs a status.
+  await drawer.getByLabel('Status', { exact: true }).selectOption({ label: 'Test drive' });
 
   const created = page.waitForResponse(
     (r) => r.url().includes('/api/v1/customers') && r.request().method() === 'POST',
