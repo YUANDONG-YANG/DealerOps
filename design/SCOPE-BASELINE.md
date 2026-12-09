@@ -1,6 +1,6 @@
 # Dealer Ops delivery scope baseline
 
-Version 1.1 · 2026-10-21 · academic demonstration delivery baseline
+Version 1.2 · 2026-12-09 · academic demonstration delivery baseline
 Conflict order (read-only): **PPT hard requirements > specification PDF fields > v6 design > UI 12**. `01`–`06` and earlier proposals **are not grading criteria**.
 
 ## Delivery baseline
@@ -19,8 +19,8 @@ technical exclusion with its reason and a demonstrable alternative when possible
 | Item | One sentence |
 |---|---|
 | Multi-tenant | One dealership, one data set; dealership A cannot see dealership B; Admin has **zero** business data after opening stores and binding staff |
-| DMS | Specification vehicle fields; VIN unique per dealership; a sale records date, price and a required buyer together and stores who sold it; sold locks purchase fields |
-| CRM | Name / Email / Phone / Home address; link an unbound vehicle at this dealership (in stock or sold; sold links cannot be removed); one vehicle, one customer |
+| DMS | Specification vehicle fields; VIN unique per dealership; a sale records date, price and a required buyer together and stores who sold it, with HST and the customer total (DMS-24); sold locks purchase fields; an Owner or Manager returns a sold vehicle to stock only through the audited return command (DMS-25) |
+| CRM | Name / Email / Phone / Home address; status Test drive or Purchased (CRM-19); link an unbound vehicle at this dealership (in stock or sold; sold links cannot be removed except by a DMS-25 return); one vehicle, one customer |
 | Ad check + TXT export | OMVIC fixed checklist + GitHub AI component; Ready + TXT only when Passed and not Stale |
 | Audit | Finance-grade: every sign-in attempt and every platform change (DMS, CRM, leads, work orders, photos, payments, ads, admin) records who, what, when, from which IP and the replaced values; admin platform log, and the owner and manager dealership log, newest first; sales members see no audit data (AUD-01–17) |
 | Assistant | In-dealership read-only Q&A; same AI component; no database writes |
@@ -89,6 +89,23 @@ Also on 2026-10-21 the user ruled that, as a finance project, every platform ope
 A further ruling the same day: staff cannot view audit data or the payment ledger and may only record payments. Record history, the dealership log and the platform log are manager-only or admin-only (AUD-17); the ledger read and payment removal are manager-only (PAY-05, design/21 §9, AUTH-27). Acceptance case EXT-19 (design/21 §9) covers it.
 
 On 2026-11-03 those read rules moved onto the membership tiers. A sales member cannot view audit data or the payment ledger and may only record payments. The owner and the managers read record history, the dealership log and the ledger. The platform log stays admin-only (design/15 §2.5, design/21 AUTH-27).
+
+Iteration-3 change requests from the second client review are filed under `requirements/iteration-3/` and indexed in its `README.md`; each file records the request, the decisions and what was not built.
+
+On 2026-12-07 two change requests were added to scope and implemented the same day:
+
+- **Admin dealership profile, search and ad rules** (`requirements/iteration-3/CR-Admin-Dealer-Profile-Search-Rules-2026-12-07.md`; design/21 §7.1): DLR-01–DLR-07 and AD-18. The platform admin records the OMVIC dealer number (unique), HST number and mailing address (all three required), staff headcount, private notes and attachments (PDF/JPEG/PNG, 10 MB, 10 files) on a dealership, searches dealerships by name or phone, and defines contains / not-contains phrase rules for ad compliance. Questions Q1–Q7 were ruled as the defaults; notes and attachments are admin-only and are removed from the dealership's own activity log. Not built: a plain-language rule checked by the AI.
+- **Shared inventory, vehicle view and customer files** (`requirements/iteration-3/CR-Shared-Inventory-and-Customer-Files-2026-12-07.md`; design/21 §11): DMS-21 (Owners and Managers read other active dealerships' in-stock and sold vehicles, never cost, source, buyer, payment, customer, lead, work-order or audit data), DMS-22 (vehicle View pop-up with photos), DMS-23 (row photo), CRM-17 (Owner-only customer CSV export, count-only audit) and CRM-18 (customer ID documents: JPEG, PNG or PDF by content, 5 MB, 3 per customer, listed and downloaded by the Owner only). This is the one exception to "dealership A cannot see dealership B" (design/15 §2.7). Open client questions: whether list price stays visible to other dealerships, and whether Managers may also export customers or view ID documents.
+
+On 2026-12-09 the dealership owner's feedback (`requirements/iteration-3/CR-Owner-Level-CRM-DMS-Inventory-2026-12-09.md`; design/21 §13) was decided by Robin, who was delegated the questions, and implemented the same day (decisions in the CR's §7):
+
+- **CRM-19**: one current status per customer, Test drive or Purchased, with an in-stock car picker (required for Purchased); Purchased is a CRM statement and does not sell the car; a DMS sale to a CRM customer sets Purchased.
+- **CRM-20**: a read-only customer View pop-up using the existing customer, lead and attachment routes.
+- **DMS-24**: HST and the customer total on the sale, from one configured rate (`Sales:HstRate`, default 0.13); the payment ledger balance is against the HST-inclusive total; gross profit, revenue and the sales report stay pre-tax.
+- **DMS-25**: an Owner or Manager returns a sold vehicle to inventory with a required reason; the undone sale is kept in `vehicle_sale_return` and the buyer link is removed.
+- **DMS-26**: the Owner or a Manager allows an individual Sales member to see other dealerships' inventory (off by default).
+
+Deferred or not built from that request: a per-dealership or per-province tax rate; licensing, fees, warranty, financing and trade-in in the customer total; a refund workflow (a vehicle with recorded payments cannot be returned until the payments are removed); and any restriction on a dealership's own inventory, which Sales members always keep because they need it to sell, link customers and follow up leads.
 
 | Role | Name | Repo focus |
 |---|---|---|

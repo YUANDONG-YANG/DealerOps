@@ -21,7 +21,7 @@ Browser ──> dealer-web (5174) ──> dealer-gateway (8080) ──> dealer-c
 | `playwright/` | Browser end-to-end tests on a private stack ([playwright/README.md](playwright/README.md)) |
 | `deploy/` | Terraform + Azure App Service deployment ([deploy/README.md](deploy/README.md)) |
 | `design/` | Design documents, the source of truth ([design/README.md](design/README.md)) |
-| `requirements/` | Customer sources and the requirements specification, by iteration (`iteration-1/`, `iteration-2/`) |
+| `requirements/` | Customer sources and the requirements specification, by iteration (`iteration-1/`, `iteration-2/`, and the change requests in `iteration-3/`) |
 
 The browser only talks to the gateway on `8080`. Core (`8081`) and ai-service (`8082`) must not be called from the browser. Everything runs as plain processes; there are no containers. The Java and Vue implementations have been removed.
 
