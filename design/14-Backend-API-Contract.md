@@ -1201,7 +1201,7 @@ Admin → **403** `FORBIDDEN` for every `entityType`, no `fieldSummary` content;
 }
 ```
 
-`action`: `CREATE`\|`UPDATE`\|`SELL`\|`LINK`\|`UNLINK`\|`NOTE`\|`DELETE`\|`LOGIN`\|`LOGIN_FAILED`\|`CHECK`\|`EXPORT`\|`SHARE` (§4.9). `EXPORT` is an ad TXT export on `LISTING` (§8.4) or the owner's customer CSV export on `CUSTOMER` with entity id `0`, shown in the audit log as `CUSTOMER #0` (§5.2b). Stored `entityType` values: `VEHICLE`\|`CUSTOMER`\|`CUSTOMER_VEHICLE`\|`DEALER`\|`MEMBERSHIP`\|`LEAD`\|`WORK_ORDER`\|`VEHICLE_PHOTO`\|`APP_USER`\|`LISTING`\|`RULE_OVERRIDE`\|`CUSTOM_RULE`\|`DEALER_ATTACHMENT`\|`CUSTOMER_ATTACHMENT` (§5.4b)\|`COMMUNITY_CHANNEL`\|`COMMUNITY_MESSAGE` (§12b). Core rejects an unknown type or action at write time, so no such row exists (AUD-16).
+`action`: `CREATE`\|`UPDATE`\|`SELL`\|`LINK`\|`UNLINK`\|`NOTE`\|`DELETE`\|`LOGIN`\|`LOGIN_FAILED`\|`CHECK`\|`EXPORT`\|`SHARE`\|`RETURN` (§4.9). `RETURN` is a sold vehicle returned to inventory on `VEHICLE` (DMS-25, §4.5b). `EXPORT` is an ad TXT export on `LISTING` (§8.4) or the owner's customer CSV export on `CUSTOMER` with entity id `0`, shown in the audit log as `CUSTOMER #0` (§5.2b). Stored `entityType` values: `VEHICLE`\|`CUSTOMER`\|`CUSTOMER_VEHICLE`\|`DEALER`\|`MEMBERSHIP`\|`LEAD`\|`WORK_ORDER`\|`VEHICLE_PHOTO`\|`APP_USER`\|`LISTING`\|`RULE_OVERRIDE`\|`CUSTOM_RULE`\|`DEALER_ATTACHMENT`\|`CUSTOMER_ATTACHMENT` (§5.4b)\|`COMMUNITY_CHANNEL`\|`COMMUNITY_MESSAGE` (§12b). Core rejects an unknown type or action at write time, so no such row exists (AUD-16).
 
 `AuditItem` fields:
 

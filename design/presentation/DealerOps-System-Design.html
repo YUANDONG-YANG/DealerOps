@@ -2981,7 +2981,7 @@ footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--line);font-si
     <div>
       <h4>Architecture</h4>
       <ul>
-        <li><code>POST /vehicles/{id}/payments</code> on the Gateway → Core <code>PaymentService</code>.</li>
+        <li><code>POST /vehicles/{id}/payments</code> on the Gateway → Core <code>VehiclePaymentService</code>.</li>
         <li>Core opens one transaction, row-locks the <code>vehicle</code>, re-verifies the sale, re-sums existing non-deleted payments, checks the new amount against the balance due, writes <code>vehicle_payment</code> and the audit row, and commits.</li>
         <li>Concurrent payments are serialised by the vehicle row lock, so two simultaneous entries cannot together exceed the sold price.</li>
         <li>The bill of sale is rendered client-side from <code>GET /vehicles/{id}</code> plus the payments list; the <code>/dms/:vehicleId/bill-of-sale</code> route opens the printable layout.</li>
