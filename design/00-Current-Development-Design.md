@@ -35,15 +35,19 @@ The DMS drawer connects photos, work orders, leads, linked customer, ad, sale, p
 | DMS view | Eligibility and data | Actions |
 |---|---|---|
 | My inventory | Bound members; normal tenant DTO and photos | Existing permitted operations plus View |
-| Other dealerships (DMS-21) | Owner/Manager of an active dealership; other active dealers' non-deleted in-stock and sold vehicles | Search, dealership/status filters, sort, page and View only |
+| Other dealerships (DMS-21) | Owner/Manager of an active dealership, or a Sales member the Owner or a Manager allowed (DMS-26); other active dealers' non-deleted in-stock and sold vehicles | Search, dealership/status filters, sort, page and View only |
 
 Shared results include descriptive fields, VIN, list price, sold date/status, cover and dealer contact details. They exclude costs, source/acquired-from details, sold price, salesperson and buyer identity. Own endpoints still reject other-dealership ids.
+
+DMS-24: selling records HST at the configured rate (13% by default) on the sold price; the sell pop-up, drawer, View and bill of sale show HST and the customer total, the payment balance is against that total, and profit and reports stay pre-tax. DMS-25: the Owner or a Manager can return a sold vehicle without recorded payments to inventory with a required reason; the undone sale stays in the vehicle's sale returns and the buyer's link is removed.
 
 DMS-22 View is a labelled, focused dialog with details and a gallery, thumbnails or No photos; Close, overlay and Escape dismiss it. Shared photos use restricted routes and omit uploader identity. DMS-23 row thumbnails use derived cover ids. Protected images load as blobs through the API client and release object URLs on close/change. Viewing never changes inventory.
 
 ## 4. Customers, links, export and ID files
 
 Create/edit requires name, email, phone and address, with optional notes. Possible duplicates ask for confirmation rather than imposing uniqueness; an email warning does not mean the save failed. Link only a same-dealership vehicle: one active customer link per vehicle, several vehicles per customer. Linking does not sell. A sold vehicle can be linked, but its established link cannot be removed. Customer deletion is soft and is refused for a buyer of a sold vehicle. Related leads link to their detail or a prefilled new-lead form.
+
+CRM-19: a new customer has a status, Test drive or Purchased, with an in-stock car required for Purchased and optional for Test drive; the car is linked, not sold, and a DMS sale sets the buyer to Purchased. CRM-20: each row has a read-only View pop-up; ID document names appear only for the Owner.
 
 CRM-17 export is Owner-only and includes all active customers, independent of the visible filter/page. It contains contact fields, notes, active linked vehicles and creation date, uses UTF-8 BOM, CSV quoting and formula-prefix protection, and audits only the count.
 

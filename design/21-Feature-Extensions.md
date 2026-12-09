@@ -503,7 +503,7 @@ Source change requests record implementation/local review status. This documenta
 
 ## 13. Customer status, sale tax, returns and shared inventory access (owner feedback 2026-12-09)
 
-Source: `requirements/iteration-3/CR-Owner-Level-CRM-DMS-Inventory-2026-12-09.md` (the owner's five requests, Robin's delegated decisions in §2 there, and the acceptance cases).
+Source: `requirements/iteration-3/CR-Owner-Level-CRM-DMS-Inventory-2026-12-09.md` (the owner's five requests, Robin's delegated decisions in §7 there, and the acceptance cases).
 
 ### Requirements
 

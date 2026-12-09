@@ -1314,6 +1314,41 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
 
+  /api/v1/dealer/members/{username}/shared-inventory:
+    put:
+      tags: [DealerTeam]
+      operationId: setMemberSharedInventoryAccess
+      summary: Allow or stop a sales member seeing other dealerships' inventory (DMS-26)
+      description: |
+        Dealership owner or manager. Only a `SALES` member's access can be set: an owner or manager target →
+        **400** `VALIDATION` (they always see other dealerships' inventory). Off by default. Setting the current
+        value is a no-op. The change applies from the member's next request. No active member of that name in
+        this dealership → 404. Audit `MEMBERSHIP`/`UPDATE` `{username, sharedInventoryAccess}`.
+        The dealership's own inventory is never restricted.
+      parameters:
+        - $ref: "#/components/parameters/Username"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [allowed]
+              properties:
+                allowed:
+                  type: boolean
+      responses:
+        "204":
+          description: Access set, no body
+        "400":
+          $ref: "#/components/responses/Validation"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
   /api/v1/vehicles:
     get:
       tags: [Vehicles]
@@ -1702,6 +1737,8 @@ paths:
         `buyerName` for "Other"; neither → **400** `VALIDATION`. A vehicle linked to another customer →
         **409** `VEHICLE_ALREADY_LINKED`. The server sets `soldBy` and closes the vehicle's open leads:
         the buyer's become `WON`, others `LOST` with reason "Vehicle sold".
+        DMS-24: the server stores `soldHst` = `soldPrice` × the configured HST rate (`GET /vehicles/sales-tax`),
+        rounded to the cent half away from zero. A buyer CRM customer's `status` becomes `PURCHASED` (CRM-19).
       parameters:
         - $ref: "#/components/parameters/VehicleId"
       requestBody:
@@ -1738,6 +1775,86 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+
+  /api/v1/vehicles/sales-tax:
+    get:
+      tags: [Vehicles]
+      operationId: getSalesTax
+      summary: The sales tax a sale adds (DMS-24)
+      description: Any dealership member. The rate comes from Core configuration `Sales:HstRate` (default 0.13); the sell dialog previews HST and the customer total with it.
+      responses:
+        "200":
+          description: Tax name and rate
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesTax"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /api/v1/vehicles/{id}/return-to-inventory:
+    post:
+      tags: [Vehicles]
+      operationId: returnVehicleToInventory
+      summary: Return a sold vehicle to inventory with a reason (DMS-25)
+      description: |
+        Owner or manager; a sales member → **403**. The vehicle must be `SOLD` (else **400** `VALIDATION`).
+        `reason` is required; `OTHER` requires a `note` (at most 500 characters) → **400** `VALIDATION`.
+        Stale `version` → **409** `VERSION_CONFLICT`. Recorded payments must be removed first → **409** `PAYMENTS_RECORDED`.
+        The undone sale (date, price, HST, seller, buyer) is kept in the vehicle's return history; the vehicle goes back
+        to `IN_STOCK` with its sale fields cleared and the buyer's link removed. The customer and the leads closed by the
+        sale are unchanged. Audit `VEHICLE`/`RETURN` with the reason, never the note or buyer name.
+      parameters:
+        - $ref: "#/components/parameters/VehicleId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VehicleReturn"
+      responses:
+        "204":
+          description: Returned to inventory, no body
+        "400":
+          $ref: "#/components/responses/Validation"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: VERSION_CONFLICT or PAYMENTS_RECORDED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /api/v1/vehicles/{id}/returns:
+    get:
+      tags: [Vehicles]
+      operationId: listVehicleSaleReturns
+      summary: The vehicle's undone sales, newest first (DMS-25)
+      description: Any member of the vehicle's dealership.
+      parameters:
+        - $ref: "#/components/parameters/VehicleId"
+      responses:
+        "200":
+          description: Sale returns
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SaleReturn"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
 
   /api/v1/vehicles/{vehicleId}/work-orders:
     parameters:
@@ -2400,6 +2517,11 @@ paths:
           schema:
             type: boolean
           description: Whether at least one vehicle is linked
+        - name: status
+          in: query
+          schema:
+            $ref: "#/components/schemas/CustomerStatus"
+          description: Only customers with this status (CRM-19)
         - $ref: "#/components/parameters/Page"
         - $ref: "#/components/parameters/Size"
       responses:
@@ -3989,6 +4111,7 @@ components:
         | WORK_ORDERS_OPEN | 409 | Sell while open work orders exist |
         | VEHICLE_ALREADY_LINKED | 409 | Vehicle already linked to a customer |
         | SOLD_LOCKED | 409 | Sold purchase edit, sell again, unlink a sold vehicle, or delete the buyer of a sold vehicle |
+        | PAYMENTS_RECORDED | 409 | Return a sold vehicle to inventory while it has recorded payments (DMS-25) |
         | CHECK_STALE | 409 | Check is stale on Ready/Export |
         | NOT_PASSED | 409 | Check is not Passed on Ready/Export, or share of a vehicle the buyer site does not list |
         | UNSUPPORTED_MEDIA_TYPE | 415 | Request body is not `application/json`, an uploaded photo is not JPEG/PNG, or a dealership attachment is not PDF/JPEG/PNG |
@@ -4017,6 +4140,7 @@ components:
         - WORK_ORDERS_OPEN
         - VEHICLE_ALREADY_LINKED
         - SOLD_LOCKED
+        - PAYMENTS_RECORDED
         - CHECK_STALE
         - NOT_PASSED
         - UNSUPPORTED_MEDIA_TYPE
@@ -4106,8 +4230,8 @@ components:
 
     AuditAction:
       type: string
-      enum: [CREATE, UPDATE, SELL, LINK, UNLINK, NOTE, DELETE, LOGIN, LOGIN_FAILED, CHECK, EXPORT, SHARE]
-      description: "`LOGIN`/`LOGIN_FAILED` are sign-in attempts on `APP_USER`; `CHECK` (compliance check) and `EXPORT` (TXT export) are on `LISTING`; `SHARE` (share action, SHOP-10) is on `VEHICLE`."
+      enum: [CREATE, UPDATE, SELL, LINK, UNLINK, NOTE, DELETE, LOGIN, LOGIN_FAILED, CHECK, EXPORT, SHARE, RETURN]
+      description: "`LOGIN`/`LOGIN_FAILED` are sign-in attempts on `APP_USER`; `CHECK` (compliance check) and `EXPORT` (TXT export) are on `LISTING`; `SHARE` (share action, SHOP-10) and `RETURN` (sold vehicle back to inventory, DMS-25) are on `VEHICLE`."
 
     AssistantCardKind:
       type: string
@@ -4201,6 +4325,9 @@ components:
             - $ref: "#/components/schemas/DealerRole"
           nullable: true
           description: OWNER, MANAGER or SALES in the bound dealership; null for the admin and unbound accounts
+        sharedInventoryAccess:
+          type: boolean
+          description: Whether the DMS shows other dealerships' inventory; true for the owner and managers, and for a sales member the owner or a manager allowed (DMS-26)
 
     MePatch:
       type: object
@@ -4517,6 +4644,9 @@ components:
           description: The account's own sign-in phone (UI-12).
         dealerRole:
           $ref: "#/components/schemas/DealerRole"
+        sharedInventoryAccess:
+          type: boolean
+          description: Whether the member sees other dealerships' inventory; always true for the owner and managers (DMS-26)
 
     MemberBind:
       type: object
@@ -4639,6 +4769,15 @@ components:
         soldPrice:
           type: number
           nullable: true
+          description: Sold price before HST
+        soldHst:
+          type: number
+          nullable: true
+          description: HST on the sold price (DMS-24); null while in stock and for a sale recorded before HST was tracked
+        soldTotal:
+          type: number
+          nullable: true
+          description: What the buyer pays, soldPrice + soldHst (DMS-24); null while in stock
         soldBy:
           type: string
           nullable: true
@@ -4860,11 +4999,13 @@ components:
 
     PaymentLedger:
       type: object
-      required: [soldPrice, paidTotal, balanceDue, items]
+      required: [soldPrice, soldHst, soldTotal, paidTotal, balanceDue, items]
       properties:
-        soldPrice: { type: number, nullable: true }
+        soldPrice: { type: number, nullable: true, description: "Sold price before HST" }
+        soldHst: { type: number, nullable: true, description: "HST on the sale (DMS-24); null for a sale recorded before HST was tracked" }
+        soldTotal: { type: number, nullable: true, description: "soldPrice + soldHst; null while in stock" }
         paidTotal: { type: number }
-        balanceDue: { type: number, nullable: true, description: "soldPrice − paidTotal; null while in stock" }
+        balanceDue: { type: number, nullable: true, description: "soldTotal − paidTotal; null while in stock" }
         items:
           type: array
           description: Newest paidOn first
@@ -4882,6 +5023,52 @@ components:
         note: { type: string, nullable: true }
         recordedBy: { type: string }
         createdAt: { type: string, format: date-time }
+
+    SalesTax:
+      type: object
+      required: [name, rate]
+      properties:
+        name: { type: string, example: HST }
+        rate: { type: number, example: 0.13 }
+
+    SaleReturnReason:
+      type: string
+      enum: [CUSTOMER_RETURN, FINANCING_NOT_APPROVED, DEAL_CANCELLED, DATA_ENTRY_ERROR, OTHER]
+
+    VehicleReturn:
+      type: object
+      required: [reason, version]
+      properties:
+        reason:
+          $ref: "#/components/schemas/SaleReturnReason"
+        note:
+          type: string
+          nullable: true
+          maxLength: 500
+          description: Required when reason is OTHER
+        version:
+          type: integer
+
+    SaleReturn:
+      type: object
+      required: [id, reason, soldOn, soldPrice, returnedBy, returnedAt]
+      properties:
+        id: { type: integer, format: int64 }
+        reason:
+          $ref: "#/components/schemas/SaleReturnReason"
+        note: { type: string, nullable: true }
+        soldOn: { type: string, format: date }
+        soldPrice: { type: number }
+        soldHst: { type: number, nullable: true }
+        soldBy: { type: string, nullable: true }
+        buyerCustomerId: { type: integer, format: int64, nullable: true }
+        soldToName: { type: string, nullable: true, description: The CRM customer's name or the typed "Other" buyer name }
+        returnedBy: { type: string }
+        returnedAt: { type: string, format: date-time }
+
+    CustomerStatus:
+      type: string
+      enum: [TEST_DRIVE, PURCHASED]
 
     WorkshopSettlementReport:
       type: object
@@ -5151,6 +5338,11 @@ components:
           allOf:
             - $ref: "#/components/schemas/LinkedVehicleSummary"
           nullable: true
+        status:
+          allOf:
+            - $ref: "#/components/schemas/CustomerStatus"
+          nullable: true
+          description: CRM-19; null for older customers and customers created from a lead
         linkedVehicleCount:
           type: integer
           description: Number of vehicles linked to this customer (the "+N more" hint in the Linked vehicles column)
@@ -5180,6 +5372,11 @@ components:
           type: string
           nullable: true
           description: Free-text customer notes (CR R3)
+        status:
+          allOf:
+            - $ref: "#/components/schemas/CustomerStatus"
+          nullable: true
+          description: CRM-19; null for older customers and customers created from a lead
         linkedVehicles:
           type: array
           items:
@@ -5226,6 +5423,11 @@ components:
           nullable: true
           maxLength: 2000
           description: Optional free-text notes; blank is stored as null (CR R3)
+        status:
+          allOf:
+            - $ref: "#/components/schemas/CustomerStatus"
+          nullable: true
+          description: CRM-19. Optional so lead creation and older clients still work; on a patch, omitted keeps the stored status
 
     CustomerPatch:
       type: object
@@ -5255,6 +5457,11 @@ components:
           nullable: true
           maxLength: 2000
           description: Optional free-text notes; blank is stored as null (CR R3)
+        status:
+          allOf:
+            - $ref: "#/components/schemas/CustomerStatus"
+          nullable: true
+          description: CRM-19. Optional so lead creation and older clients still work; on a patch, omitted keeps the stored status
 
     PageCustomerListItem:
       allOf:

@@ -1,6 +1,6 @@
 # Owner-level CRM, DMS and inventory access feedback (2026-12-09)
 
-Status: **analysis for Claude review**. This document does not approve a scope change, update the canonical design, or authorize implementation. The provisional requirement IDs and decisions below must be reviewed before implementation.
+Status: **implemented 2026-12-09**. Robin delegated the section 4 decisions; they are recorded in section 7, and the canonical requirements are in `design/21-Feature-Extensions.md` section 13. Sections 1-6 keep the original analysis; where they differ from section 7, section 7 applies (for example, AUTH/DMS-26 shipped as DMS-26).
 
 Source: [Teams message from Omar Wahdan](https://teams.microsoft.com/l/message/19%3Af8b4c314b7cc4c3e91cfcb104587fc6b%40thread.v2/1796777194368?context=%7b%22contextType%22%3a%22chat%22%7d).
 
@@ -200,3 +200,24 @@ If approved, the change will require updates to:
 - Playwright API and UI coverage under `playwright/tests/api` and `playwright/tests/ui`.
 
 Do not update the canonical design or implement the return workflow until the decisions in section 4 are resolved. The current `SOLD_LOCKED` and customer-vehicle rules are intentionally strict and should not be weakened by a frontend-only change.
+
+## 7. Decisions and implementation (2026-12-09)
+
+Answers to the section 4 questions, as implemented:
+
+| # | Decision |
+|---|---|
+| 1 | `Test drive` / `Purchased` is one current status on the customer (`customer.status`), nullable for older customers and customers created from a lead. Changes are audited as the `status` field, which keeps the history. |
+| 2 | Yes. A customer can have several linked vehicles; the status is per customer, not per vehicle. |
+| 3 | No. The car picker is optional for Test drive and required for Purchased. |
+| 4 | A CRM statement only. Choosing Purchased links the car but does not sell it; the sale, price and HST are recorded with **Sell** in DMS, and a DMS sale to a CRM customer sets them to `PURCHASED`. |
+| 5 | Only the dealership's `IN_STOCK` cars. |
+| 6 | One rate in Core configuration `Sales:HstRate`, default 0.13, served by `GET /api/v1/vehicles/sales-tax`. Not per dealership or province. |
+| 7 | Sale price plus HST only. Fees, warranty, financing and trade-in are out of scope. |
+| 8 | The payment ledger balance is against the HST-inclusive total. Gross profit, revenue and the sales report stay pre-tax. |
+| 9 | No. A vehicle with recorded payments cannot be returned (**409** `PAYMENTS_RECORDED`); remove the payments first. There is no refund workflow. |
+| 10 | The undone sale is kept in `vehicle_sale_return`; the vehicle goes back to `IN_STOCK` with its sale fields cleared, and the buyer's link is removed. The customer and the leads closed by the sale are unchanged. |
+| 11 | Only other dealerships' inventory. The dealership's own inventory is never restricted, because Sales need it to sell, link and follow up leads. |
+| 12 | Per Sales member, off by default; the Owner or a Manager turns it on or off on Team › Members. |
+
+Implemented as CRM-19, CRM-20, DMS-24, DMS-25 and DMS-26 in `design/21-Feature-Extensions.md` section 13, with the API in `design/14-Backend-API-Contract.md` and `dealer-platform/openapi.yaml`, and the acceptance cases in `design/16-Acceptance-and-Test.md`. Playwright coverage: `playwright/tests/api/customer-status.spec.ts`, `playwright/tests/api/vehicle-sale-tax-return.spec.ts`, `playwright/tests/api/shared-inventory.spec.ts`, `playwright/tests/api/vehicle-details-payments.spec.ts`, `playwright/tests/ui/crm-list.spec.ts`, `playwright/tests/ui/crm-view.spec.ts`, `playwright/tests/ui/dms-sale-return.spec.ts` and `playwright/tests/ui/dms-shared-inventory.spec.ts`.
