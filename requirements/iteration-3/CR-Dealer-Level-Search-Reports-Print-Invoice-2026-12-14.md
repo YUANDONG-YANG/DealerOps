@@ -35,3 +35,4 @@ Sources: the client's dealer-level feedback (five items, quoted below) and the i
 | 7 | Invoice number, dates and terms | `INV-{yyyyMMdd of the sold date}-{vehicle id}`; invoice date and due date are the sold date; terms are "Due on receipt". No stored invoice sequence. |
 | 8 | Who sees payments on the invoice? | As on the bill of sale: the Owner and Managers see Payment and Balance due; a Sales member's copy (no ledger access, PAY-05) omits those two lines. |
 | 9 | Company details | Legal name, contact address, phone, email and logo from `/me`; the GST/HST registration number is added to `/me` as `dealerHstNumber`. |
+| 10 | What is the template's "Vehicle Description" line? | The vehicle's body type and fuel type (for example `Sedan · Gasoline`), above the VIN, odometer and stock number. DealerOps has no separate description field. |

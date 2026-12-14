@@ -40,7 +40,8 @@ test('SHOP-11 / SRC-04: the vehicle search sits above the dealership list, shows
 });
 
 test.describe('with the real AI', () => {
-  test('SHOP-11 / SRC-05: a search shows the matching cars with the dealership that has each one', async ({
+  // Tagged @serial like COMM-12: listing the vehicle needs a real AI ad check, which the parallel run's rate limit can skip.
+  test('SHOP-11 / SRC-05: a search shows the matching cars with the dealership that has each one', { tag: '@serial' }, async ({
     page, request, staffApi,
   }) => {
     test.skip(!(await aiAvailable(request)), 'AI service is not UP');

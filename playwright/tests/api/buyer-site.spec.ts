@@ -270,7 +270,8 @@ test.describe('with the real AI', () => {
     expect(await inquiryMessages(staffApi, partnerLeads.items[0].id)).toHaveLength(1);
   });
 
-  test('SHOP-11 / SRC-02: the search finds listed vehicles of every dealership by every word of year, make and model', async ({
+  // Tagged @serial like COMM-12: listing the vehicle needs a real AI ad check, which the parallel run's rate limit can skip.
+  test('SHOP-11 / SRC-02: the search finds listed vehicles of every dealership by every word of year, make and model', { tag: '@serial' }, async ({
     request, staffApi, rivalApi,
   }) => {
     test.skip(!(await aiAvailable(request)), 'AI service is not UP');
@@ -302,7 +303,8 @@ test.describe('with the real AI', () => {
     expect(await searchVehicles(request, `${model} Honda`)).toEqual([]);
   });
 
-  test('SHOP-11 / SRC-03: a listed vehicle of an inactive dealership is not found', async ({ request, adminApi }) => {
+  // Tagged @serial like COMM-12: listing the vehicle needs a real AI ad check, which the parallel run's rate limit can skip.
+  test('SHOP-11 / SRC-03: a listed vehicle of an inactive dealership is not found', { tag: '@serial' }, async ({ request, adminApi }) => {
     test.skip(!(await aiAvailable(request)), 'AI service is not UP');
     const dealer = await createDealership(adminApi, 'E2E Search Inactive');
     const owner = await bindOwner(request, adminApi, dealer.id, 'e2e.search.inactive');

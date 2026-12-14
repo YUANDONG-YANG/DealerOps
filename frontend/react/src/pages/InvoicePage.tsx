@@ -6,11 +6,12 @@ import { customersApi } from '../api/customers';
 import { paymentsApi, type PaymentLedger } from '../api/payments';
 import { describeError } from '../api/errors';
 import { isTeamAdmin, useSessionStore } from '../store/session';
-import { cad, km } from '../format';
+import { cad, enumLabel, km } from '../format';
 
 /**
  * Printable invoice for a sold vehicle (DMS-30), laid out like the client's invoice template:
- * company block, bill to, invoice number and dates, the vehicle and office fee lines, totals
+ * company block, bill to, invoice number and dates, the vehicle line (its description is the body
+ * and fuel type) and the office fee line, totals
  * and a tax summary. Amounts come from the DMS sale; HST is on price + office fee − discount.
  * A sales member cannot read the payment ledger (PAY-05), so their copy has no payment or balance due.
  */
@@ -115,6 +116,7 @@ export default function InvoicePage() {
                     {vehicle.exteriorColor && <div>{vehicle.exteriorColor}</div>}
                   </td>
                   <td>
+                    <div>{[vehicle.bodyType, vehicle.fuelType].filter(Boolean).map(enumLabel).join(' · ')}</div>
                     <div>VIN {vehicle.vin}</div>
                     {vehicle.mileageKm != null && <div>Odometer {km(vehicle.mileageKm)}</div>}
                     {vehicle.stockNumber && <div>Stock No. {vehicle.stockNumber}</div>}

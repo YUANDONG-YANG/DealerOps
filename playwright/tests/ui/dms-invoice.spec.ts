@@ -21,7 +21,7 @@ async function signInAs(page: Page, request: APIRequestContext, account: { usern
 
 /** Sells a vehicle for 20,000 + 499.99 office fee − 500 discount: HST 2,600.00, total 22,599.99. */
 async function soldWithFeeAndDiscount(api: Api, buyer: Customer) {
-  const v = await api.createVehicle({ mileageKm: 45678, exteriorColor: 'Silver' });
+  const v = await api.createVehicle({ mileageKm: 45678, exteriorColor: 'Silver', bodyType: 'SEDAN', fuelType: 'GASOLINE' });
   const res = await api.post(`/api/v1/vehicles/${v.id}/sell`, {
     soldOn: today(), soldPrice: 20000, officeFee: 499.99, discount: 500, version: v.version, buyerCustomerId: buyer.id,
   });
@@ -71,6 +71,7 @@ test('DMS-30 / INVOICE-07: the owner opens the invoice from the drawer, laid out
   const vehicleLine = lines.getByRole('row').filter({ hasText: `VIN ${v.vin}` });
   await expect(vehicleLine).toContainText(`${v.modelYear} ${v.make} ${v.model}`);
   await expect(vehicleLine).toContainText('Silver');
+  await expect(vehicleLine).toContainText('Sedan · Gasoline');
   await expect(vehicleLine).toContainText('Odometer 45,678 km');
   if (v.stockNumber) await expect(vehicleLine).toContainText(`Stock No. ${v.stockNumber}`);
   await expect(vehicleLine).toContainText('$20,000.00');
