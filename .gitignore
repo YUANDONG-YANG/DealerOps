@@ -5,7 +5,6 @@
 **/bin/
 **/obj/
 **/publish/
-**/deploy.zip
 
 # Node / frontend build output
 **/node_modules/
@@ -76,3 +75,13 @@ deploy/seed/*.sql.gz
 
 # Azure backups: too large for git
 deploy/seed/backups/
+
+# Archives and compressed files are never committed.
+*.zip
+*.tar
+*.tgz
+*.gz
+*.bz2
+*.xz
+*.7z
+*.rar

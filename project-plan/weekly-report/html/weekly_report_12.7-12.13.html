@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Weekly report — 7 – 13 December 2026 (ISO week 50)</title>
+  <style>
+    :root { --ink:#1a2332; --muted:#5a6577; --line:#d8dee8; --surface:#fff; --page:#f0f3f7; --accent:#1f4e79; --accent-soft:#e8eef5; --good:#1b5e3b; --good-bg:#e8f5ee; --warn:#8a5a00; --warn-bg:#fff6e5; --next-bg:#eef3f9; }
+    * { box-sizing:border-box; }
+    body { margin:0; color:var(--ink); background:var(--page); font:16px/1.55 "Segoe UI","Helvetica Neue",Arial,sans-serif; }
+    .wrap { max-width:920px; margin:0 auto; padding:2.5rem 1.25rem 3.5rem; }
+    header, section { background:var(--surface); border:1px solid var(--line); border-radius:10px; box-shadow:0 8px 24px rgba(26,35,50,.06); padding:1.5rem 1.6rem; margin-bottom:1.15rem; }
+    .eyebrow { color:var(--accent); font-size:.75rem; font-weight:700; letter-spacing:.08em; text-transform:uppercase; }
+    h1 { margin:.35rem 0; font-size:clamp(1.45rem,2.4vw,1.85rem); line-height:1.25; }
+    h2 { margin:0 0 1rem; padding-bottom:.55rem; border-bottom:1px solid var(--line); color:var(--accent); font-size:1.15rem; }
+    h3 { margin:0 0 .4rem; font-size:1rem; }
+    p { margin:0 0 .85rem; }
+    .subtitle { margin:0; color:var(--muted); font-size:.95rem; }
+    .meta { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:.75rem; margin-top:1.25rem; }
+    .meta-item { padding:.7rem .85rem; border-radius:8px; background:var(--accent-soft); }
+    .label { display:block; margin-bottom:.2rem; color:var(--muted); font-size:.72rem; font-weight:700; letter-spacing:.06em; text-transform:uppercase; }
+    .value { font-size:.92rem; font-weight:600; }
+    .note { margin-top:1rem; padding:.75rem .9rem; border-left:3px solid var(--accent); border-radius:0 8px 8px 0; background:#f7f9fc; color:var(--muted); font-size:.9rem; }
+    .activity { padding:.95rem 0; border-top:1px solid var(--line); }
+    .activity:first-of-type { border-top:0; padding-top:0; }
+    .activity-num { display:inline-flex; align-items:center; justify-content:center; width:1.55rem; height:1.55rem; margin-right:.45rem; border-radius:50%; background:var(--accent); color:#fff; font-size:.78rem; font-weight:700; vertical-align:middle; }
+    .activity h3 { display:inline; vertical-align:middle; }
+    .activity p { margin-top:.45rem; color:#2a3444; }
+    code { padding:.08em .35em; border-radius:4px; background:#eef1f6; color:#243247; font: .86em "Cascadia Code",Consolas,"Courier New",monospace; }
+    ul { margin:0; padding-left:1.25rem; }
+    li { margin:.5rem 0; }
+    .callout { margin-bottom:.75rem; padding:.9rem 1rem; border-radius:8px; }
+    .callout:last-child { margin-bottom:0; }
+    .good { border:1px solid #b7dfc8; background:var(--good-bg); }
+    .good h3 { color:var(--good); }
+    .warn { border:1px solid #f0d9a8; background:var(--warn-bg); }
+    .warn h3 { color:var(--warn); }
+    .next { border:1px solid #c5d4e8; background:var(--next-bg); }
+    .next h3 { color:var(--accent); }
+    footer { margin-top:.5rem; color:var(--muted); font-size:.8rem; text-align:center; }
+    @media (max-width:700px) { .wrap { padding:1.5rem .85rem 2.5rem; } header,section { padding-left:1.1rem; padding-right:1.1rem; } }
+    @media print { body { background:#fff; } .wrap { max-width:none; padding:0; } header,section { box-shadow:none; break-inside:avoid; } }
+  </style>
+</head>
+
+<body>
+  <div class="wrap">
+    <header>
+      <div class="eyebrow">DealerOps · Iteration 3</div>
+      <h1>Weekly report — 7 – 13 December 2026</h1>
+      <p class="subtitle">ISO week 50</p>
+      <div class="meta" role="list">
+        <div class="meta-item"><span class="label">Phase</span><span class="value">Iteration 3 — client change requests</span></div>
+        <div class="meta-item"><span class="label">Active days</span><span class="value">7 and 9 December</span></div>
+        <div class="meta-item"><span class="label">Commits</span><span class="value">26, including 2 merges (<code>8f859a8</code> … <code>2119f9f</code>)</span></div>
+        <div class="meta-item"><span class="label">Branch</span><span class="value"><code>V3</code> / <code>origin/V3</code></span></div>
+        <div class="meta-item"><span class="label">Contributors</span><span class="value">Yuandong Yang (Robin), recorded under <code>robin</code> (15) and the GitHub account <code>YUANDONG-YANG</code> (11)</span></div>
+        <div class="meta-item"><span class="label">Volume</span><span class="value">+9,322 / −895 text lines over 161 files, plus 2 binary files (the peer review sheet and last week's report PDF)</span></div>
+        <div class="meta-item"><span class="label">Milestones</span><span class="value">Three client change requests built: admin dealership details and ad rules (7 December), shared inventory and customer files (7 December, deployed 8 December), owner feedback on customer status, HST and returns (9 December); first full-suite run of the iteration, 570 of 610 passed</span></div>
+      </div>
+      <p class="note">Put together from the Git history and the dated files in the repository. Work was committed on 7 and 9 December; the 8 December deployment and the 9 December test run are recorded in the delivery page and the change requests.</p>
+    </header>
+
+    <section>
+      <h2>Progress against the plan</h2>
+      <p>Last week ended with the share and community demo waiting for the client, the dealership-inquiry request still open, and a full Playwright run owed after COMM-12. This week the client answered with three rounds of feedback instead of one, and all three were built: the admin's dealership registration details, phone search and ad rules on 7 December; shared inventory, a vehicle view and customer files the same evening, deployed to Azure on 8 December with a client update; and the owner's five requests on customer status, sale tax, returns and Sales access to shared inventory on 9 December. The full suite was run for the first time since the iteration began. It found one real UI bug, which was fixed the same morning. Client acceptance is still pending, and each request ends with questions the client has yet to confirm.</p>
+    </section>
+
+    <section>
+      <h2>Summary of activities</h2>
+      <div class="activity"><span class="activity-num">1</span><h3>Built the admin's dealership details, phone search and ad rules (DLR-01 – DLR-07, AD-18).</h3><p>A new dealership now records its OMVIC dealer number, HST number and mailing address, with <b>Same as contact address</b> to copy it. The admin sees the staff headcount, keeps private notes and attachments on each dealership, and can search dealerships by phone. The admin can also add phrase rules an ad must or must not contain, for every ad or one ad type, as Block or Review; they run after the fixed OMVIC checklist, and a rule change makes earlier checks out of date. <code>CR-Admin-Dealer-Profile-Search-Rules-2026-12-07.md</code> records the client's rulings on Q1–Q7, and <code>CLIENT-VERIFICATION-2026-12-07.md</code> walks the client through checking each change on the cloud demo (<code>8f859a8</code>, docs aligned in <code>eed9ba7</code>, remaining acceptance cases in <code>f35995a</code>).</p></div>
+      <div class="activity"><span class="activity-num">2</span><h3>Settled who sees the dealership details in the activity log (Q3).</h3><p>The first pass hid the dealer number, HST number, mailing address, headcount and notes from the dealership's own audit log, including older rows (<code>418aea6</code>). Robin then refined the ruling: those details are the dealership's own, so its owner and managers see them again, and only the admin's notes stay private, with even the set/unset flag removed from older rows (<code>d9f5d3b</code>). Notes and attachments remain visible only to the platform admin. The same change moved the AI-dependent COMM-12 cases to a serial Playwright project that runs after the parallel specs, so the provider's rate limit no longer skips them.</p></div>
+      <div class="activity"><span class="activity-num">3</span><h3>Built shared inventory, the vehicle view and customer files (DMS-21 – DMS-23, CRM-17, CRM-18).</h3><p>The change request <code>CR-Shared-Inventory-and-Customer-Files-2026-12-07.md</code> was written and decided the same evening (<code>f93755e</code>, <code>af7d64e</code>). Owners and Managers can now browse other dealerships' in-stock and sold vehicles read only, without cost, source or buyer fields; every vehicle has a View pop-up with its details and photos; and each inventory row shows a photo beside year, make and model (<code>5a8fda3</code>, merged in <code>77f5278</code>). On the customer side the Owner can export customers to CSV and attach up to three ID documents to a customer, JPEG, PNG or PDF of at most 5 MB, listed and downloaded by the Owner only (<code>1dc393e</code>, merged in <code>b969214</code>). Review follow-ups checked the document limit under a customer lock so two uploads cannot both pass it, kept the document list current, aligned the row photos, and fixed an API spec (<code>9855e7b</code>, <code>dc12aa9</code>, <code>45daa38</code>). The requirements were marked implemented and the design documents refreshed (<code>0f4c4ce</code>, <code>76cf6bd</code>). The build was deployed to Azure on 8 December with the client update <code>CLIENT-UPDATE-Shared-Inventory-and-Customer-Files-2026-12-07.md</code>.</p></div>
+      <div class="activity"><span class="activity-num">4</span><h3>Built the owner's feedback (CRM-19, CRM-20, DMS-24 – DMS-26).</h3><p><code>CR-Owner-Level-CRM-DMS-Inventory-2026-12-09.md</code> records the five requests and the decisions Robin took on the client's behalf. A customer now has a required <b>Status</b>, Test drive or Purchased, with a picker of in-stock cars, and a read-only View pop-up. The sell pop-up shows HST at 13% and the customer's total, which the drawer, the View pop-up and the bill of sale repeat, and the payment ledger balances against that total. An Owner or Manager can return a sold vehicle to inventory with a required reason; the undone sale is kept as history and audited. On Team › Members the Owner or a Manager can let an individual Sales member see other dealerships' inventory. The work came in seven commits titled only "update cr": the feature and its specs (<code>3fadbc5</code>, 70 files), the contract and acceptance cases (<code>b0a48de</code>), a CRM fix (<code>be8eab0</code>), the client update, API summary, scope baseline and delivery page (<code>7eaf902</code>), spec and analysis touch-ups (<code>f7048a2</code>), the design page, frontend engineering and Playwright README (<code>9e659ae</code>), and a contract correction (<code>77e565a</code>).</p></div>
+      <div class="activity"><span class="activity-num">5</span><h3>Ran the full Playwright suite.</h3><p>On 9 December the whole suite of 610 tests ran on the private e2e stack: 570 passed, 1 failed, 24 were skipped and 15 did not run, because the AI service was down for the serial COMM-12 cases. The failure was real: right after a car was linked, the customer edit drawer still offered it (CRM-19, AT-29). <code>be8eab0</code> fixed it, and the CRM specs then passed 49 of 49 twice. <code>2119f9f</code> pointed the e2e stack's Core at the same AI service the gateway health check uses, so the AI-dependent cases see the service the health check reports.</p></div>
+      <div class="activity"><span class="activity-num">6</span><h3>Project records.</h3><p>Last week's report and the delivery page's 7 December state were committed (<code>7b1fa4d</code>), and the capstone peer review sheet was filled in (<code>2e4a10e</code>).</p></div>
+    </section>
+
+    <section>
+      <h2>What was delivered</h2>
+      <div class="callout good"><h3>Completed</h3><ul><li>Dealership registration details, phone search, admin notes and attachments, and admin-defined ad rules, with a client verification guide.</li><li>A settled audit-log rule: the dealership sees its own registration details; the admin's notes never appear in its log.</li><li>Read-only shared inventory, a vehicle View pop-up, row photos, Owner-only customer CSV export and customer ID documents, deployed on 8 December.</li><li>Customer status and view, HST and the customer's total on every sale, audited returns to inventory, and per-member Sales access to shared inventory.</li><li>Three change requests with their decisions, two client updates, and updated contract (<code>design/14</code>, <code>openapi.yaml</code>), tenancy (<code>design/15</code>), requirements (<code>design/21</code>), acceptance (<code>design/16</code>), delivery page and design page.</li><li>A full-suite run (570 of 610 passed), its one failure fixed and re-run 49 of 49.</li></ul></div>
+    </section>
+
+    <section>
+      <h2>Impediments and how they were handled</h2>
+      <div class="callout warn"><h3>Three requests in one week</h3><p>Each was written down as a change request with its decisions before any code, so the client can see what was assumed. Where the client delegated, Robin decided and the decision is recorded for the client to confirm.</p></div>
+      <div class="callout warn"><h3>The Q3 ruling changed the same afternoon</h3><p>The first reading hid too much from the dealership. The refined rule keeps the dealership's own details and hides only the admin's notes, applied to older rows when the log is read rather than by rewriting history.</p></div>
+      <div class="callout warn"><h3>Shared inventory is a second exception to the tenant rule</h3><p>It is read only, drops cost, source and buyer fields, refuses the Owner or Manager of an inactive dealership, and is written into <code>design/15</code> §2.7 with its own isolation cases.</p></div>
+      <div class="callout warn"><h3>The AI provider limits the test run</h3><p>Under the parallel run the provider rate-limits, so the AI-dependent cases moved to a serial project; on 9 December the service was down, and those 15 cases remain to be run.</p></div>
+      <div class="callout warn"><h3>Seven commits say only "update cr"</h3><p>They carry the owner-feedback feature and its documents, and are described here by the files they changed.</p></div>
+    </section>
+
+    <section>
+      <h2>What went well</h2>
+      <p>Three rounds of client feedback were each turned into a written change request and a working build within a day. Each landed with its contract, requirements and Playwright cases in the same change, and the first full-suite run of the iteration caught a real bug before the client did.</p>
+    </section>
+
+    <section>
+      <h2>Carried into the next week</h2>
+      <div class="callout next"><ol><li>Run the full suite again with the AI service up, so the serial COMM-12 cases run.</li><li>Get the client's answers on the open questions in the three change requests, and on the share and community demo.</li><li>Hold the client acceptance session that is still pending from Sprint 3.</li><li>Prepare the final capstone showcase and the technical handoff archive.</li><li>Back up Azure to the seed before the next deployment that uses <code>--seed</code>.</li></ol></div>
+    </section>
+
+    <footer>DealerOps weekly reports · written from the repository history · 14 December 2026</footer>
+  </div>
+</body>
+</html>

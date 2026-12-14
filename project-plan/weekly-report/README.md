@@ -18,6 +18,7 @@ HTML copy under `html/` and a PDF exported from that HTML under `html/pdf/`, all
 | 16 – 22 Nov | [weekly_report_11.16-11.22](weekly_report_11.16-11.22.md) | Sprint 3 | 20 | Sprint 3 status report, project plan, presentation deck, self-contained system design page and user manual |
 | 23 – 29 Nov | [weekly_report_11.23-11.29](weekly_report_11.23-11.29.md) | Sprint 3 close | 15 | Design page traceability and corrections, Status Report 3 reconciled, three spec fixes, delivery page |
 | 30 Nov – 6 Dec | [weekly_report_11.30-12.6](weekly_report_11.30-12.6.md) | Iteration 3 | 11 | Vehicle sharing and dealer community built as a client-review demo, AI rules check, deploy `--seed` guide |
+| 7 – 13 Dec | [weekly_report_12.7-12.13](weekly_report_12.7-12.13.md) | Iteration 3 | 26 | Three client change requests built: admin dealership details and ad rules, shared inventory and customer files, customer status, HST and returns; first full-suite run |
 
 ## How these reports were produced
 
@@ -25,7 +26,7 @@ They are reconstructed from the repository's own record — commits, their chang
 dated artefacts under `design/`, `requirements/`, `review/` and `project-plan/`. The reports from 21
 September to 8 November were backfilled after the fact on 6 November 2026 and rewritten with their
 HTML and PDF copies on 8 November; from 9–15 November onwards each report is written on the Monday
-after its week (16, 23 and 30 November, 7 December). Three limits follow from
+after its week (16, 23 and 30 November, 7 and 14 December). Three limits follow from
 that and apply to every week:
 
 - **The record shows what was done, not what was planned.** Where a report says what carried into
@@ -41,7 +42,8 @@ that and apply to every week:
   (30 November and 2 December). None of the later ones touches a weekly report: `04ebb9f` deletes
   the two PDF exports under `output/pdf`, the two 30 November commits add CPRG-305-B coursework, and
   the two 2 December commits carry the vehicle-sharing and dealer-community feature. Each week's
-  report describes them by the files they changed.
+  report describes them by the files they changed. The seven `update cr` commits of 9 December (`3fadbc5` …
+  `77e565a`) carry the owner-feedback feature (CRM-19, CRM-20, DMS-24 – DMS-26) and its documents.
 
 Counts are commits reachable from the relevant report branch at the time of reconstruction. The
 11–15 November report uses `V3` through 16 November 2026; no commits were recorded on 11–15
