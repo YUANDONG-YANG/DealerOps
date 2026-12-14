@@ -85,7 +85,8 @@ test('DMS-30 / INVOICE-07: the owner opens the invoice from the drawer, laid out
   await expect(totalsRow(invoice, 'BALANCE DUE')).toContainText('$21,599.99');
 
   const tax = invoice.getByRole('table', { name: 'Tax summary' });
-  await expect(tax.getByRole('row').nth(1)).toContainText('HST 13%');
+  // As in the template, the rate column names the tax only: the configured rate may have changed since the sale.
+  await expect(tax.getByRole('row').nth(1).getByRole('cell').first()).toHaveText('HST');
   await expect(tax.getByRole('row').nth(1)).toContainText('$2,600.00');
   await expect(tax.getByRole('row').nth(1)).toContainText('$19,999.99');
 

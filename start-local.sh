@@ -23,7 +23,7 @@ cleanup() {
 }
 trap cleanup EXIT INT TERM
 
-command -v dotnet >/dev/null || die ".NET SDK 8 not found. Install dotnet first."
+command -v dotnet >/dev/null || die ".NET SDK 10 not found. Install dotnet first."
 command -v node >/dev/null || die "Node.js not found. Install Node.js 20+ first."
 command -v npm >/dev/null || die "npm not found. Install Node.js 20+ first."
 command -v mysql >/dev/null || die "MySQL client not found. Install MySQL 8 first."

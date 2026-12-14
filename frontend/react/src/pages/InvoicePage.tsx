@@ -22,7 +22,6 @@ export default function InvoicePage() {
   const [vehicle, setVehicle] = useState<any>(null);
   const [buyer, setBuyer] = useState<any>(null);
   const [ledger, setLedger] = useState<PaymentLedger | null>(null);
-  const [hstRate, setHstRate] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -33,17 +32,14 @@ export default function InvoicePage() {
       try {
         const v = (await vehiclesApi.get(id)).data;
         if (v.status !== 'SOLD') throw new Error('Only a sold vehicle has an invoice.');
-        const [c, p, rate] = await Promise.all([
+        const [c, p] = await Promise.all([
           v.linkedCustomer ? customersApi.get(v.linkedCustomer.id).then(r => r.data) : Promise.resolve(null),
           canManage ? paymentsApi.ledger(id).then(r => r.data) : Promise.resolve(null),
-          // The tax summary's rate label only; the amounts are the stored sale figures.
-          vehiclesApi.salesTax().then(r => r.data.rate).catch(() => null),
         ]);
         if (!active) return;
         setVehicle(v);
         setBuyer(c);
         setLedger(p);
-        setHstRate(rate);
       } catch (e) {
         if (active) setError(e instanceof Error && !('response' in e) ? e.message : describeError(e, 'load the invoice'));
       } finally {
@@ -57,7 +53,6 @@ export default function InvoicePage() {
   const discount = Number(vehicle?.soldDiscount ?? 0);
   const subtotal = Number(vehicle?.soldPrice ?? 0) + officeFee;
   const hst = vehicle?.soldHst != null ? cad(vehicle.soldHst) : 'Not recorded';
-  const rateLabel = vehicle?.soldHst != null && hstRate != null ? `HST ${+(hstRate * 100).toFixed(2)}%` : 'HST';
 
   return (
     <div className="page" style={{ maxWidth: 880, margin: '0 auto' }}>
@@ -148,7 +143,7 @@ export default function InvoicePage() {
             <div className="invoice-label invoice-tax-title">TAX SUMMARY</div>
             <table className="invoice-tax" aria-label="Tax summary">
               <thead><tr><th>RATE</th><th>TAX</th><th>NET</th></tr></thead>
-              <tbody><tr><td>{rateLabel}</td><td>{hst}</td><td>{cad(subtotal - discount)}</td></tr></tbody>
+              <tbody><tr><td>HST</td><td>{hst}</td><td>{cad(subtotal - discount)}</td></tr></tbody>
             </table>
           </article>
         )}
