@@ -33,7 +33,7 @@ function totalsRow(invoice: Locator, label: string) {
   return invoice.getByRole('table', { name: 'Invoice totals' }).getByRole('row', { name: new RegExp(`^${label}\\b`) });
 }
 
-test('DMS-30 / INV-01: the owner opens the invoice from the drawer, laid out like the template', async ({
+test('DMS-30 / INVOICE-07: the owner opens the invoice from the drawer, laid out like the template', async ({
   staffPage: page, staffApi,
 }) => {
   const buyer = await staffApi.createCustomer();
@@ -93,7 +93,7 @@ test('DMS-30 / INV-01: the owner opens the invoice from the drawer, laid out lik
   await expect(page).toHaveURL(/\/dms(\?|$)/);
 });
 
-test('DMS-30 / INV-02: a sales member\'s invoice has no Payment or Balance due', async ({ page, request, staffApi }) => {
+test('DMS-30 / INVOICE-08: a sales member\'s invoice has no Payment or Balance due', async ({ page, request, staffApi }) => {
   const buyer = await staffApi.createCustomer();
   const v = await soldWithFeeAndDiscount(staffApi, buyer);
   await signInAs(page, request, env.staff2);
@@ -106,7 +106,7 @@ test('DMS-30 / INV-02: a sales member\'s invoice has no Payment or Balance due',
   await expect(invoice.getByText('BALANCE DUE', { exact: true })).toHaveCount(0);
 });
 
-test('DMS-30 / INV-03: an Other buyer is billed by the typed name', async ({ staffPage: page, staffApi }) => {
+test('DMS-30 / INVOICE-09: an Other buyer is billed by the typed name', async ({ staffPage: page, staffApi }) => {
   const created = await staffApi.createVehicle();
   const res = await staffApi.post(`/api/v1/vehicles/${created.id}/sell`, {
     soldOn: today(), soldPrice: 10000, version: created.version, buyerName: 'Typed Invoice Buyer',

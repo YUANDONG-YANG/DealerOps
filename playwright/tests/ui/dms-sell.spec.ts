@@ -354,7 +354,7 @@ test('CR-C2 / UI-23: the sell dialog shows "Not set" when the vehicle has no lis
   await expect(field(dialog, 'Work-order spend')).toContainText('$0.00');
 });
 
-test('DMS-30 / INV-01: the sell pop-up previews HST and the total on price + office fee − discount', async ({
+test('DMS-30 / INVOICE-10: the sell pop-up previews HST and the total on price + office fee − discount', async ({
   staffPage: page, staffApi,
 }) => {
   // Profit = 20,000 + 499.99 − 500 − 14,200 − 800 = 4,999.99.

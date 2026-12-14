@@ -30,7 +30,7 @@ async function auditOf(api: Api, id: number) {
 }
 
 test.describe('DMS-30 office fee, discount and invoice data', () => {
-  test('DMS-30 / INV-01: HST is on price + office fee − discount and the ledger balance is against that total', async ({
+  test('DMS-30 / INVOICE-01: HST is on price + office fee − discount and the ledger balance is against that total', async ({
     staffApi,
   }) => {
     const v = await sell(staffApi);
@@ -50,7 +50,7 @@ test.describe('DMS-30 office fee, discount and invoice data', () => {
     expect(sale.fieldSummary).toMatchObject({ soldHst: 2600, soldOfficeFee: 499.99, soldDiscount: 500 });
   });
 
-  test('DMS-30 / INV-02: without an office fee or discount the DMS-24 numbers are unchanged', async ({ staffApi }) => {
+  test('DMS-30 / INVOICE-02: without an office fee or discount the DMS-24 numbers are unchanged', async ({ staffApi }) => {
     const v = await sell(staffApi, { soldPrice: 18999.99 });
     expect(v).toMatchObject({ soldHst: 2470, soldTotal: 21469.99 });
     // Zero is the same as none.
@@ -62,7 +62,7 @@ test.describe('DMS-30 office fee, discount and invoice data', () => {
     }
   });
 
-  test('DMS-30 / INV-03: a negative or sub-cent amount and a discount above price + fee are refused', async ({ staffApi }) => {
+  test('DMS-30 / INVOICE-03: a negative or sub-cent amount and a discount above price + fee are refused', async ({ staffApi }) => {
     const v = await staffApi.createVehicle();
     const path = `/api/v1/vehicles/${v.id}/sell`;
     const base = { soldOn: today(), soldPrice: 10000, version: v.version, buyerName: 'E2E Invoice Buyer' };
@@ -82,7 +82,7 @@ test.describe('DMS-30 office fee, discount and invoice data', () => {
     await expectStatus(await staffApi.post(path, { ...base, officeFee: 100, discount: 10100 }), 200);
   });
 
-  test('DMS-30 / INV-04: revenue and gross profit use the pre-tax amount after fee and discount', async ({ request, adminApi }) => {
+  test('DMS-30 / INVOICE-04: revenue and gross profit use the pre-tax amount after fee and discount', async ({ request, adminApi }) => {
     const dealer = await createDealership(adminApi, 'E2E Invoice Report');
     const owner = await bindOwner(request, adminApi, dealer.id, 'e2e.invoice.owner');
     await sell(owner.api);
@@ -95,7 +95,7 @@ test.describe('DMS-30 office fee, discount and invoice data', () => {
       .toMatchObject({ revenue: 19999.99 });
   });
 
-  test('DMS-30 / INV-05: a return clears the office fee and discount and keeps them in the audit', async ({ staffApi }) => {
+  test('DMS-30 / INVOICE-05: a return clears the office fee and discount and keeps them in the audit', async ({ staffApi }) => {
     const v = await sell(staffApi);
     await expectStatus(await staffApi.post(`/api/v1/vehicles/${v.id}/return-to-inventory`,
       { reason: 'DATA_ENTRY_ERROR', note: null, version: v.version }), 204);
@@ -107,7 +107,7 @@ test.describe('DMS-30 office fee, discount and invoice data', () => {
     expect(item.previous).toMatchObject({ soldOfficeFee: 499.99, soldDiscount: 500, soldHst: 2600 });
   });
 
-  test('DMS-30 / INV-06: /me carries the dealership GST/HST registration number', async ({ request, adminApi }) => {
+  test('DMS-30 / INVOICE-06: /me carries the dealership GST/HST registration number', async ({ request, adminApi }) => {
     const dealer = (await createDealership(adminApi, 'E2E Invoice Me')) as TestDealership & { hstNumber: string };
     const owner = await bindOwner(request, adminApi, dealer.id, 'e2e.invoice.me');
     const me = await owner.api.get('/api/v1/me');

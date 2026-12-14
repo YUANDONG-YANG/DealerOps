@@ -1,6 +1,6 @@
 # Dealer-level search, sales report range and printing, vehicle sheet and invoice (2026-12-14)
 
-Status: **in implementation 2026-12-14**. Robin delegated the decisions; they are recorded in section 3. The canonical requirements are in `design/21-Feature-Extensions.md` section 14.
+Status: **implemented 2026-12-14**. Robin delegated the decisions; they are recorded in section 3. The canonical requirements are in `design/21-Feature-Extensions.md` section 14.
 
 Sources: the client's dealer-level feedback (five items, quoted below) and the invoice template `requirements/iteration-3/INVOICE LAYOUT FOR DESIGNER.pdf`.
 
