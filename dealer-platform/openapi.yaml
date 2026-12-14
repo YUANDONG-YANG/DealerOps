@@ -2112,6 +2112,32 @@ paths:
                 $ref: "#/components/schemas/PublicInventory"
         "404": { $ref: "#/components/responses/NotFound" }
 
+  /api/v1/public/vehicles:
+    get:
+      tags: [BuyerSite]
+      operationId: searchPublicVehicles
+      summary: Search listed vehicles across dealerships
+      description: >-
+        Anonymous (SHOP-11). Listed vehicles of every active dealership whose "{modelYear} {make} {model}"
+        contains every whitespace-separated word of `q`, ignoring case; newest addedOn first, then highest id;
+        at most 60. A blank or missing `q` returns an empty list.
+      security: []
+      parameters:
+        - name: q
+          in: query
+          required: false
+          description: Search words, e.g. "Toyota Corolla"
+          schema: { type: string }
+      responses:
+        "200":
+          description: Matching vehicles, each with its dealership
+          content:
+            application/json:
+              schema:
+                type: array
+                maxItems: 60
+                items: { $ref: "#/components/schemas/PublicVehicleMatch" }
+
   /api/v1/public/dealers/{dealerId}/logo:
     parameters:
       - name: dealerId
@@ -3149,13 +3175,26 @@ paths:
     get:
       tags: [Vehicles]
       operationId: getSalesReport
-      summary: Tenant-scoped vehicle sales summary (units, revenue, gross profit, months, optional period, salespeople)
+      summary: Tenant-scoped vehicle sales summary (units, revenue, gross profit, months, optional period or date range, salespeople)
+      description: |
+        Give either `period` or both `from` and `to` (DMS-27), or neither. One date alone, `from` after `to`,
+        a range together with `period`, or `period=CUSTOM` → 400 VALIDATION with the offending field in `fieldErrors`.
       parameters:
         - name: period
           in: query
           required: false
-          description: Calendar period ending today (UTC); TODAY, WEEK (from Monday), MONTH, or YEAR
+          description: Calendar period ending today (UTC); TODAY, WEEK (from Monday), MONTH, or YEAR. Not combined with from/to.
           schema: { type: string, enum: [TODAY, WEEK, MONTH, YEAR] }
+        - name: from
+          in: query
+          required: false
+          description: First day of a custom range (inclusive, yyyy-MM-dd); required with `to` (DMS-27)
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          required: false
+          description: Last day of a custom range (inclusive, yyyy-MM-dd, not before `from`); required with `from` (DMS-27)
+          schema: { type: string, format: date }
       responses:
         "200":
           description: Sales summary
@@ -3163,6 +3202,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/SalesReport"
+        "400": { $ref: "#/components/responses/Validation" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
 
@@ -5174,24 +5214,36 @@ components:
         vehicles:
           type: array
           description: In-stock vehicles whose ad is READY with a passed current check, newest addedOn first. No VIN, cost, list price, or customer data
-          items:
-            type: object
-            required: [vehicleId, modelYear, make, model, bodyType, conditionCode, title, body, hasPhoto]
-            properties:
-              vehicleId: { type: integer, format: int64 }
-              modelYear: { type: integer }
-              make: { type: string }
-              model: { type: string }
-              bodyType: { $ref: "#/components/schemas/VehicleBodyType" }
-              conditionCode: { $ref: "#/components/schemas/ConditionCode" }
-              mileageKm: { type: integer, nullable: true }
-              exteriorColor: { type: string, nullable: true }
-              fuelType:
-                allOf: [{ $ref: "#/components/schemas/FuelType" }]
-                nullable: true
-              title: { type: string }
-              body: { type: string }
-              hasPhoto: { type: boolean }
+          items: { $ref: "#/components/schemas/PublicVehicle" }
+
+    PublicVehicle:
+      type: object
+      required: [vehicleId, modelYear, make, model, bodyType, conditionCode, title, body, hasPhoto]
+      properties:
+        vehicleId: { type: integer, format: int64 }
+        modelYear: { type: integer }
+        make: { type: string }
+        model: { type: string }
+        bodyType: { $ref: "#/components/schemas/VehicleBodyType" }
+        conditionCode: { $ref: "#/components/schemas/ConditionCode" }
+        mileageKm: { type: integer, nullable: true }
+        exteriorColor: { type: string, nullable: true }
+        fuelType:
+          allOf: [{ $ref: "#/components/schemas/FuelType" }]
+          nullable: true
+        title: { type: string }
+        body: { type: string }
+        hasPhoto: { type: boolean }
+
+    PublicVehicleMatch:
+      type: object
+      description: A listed vehicle found by the cross-dealership search (SHOP-11), with the active dealership that has it
+      required: [dealerId, slug, legalName, vehicle]
+      properties:
+        dealerId: { type: integer, format: int64 }
+        slug: { type: string, description: "The dealership's buyer-site URL name (`/shop/{slug}`)" }
+        legalName: { type: string }
+        vehicle: { $ref: "#/components/schemas/PublicVehicle" }
 
     Inquiry:
       type: object
@@ -5918,10 +5970,10 @@ components:
         period:
           type: object
           nullable: true
-          description: Totals for the requested period; null when no period was requested
+          description: Totals for the requested period or from..to range; null when neither was requested
           required: [period, from, to, soldCount, revenue, grossProfit]
           properties:
-            period: { type: string, enum: [TODAY, WEEK, MONTH, YEAR] }
+            period: { type: string, enum: [TODAY, WEEK, MONTH, YEAR, CUSTOM], description: CUSTOM for a from..to range (DMS-27) }
             from: { type: string, format: date }
             to: { type: string, format: date }
             soldCount: { type: integer }

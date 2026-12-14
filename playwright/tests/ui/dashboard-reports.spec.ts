@@ -1,10 +1,11 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../support/fixtures';
-import { expectStatus, today } from '../../support/api';
+import { expectStatus, meOf, today } from '../../support/api';
 import { env } from '../../support/env';
 
 // KPI dashboard (design/21 DASH-01), lead stage history (CRM-16) and workshop settlement (WO-08)
-// on the sales report, and the ad workspace links to the disclaimer and buyer site (AD-14).
+// on the sales report, a custom sales range (DMS-27), printing the sales report (DMS-28), and the
+// ad workspace links to the disclaimer and buyer site (AD-14).
 
 test.describe.configure({ timeout: 90_000 });
 const LOAD = { timeout: 30_000 };
@@ -27,7 +28,10 @@ test('DASH-01: the dashboard is first in the menu and shows inventory, sales and
     await expect(page.getByText(label, { exact: true })).toBeVisible(LOAD);
   }
   await expect(page.getByLabel('Sales period')).toHaveValue('MONTH');
-  await expect(page.getByRole('link', { name: 'Open buyer site' })).toHaveAttribute('href', /^\/shop\/\d+$/);
+  // SHOP-11: the buyer site opens on the cross-dealership vehicle search, not this dealership's page.
+  const buyerSite = page.getByRole('link', { name: 'Open buyer site' });
+  await expect(buyerSite).toHaveAttribute('href', '/shop');
+  await expect(buyerSite).toHaveAttribute('target', '_blank');
   await page.getByRole('link', { name: 'Full sales report' }).click();
   await expect(page.getByRole('heading', { name: 'Sales report', level: 1 })).toBeVisible();
 });
@@ -154,4 +158,96 @@ test('CR / DASH-01: the sales period selector reloads the period totals', async 
   // The window is today to today; the server computes both dates in UTC, as `today()` does.
   const hint = page.getByText(/^\d{4}-\d{2}-\d{2} to \d{4}-\d{2}-\d{2}$/);
   await expect(hint).toHaveText(`${today()} to ${today()}`, LOAD);
+});
+
+test('DMS-28 / RPT-PRINT-01: the sales report has an enabled Print button once it has loaded', async ({ staffPage: page }) => {
+  await page.goto('/reports/sales-funnel');
+  await expect(page.getByRole('heading', { name: 'Stage history' })).toBeVisible(LOAD);
+  await expect(page.getByRole('button', { name: 'Print' })).toBeEnabled();
+  // The print heading stays out of the on-screen page.
+  await expect(page.getByText(/^Period: /)).toBeHidden();
+});
+
+test('DMS-28 / RPT-PRINT-02: the printout shows the dealership and period without navigation or controls', async ({
+  staffPage: page, staffApi,
+}) => {
+  const me = await meOf(staffApi);
+  await page.goto('/reports/sales-funnel');
+  await expect(page.getByRole('heading', { name: 'Stage history' })).toBeVisible(LOAD);
+  const dates = await page.getByText(/^\d{4}-\d{2}-\d{2} to \d{4}-\d{2}-\d{2}$/).first().textContent();
+
+  await page.emulateMedia({ media: 'print' });
+  await expect(page.locator('.side-menu')).toBeHidden();
+  await expect(page.locator('.app-header')).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Print' })).toBeHidden();
+  await expect(page.getByLabel('Sales period')).toBeHidden();
+  await expect(page.locator('.print-only').getByText(me.dealerLegalName ?? 'Dealership', { exact: true })).toBeVisible();
+  await expect(page.getByText(/^Period: /)).toHaveText(`Period: This month (${dates})`);
+  await expect(page.getByRole('heading', { name: 'Sales report', level: 1 })).toBeVisible();
+  await expect(page.getByRole('table', { name: 'Sales by salesperson' })).toBeVisible();
+
+  await page.emulateMedia({ media: 'screen' });
+  await expect(page.locator('.side-menu')).toBeVisible();
+  await expect(page.getByText(/^Period: /)).toBeHidden();
+});
+
+test('DMS-28 / RPT-PRINT-03: clicking Print opens the browser print dialog', async ({ staffPage: page }) => {
+  await page.addInitScript(() => {
+    (window as unknown as { printCalls: number }).printCalls = 0;
+    window.print = () => { (window as unknown as { printCalls: number }).printCalls += 1; };
+  });
+  await page.goto('/reports/sales-funnel');
+  const print = page.getByRole('button', { name: 'Print' });
+  await expect(print).toBeEnabled(LOAD);
+  await print.click();
+  expect(await page.evaluate(() => (window as unknown as { printCalls: number }).printCalls)).toBe(1);
+});
+
+test('DMS-27 / RPT-06: a custom range on the sales report shows the range heading and its figures', async ({
+  staffPage: page, staffApi,
+}) => {
+  // A random past week keeps this range clear of the other specs' sales.
+  const year = 1990 + Math.floor(Math.random() * 30);
+  const month = String(1 + Math.floor(Math.random() * 12)).padStart(2, '0');
+  const from = `${year}-${month}-10`;
+  const to = `${year}-${month}-16`;
+  const v = await staffApi.createVehicle({ addedOn: `${year}-${month}-01`, purchaseCost: 10000, repairCost: 0 });
+  await expectStatus(await staffApi.post(`/api/v1/vehicles/${v.id}/sell`, {
+    soldOn: `${year}-${month}-12`, soldPrice: 12000, version: v.version, buyerName: 'Range Buyer',
+  }), 200);
+  const api = await staffApi.get('/api/v1/vehicles/report/sales', { from, to });
+  await expectStatus(api, 200);
+  const expected = ((await api.json()) as { period: { soldCount: number } }).period;
+
+  await page.goto('/reports/sales-funnel');
+  await expect(page.getByRole('heading', { name: 'Stage history' })).toBeVisible(LOAD);
+  await page.getByLabel('Sales period').selectOption('CUSTOM');
+  await page.getByLabel('From').fill(from);
+  await page.getByLabel('To', { exact: true }).fill(to);
+  const loaded = page.waitForResponse((r) => r.url().includes('/api/v1/vehicles/report/sales')
+    && new URL(r.url()).searchParams.get('from') === from && new URL(r.url()).searchParams.get('to') === to);
+  await page.getByRole('button', { name: 'Apply' }).click();
+  expect((await loaded).status()).toBe(200);
+
+  await expect(page.getByRole('heading', { name: `Sales from ${from} to ${to}` })).toBeVisible(LOAD);
+  const sold = page.locator('.card').filter({ has: page.getByText('Vehicles sold', { exact: true }) });
+  await expect(sold.locator('strong')).toHaveText(String(expected.soldCount));
+  await expect(sold).toContainText(`${from} to ${to}`);
+  await expect(page.getByRole('table', { name: 'Sales by salesperson' })).toBeVisible();
+});
+
+test('DMS-27 / RPT-07: a refused range shows the reason and keeps the rest of the sales report', async ({ staffPage: page }) => {
+  await page.goto('/reports/sales-funnel');
+  await expect(page.getByRole('heading', { name: 'Stage history' })).toBeVisible(LOAD);
+  await page.getByLabel('Sales period').selectOption('CUSTOM');
+  await page.getByLabel('From').fill('2026-12-14');
+  await page.getByLabel('To', { exact: true }).fill('2026-12-01');
+  await page.getByRole('button', { name: 'Apply' }).click();
+  await expect(page.getByRole('alert')).toContainText('The From date must be on or before the To date.', LOAD);
+  await expect(page.getByRole('heading', { name: 'Sales for this month' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Stage history' })).toBeVisible();
+  // The dashboard keeps only the presets.
+  await page.goto('/dashboard');
+  await expect(page.getByLabel('Sales period').getByRole('option'))
+    .toHaveText(['Today', 'This week', 'This month', 'This year'], LOAD);
 });

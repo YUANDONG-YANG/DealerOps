@@ -25,6 +25,7 @@ import ProfilePage from './pages/ProfilePage';
 import NoAccessPage from './pages/NoAccessPage';
 import DashboardPage from './pages/DashboardPage';
 import BillOfSalePage from './pages/BillOfSalePage';
+import InvoicePage from './pages/InvoicePage';
 import ShopPage from './pages/ShopPage';
 import DisclaimerPage from './pages/DisclaimerPage';
 import CommunityPage from './pages/CommunityPage';
@@ -152,6 +153,7 @@ export default function AppRoutes() {
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/dms" element={<DmsPage />} />
           <Route path="/dms/:vehicleId/bill-of-sale" element={<BillOfSalePage />} />
+          <Route path="/dms/:vehicleId/invoice" element={<InvoicePage />} />
           <Route path="/crm" element={<CrmPage />} />
           <Route path="/leads" element={<LeadsPage />} />
           <Route path="/reports/sales-funnel" element={<SalesFunnelPage />} />

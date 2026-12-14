@@ -6,12 +6,10 @@ import KpiCard from '../components/KpiCard';
 import { describeError } from '../api/errors';
 import { reportsApi, SALES_PERIODS, type SalesFunnelReport, type SalesPeriod, type SalesReport, type WorkshopSettlementReport } from '../api/reports';
 import { leadsApi } from '../api/leads';
-import { useSessionStore } from '../store/session';
 import { cad } from '../format';
 
 /** The dealership's KPIs on one page: inventory, sales, leads, and the workshop. */
 export default function DashboardPage() {
-  const dealerId = useSessionStore((s) => s.dealerId);
   const [sales, setSales] = useState<SalesReport | null>(null);
   const [funnel, setFunnel] = useState<SalesFunnelReport | null>(null);
   const [workshop, setWorkshop] = useState<WorkshopSettlementReport | null>(null);
@@ -39,7 +37,7 @@ export default function DashboardPage() {
       <div className="page">
         <div className="page-header">
           <div><h1>Dashboard</h1><span className="muted">Key numbers for this dealership</span></div>
-          {dealerId != null && <Link to={`/shop/${dealerId}`} target="_blank" className="btn">Open buyer site</Link>}
+          <Link to="/shop" target="_blank" className="btn">Open buyer site</Link>
         </div>
         <PageState loading={loading || (!sales && !error)} error={error} loadingText="Loading dashboard…">
           {sales && funnel && workshop && (

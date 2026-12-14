@@ -30,6 +30,15 @@ export type PublicInventory = {
   vehicles: PublicVehicle[];
 };
 
+/** A listed vehicle found by the cross-dealership search, with the dealership that has it. */
+export type PublicVehicleMatch = {
+  dealerId: number;
+  /** The URL name used by `/shop/{slug}`. */
+  slug: string;
+  legalName: string;
+  vehicle: PublicVehicle;
+};
+
 export type InquiryBody = {
   vehicleId: number;
   contact: { name: string; email: string; phone: string; homeAddress: string };
@@ -57,6 +66,30 @@ export const buyerSiteApi = {
         ...data,
         vehicles: data.vehicles.map(v => ({ ...v, photoUrl: v.hasPhoto ? `${base}/vehicles/${v.vehicleId}/photo` : null })),
       };
+    } catch (error) {
+      logApiFailure(error, route);
+      throw error;
+    }
+  },
+  /**
+   * Listed vehicles of every active dealership whose year, make and model contain every word of
+   * the search, newest first (at most 60).
+   *
+   * @param q search words, e.g. "Toyota Corolla"
+   * @returns matches with photo URLs filled in on the client
+   */
+  async search(q: string): Promise<PublicVehicleMatch[]> {
+    const route = 'GET /api/v1/public/vehicles';
+    try {
+      const gateway = `${await resolveGatewayUrl()}/api/v1/public`;
+      const data = (await axios.get<PublicVehicleMatch[]>(`${gateway}/vehicles`, { params: { q } })).data;
+      return data.map(m => ({
+        ...m,
+        vehicle: {
+          ...m.vehicle,
+          photoUrl: m.vehicle.hasPhoto ? `${gateway}/dealers/${m.dealerId}/vehicles/${m.vehicle.vehicleId}/photo` : null,
+        },
+      }));
     } catch (error) {
       logApiFailure(error, route);
       throw error;

@@ -290,39 +290,30 @@ public class VehicleService
 
     /// <summary>
     /// Sales totals, profit and stock value for this dealer, with the last 12 months that had sales.
-    /// With a period it also returns that period's totals; the per-salesperson table covers the
-    /// period, or all time without one.
+    /// With a period, or a <paramref name="from"/>..<paramref name="to"/> range (DMS-27), it also
+    /// returns that period's totals; the per-salesperson table covers the period, or all time without one.
     /// </summary>
-    public SalesReport SalesReport(SalesPeriod? period = null)
+    public SalesReport SalesReport(SalesPeriod? period = null, DateOnly? from = null, DateOnly? to = null)
     {
         var tenant = TenantGuard.RequireTenantId();
+        var range = SalesRange(tenant, period, from, to);
         var vehicles = _db.Vehicles.AsNoTracking()
             .Where(v => v.DealerId == tenant)
-            .Select(v => new { v.Status, v.PurchaseCost, v.RepairCost, v.AddedOn, v.SoldOn, v.SoldPrice, v.SoldBy })
+            .Select(v => new { v.Status, v.PurchaseCost, v.RepairCost, v.AddedOn, v.SoldOn, v.SoldPrice, v.SoldOfficeFee, v.SoldDiscount, v.SoldBy })
             .ToList();
         var sold = vehicles
             .Where(v => v.Status == VehicleStatus.Sold && v.SoldOn != null && v.SoldPrice != null)
-            .Select(v => (SoldOn: v.SoldOn!.Value, Price: v.SoldPrice!.Value,
-                Profit: v.SoldPrice!.Value - v.PurchaseCost - (v.RepairCost ?? 0),
+            // Revenue and gross profit use the pre-tax sale amount: price + office fee − discount (DMS-30).
+            .Select(v => (SoldOn: v.SoldOn!.Value, Price: VehicleEntity.SaleNet(v.SoldPrice!.Value, v.SoldOfficeFee, v.SoldDiscount),
+                Profit: VehicleEntity.SaleNet(v.SoldPrice!.Value, v.SoldOfficeFee, v.SoldDiscount) - v.PurchaseCost - (v.RepairCost ?? 0),
                 Days: v.SoldOn!.Value.DayNumber - v.AddedOn.DayNumber, v.SoldBy))
             .ToList();
 
-        var today = Today();
-        var from = period switch
-        {
-            SalesPeriod.Today => today,
-            SalesPeriod.Week => today.AddDays(-(((int)today.DayOfWeek + 6) % 7)),
-            SalesPeriod.Month => new DateOnly(today.Year, today.Month, 1),
-            SalesPeriod.Year => new DateOnly(today.Year, 1, 1),
-            _ => DateOnly.MinValue,
-        };
-        var inPeriod = period == null ? sold : sold.Where(s => s.SoldOn >= from && s.SoldOn <= today).ToList();
-        PeriodSales? periodSales = period is { } p
-            ? new PeriodSales(p, from, today, inPeriod.Count, inPeriod.Sum(s => s.Price), inPeriod.Sum(s => s.Profit))
+        var inPeriod = range is { } r ? sold.Where(s => s.SoldOn >= r.From && s.SoldOn <= r.To).ToList() : sold;
+        PeriodSales? periodSales = range is { } pr
+            ? new PeriodSales(pr.Period, pr.From, pr.To, inPeriod.Count, inPeriod.Sum(s => s.Price), inPeriod.Sum(s => s.Profit))
             : null;
-        var salespeople = Salespeople(tenant,
-            inPeriod.Select(s => (s.SoldBy, s.Price, s.Profit)).ToList(),
-            period == null ? (DateTime?)null : from.ToDateTime(TimeOnly.MinValue));
+        var salespeople = Salespeople(tenant, inPeriod.Select(s => (s.SoldBy, s.Price, s.Profit)).ToList(), range);
         var inStock = vehicles.Where(v => v.Status == VehicleStatus.InStock).ToList();
 
         var months = sold
@@ -332,6 +323,8 @@ public class VehicleService
             .Select(g => new MonthlySales(g.Key, g.Count(), g.Sum(s => s.Price), g.Sum(s => s.Profit)))
             .ToList();
 
+        _logger.LogDebug("Sales report read dealerId={DealerId} period={Period} from={From} to={To} by {Actor}",
+            tenant, range?.Period, range?.From, range?.To, TenantContext.ActorUsername());
         return new SalesReport(
             sold.Count,
             sold.Sum(s => s.Price),
@@ -345,13 +338,59 @@ public class VehicleService
     }
 
     /// <summary>
+    /// The report's period: a preset ending today, a custom <paramref name="from"/>..<paramref name="to"/>
+    /// range (both inclusive), or null for none. Rejects one date alone, from after to, a range with a
+    /// period, and <c>period=CUSTOM</c> (400 VALIDATION).
+    /// </summary>
+    private (SalesPeriod Period, DateOnly From, DateOnly To)? SalesRange(long tenant,
+        SalesPeriod? period, DateOnly? from, DateOnly? to)
+    {
+        var fieldErrors = new Dictionary<string, string>();
+        string? message = null;
+        if (from == null && to != null) { fieldErrors["from"] = "Required with to."; message = "Enter both a From and a To date."; }
+        else if (from != null && to == null) { fieldErrors["to"] = "Required with from."; message = "Enter both a From and a To date."; }
+        else if (from > to) { fieldErrors["to"] = "Must be on or after from."; message = "The From date must be on or before the To date."; }
+        if (period != null && (from != null || to != null))
+        {
+            fieldErrors["period"] = "Not combined with from and to.";
+            message ??= "Choose a period or a date range, not both.";
+        }
+        else if (period == SalesPeriod.Custom)
+        {
+            fieldErrors["period"] = "Use from and to for a custom range.";
+            message ??= "Choose From and To dates for a custom range.";
+        }
+        if (fieldErrors.Count > 0)
+        {
+            _logger.LogWarning("Sales report range rejected dealerId={DealerId} fields={Fields} by {Actor}",
+                tenant, string.Join(",", fieldErrors.Keys), TenantContext.ActorUsername());
+            throw new ApiException(ErrorCode.Validation, message!, fieldErrors);
+        }
+
+        if (from is { } f && to is { } t) return (SalesPeriod.Custom, f, t);
+        if (period is not { } p) return null;
+        var today = Today();
+        var start = p switch
+        {
+            SalesPeriod.Today => today,
+            SalesPeriod.Week => today.AddDays(-(((int)today.DayOfWeek + 6) % 7)),
+            SalesPeriod.Month => new DateOnly(today.Year, today.Month, 1),
+            _ => new DateOnly(today.Year, 1, 1),
+        };
+        return (p, start, today);
+    }
+
+    /// <summary>
     /// One row per active member of the dealership, plus anyone else who sold a vehicle in the
-    /// period (a former member). Won leads count leads last updated as WON since <paramref name="wonSince"/>
-    /// (UTC), or all won leads without it.
+    /// period (a former member). Won leads count leads last updated as WON within the
+    /// <paramref name="range"/> days (UTC, both inclusive), or all won leads without one.
     /// </summary>
     private List<SalespersonSales> Salespeople(long tenant,
-        List<(string? SoldBy, decimal Price, decimal Profit)> sales, DateTime? wonSince)
+        List<(string? SoldBy, decimal Price, decimal Profit)> sales,
+        (SalesPeriod Period, DateOnly From, DateOnly To)? range)
     {
+        var wonFrom = range?.From.ToDateTime(TimeOnly.MinValue);
+        var wonBefore = range?.To.AddDays(1).ToDateTime(TimeOnly.MinValue);
         var members = _db.Memberships.AsNoTracking()
             .Where(m => m.DealerId == tenant && m.Active)
             .Select(m => m.Username)
@@ -377,7 +416,8 @@ public class VehicleService
                 return new SalespersonSales(u, names.GetValueOrDefault(u, u), members.Contains(u),
                     own.Count, own.Sum(s => s.Price), own.Sum(s => s.Profit),
                     owned.Count(l => !l.Stage.IsClosed()),
-                    owned.Count(l => l.Stage == LeadStage.Won && (wonSince == null || l.UpdatedAt >= wonSince)));
+                    owned.Count(l => l.Stage == LeadStage.Won
+                        && (wonFrom == null || (l.UpdatedAt >= wonFrom && l.UpdatedAt < wonBefore))));
             })
             .OrderByDescending(r => r.Revenue)
             .ThenBy(r => r.DisplayName)
@@ -529,7 +569,8 @@ public class VehicleService
     }
 
     /// <summary>
-    /// Marks an in-stock vehicle SOLD with its sold date, price and the HST on that price (DMS-24);
+    /// Marks an in-stock vehicle SOLD with its sold date, price, optional office fee and discount
+    /// (DMS-30) and the HST on price + fee − discount (DMS-24);
     /// open work orders must be settled first. A CRM buyer's status becomes PURCHASED (CRM-19).
     /// </summary>
     public VehicleResponse Sell(long id, SellVehicleRequest body)
@@ -540,8 +581,21 @@ public class VehicleService
             throw new ApiException(ErrorCode.SoldPairRequired,
                 "Sold date and a sold price greater than 0 are both required.");
         MoneyRules.RequireCents("soldPrice", body.SoldPrice);
+        MoneyRules.RequireCents("officeFee", body.OfficeFee);
+        MoneyRules.RequireCents("discount", body.Discount);
 
         var vehicle = LoadThisDealer(id);
+
+        // DMS-30: the discount cannot exceed what is charged before tax.
+        if (body.Discount > body.SoldPrice.Value + (body.OfficeFee ?? 0))
+        {
+            _logger.LogWarning(
+                "Vehicle sale rejected because the discount exceeds the sold price plus office fee vehicleId={VehicleId} dealerId={DealerId} by {Actor}",
+                vehicle.Id, tenant, TenantContext.ActorUsername());
+            const string message = "Discount must not exceed the sold price plus the office fee.";
+            throw new ApiException(ErrorCode.Validation, message,
+                new Dictionary<string, string> { ["discount"] = message });
+        }
 
         if (body.Version != vehicle.Version)
             throw new ApiException(ErrorCode.VersionConflict, "Version conflict.");
@@ -604,9 +658,16 @@ public class VehicleService
 
         var actor = TenantContext.ActorUsername();
         var (changed, previous) = ChangedSellFields(vehicle, body);
-        var hst = _salesTax.On(body.SoldPrice.Value);
+        // A zero office fee or discount is stored as none, like a sale recorded before DMS-30.
+        var officeFee = body.OfficeFee is > 0 ? body.OfficeFee : null;
+        var discount = body.Discount is > 0 ? body.Discount : null;
+        var hst = _salesTax.On(VehicleEntity.SaleNet(body.SoldPrice.Value, officeFee, discount));
         changed["soldHst"] = hst;
         previous["soldHst"] = (object?)vehicle.SoldHst ?? "";
+        changed["soldOfficeFee"] = (object?)officeFee ?? "";
+        previous["soldOfficeFee"] = (object?)vehicle.SoldOfficeFee ?? "";
+        changed["soldDiscount"] = (object?)discount ?? "";
+        previous["soldDiscount"] = (object?)vehicle.SoldDiscount ?? "";
         changed["soldBy"] = actor;
         previous["soldBy"] = vehicle.SoldBy ?? "";
         if (buyer != null)
@@ -620,6 +681,8 @@ public class VehicleService
         vehicle.SoldOn = body.SoldOn;
         vehicle.SoldPrice = body.SoldPrice;
         vehicle.SoldHst = hst;
+        vehicle.SoldOfficeFee = officeFee;
+        vehicle.SoldDiscount = discount;
         vehicle.SoldBy = actor;
         vehicle.SoldToName = buyer == null ? buyerName : null;
         vehicle.UpdatedAt = DateTime.UtcNow;
@@ -823,7 +886,9 @@ public class VehicleService
             vehicle.SoldOn,
             vehicle.SoldPrice,
             vehicle.SoldHst,
-            vehicle.SoldPrice is { } price ? price + (vehicle.SoldHst ?? 0) : null,
+            vehicle.SoldOfficeFee,
+            vehicle.SoldDiscount,
+            vehicle.SoldTotal,
             vehicle.SoldBy,
             vehicle.SoldToName,
             vehicle.Status,

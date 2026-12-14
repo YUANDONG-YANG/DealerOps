@@ -5,7 +5,7 @@ using Microsoft.Net.Http.Headers;
 
 namespace DealerOps.Core.BuyerSite;
 
-/// <summary>Anonymous buyer site: a dealership's listed vehicles, their share pages, and the inquiry form.</summary>
+/// <summary>Anonymous buyer site: listed vehicles (per dealership and searched across dealerships), their share pages, and the inquiry form.</summary>
 [ApiController]
 [Route("api/v1/public/dealers")]
 [AllowAnonymous]
@@ -27,6 +27,14 @@ public class BuyerSiteController : ControllerBase
     /// </summary>
     [HttpGet("{dealer}/inventory")]
     public PublicInventory Inventory(string dealer) => _service.Inventory(dealer);
+
+    /// <summary>
+    /// Publicly listed vehicles of every active dealership whose year, make and model contain every
+    /// word of <paramref name="q"/> (SHOP-11), each with its dealership; newest first, at most 60.
+    /// A blank <paramref name="q"/> returns an empty list.
+    /// </summary>
+    [HttpGet("~/api/v1/public/vehicles")]
+    public List<PublicVehicleMatch> Search([FromQuery] string? q) => _service.Search(q);
 
     /// <summary>The dealership's logo image, cacheable for five minutes. 404 when it has none.</summary>
     [HttpGet("{dealerId:long}/logo")]

@@ -1,9 +1,11 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { Car } from 'lucide-react';
 import { sharedVehiclesApi, vehiclesApi, type SharedVehicle } from '../api/vehicles';
 import { photosApi, sharedPhotosApi } from '../api/photos';
 import { describeError } from '../api/errors';
 import { cad, enumLabel, km } from '../format';
+import { useSessionStore } from '../store/session';
 import StatusTag from './StatusTag';
 import SaleReturnHistory from './SaleReturnHistory';
 
@@ -14,7 +16,7 @@ interface OwnVehicle {
   purchaseCost: number; addedOn: string; conditionCode: string; bodyType: string; repairCost: number | null;
   carfaxUrl: string | null; mileageKm: number | null; exteriorColor: string | null; fuelType: string | null;
   stockNumber: string | null; listPrice: number | null; soldOn: string | null; soldPrice: number | null;
-  soldHst: number | null; soldTotal: number | null;
+  soldHst: number | null; soldTotal: number | null; soldOfficeFee: number | null; soldDiscount: number | null;
   soldBy: string | null; soldToName: string | null; status: string;
   linkedCustomer: { id: number; name: string } | null; openWorkOrders: number; leadCount: number;
 }
@@ -64,6 +66,8 @@ function ownFields(v: OwnVehicle): [string, ReactNode][] {
     ['Purchase cost', cad(v.purchaseCost)],
     ['Repair cost', v.repairCost != null ? cad(v.repairCost) : notSet],
     ['Sold price', v.soldPrice != null ? cad(v.soldPrice) : notSet],
+    ['Office fee', v.soldPrice != null ? cad(v.soldOfficeFee ?? 0) : notSet],
+    ['Discount', v.soldPrice != null ? cad(v.soldDiscount ?? 0) : notSet],
     ['HST', v.soldHst != null ? cad(v.soldHst) : notSet],
     ['Total paid by customer', v.soldTotal != null ? cad(v.soldTotal) : notSet],
     ['Sold by', text(v.soldBy)],
@@ -83,12 +87,49 @@ function sharedFields(v: SharedVehicle): [string, ReactNode][] {
   ];
 }
 
+/** Value on the printed sheet; a missing one prints "Not recorded", as on the bill of sale. */
+function printed(value: string | number | null | undefined): string {
+  return value == null || value === '' ? 'Not recorded' : String(value);
+}
+
+/**
+ * The one-page vehicle sheet that Print sends to the printer (DMS-29): the dealership name and the
+ * eight listing fields, nothing else. It is hidden on screen; the print stylesheet hides every other
+ * child of <body> while it is mounted.
+ */
+function VehiclePrintSheet({ vehicle, dealerName }: { vehicle: OwnVehicle | SharedVehicle; dealerName: string | null }) {
+  const rows: [string, string | number | null][] = [
+    ['VIN', vehicle.vin],
+    ['Year', vehicle.modelYear],
+    ['Make', vehicle.make],
+    ['Model', vehicle.model],
+    ['List price', vehicle.listPrice != null ? cad(vehicle.listPrice) : null],
+    ['Stock number', vehicle.stockNumber],
+    ['Mileage', km(vehicle.mileageKm)],
+    ['Fuel type', vehicle.fuelType ? enumLabel(vehicle.fuelType) : null],
+  ];
+  return createPortal(
+    <div className="vehicle-print-sheet">
+      <h1>{printed(dealerName)}</h1>
+      <table>
+        <tbody>
+          {rows.map(([label, value]) => (
+            <tr key={label}><th>{label}</th><td>{printed(value)}</td></tr>
+          ))}
+        </tbody>
+      </table>
+    </div>,
+    document.body,
+  );
+}
+
 /**
  * Read-only View pop-up of one vehicle (DMS-22): its details and a photo gallery with a large photo
  * and thumbnails to switch. The caller's own vehicle shows every field; another dealership's shows
  * the shared fields with the dealership's name and contact. Closes with Close, the overlay or Escape.
  * Photos load as blobs (an <img> cannot send the bearer token) and their object URLs are revoked
- * when the dialog closes or shows another vehicle.
+ * when the dialog closes or shows another vehicle. Print (DMS-29) prints a vehicle sheet with the
+ * owning dealership's name: the caller's own, or the shared vehicle's dealership.
  */
 export default function VehicleViewDialog({ vehicleId, shared, onClose }: Props) {
   const [vehicle, setVehicle] = useState<OwnVehicle | SharedVehicle | null>(null);
@@ -101,6 +142,7 @@ export default function VehicleViewDialog({ vehicleId, shared, onClose }: Props)
   const urlsRef = useRef<string[]>([]);
   const dialogRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
+  const ownDealerName = useSessionStore((s) => s.dealerLegalName);
 
   useEffect(() => {
     if (vehicleId == null) return;
@@ -220,9 +262,13 @@ export default function VehicleViewDialog({ vehicleId, shared, onClose }: Props)
           )}
         </div>
         <div className="dialog-footer">
+          <button className="btn" onClick={() => window.print()} disabled={!vehicle}>Print</button>
           <button className="btn" onClick={onClose}>Close</button>
         </div>
       </div>
+      {vehicle && (
+        <VehiclePrintSheet vehicle={vehicle} dealerName={shared ? (vehicle as SharedVehicle).dealerName : ownDealerName} />
+      )}
     </div>
   );
 }

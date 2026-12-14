@@ -206,6 +206,14 @@ INV-04 (DMS-22 vehicle view) comes from the same change request and is automated
 |---|---|---|
 | **INV-04** Vehicle view | Owner of A opens **View** on an own vehicle with two photos, switches the thumbnail and presses Escape; opens **View** on an own vehicle without photos and presses **Close**; opens **Other dealerships** → **View** on B's vehicle; Sales of A and Owner of A (on an own vehicle) call `GET /api/v1/vehicles/shared/{id}/photos` and its content route | Own: every field including source, acquired-from, purchase and repair cost, the large photo and clickable thumbnails, the `No photos` placeholder without photos; the pop-up closes on Escape and Close and its object URLs are revoked. B's: the restricted fields with B's name, phone, e-mail and address and B's photo, no cost, source, acquired-from or sale field or value. Shared photo API: oldest first without `uploadedBy`, bytes unchanged with `Cache-Control: no-store`; Sales → **403**; own, deleted or unknown vehicle and another vehicle's photo → **404** |
 
+VIEW-PRINT-01–03 (DMS-29 vehicle sheet) come from the 2026-12-14 change request (`requirements/iteration-3/CR-Dealer-Level-Search-Reports-Print-Invoice-2026-12-14.md`, [21](21-Feature-Extensions.md) §14) and are automated in `playwright/tests/ui/dms-vehicle-view.spec.ts`:
+
+| Case | Steps | Expected |
+|---|---|---|
+| **DMS-29 / VIEW-PRINT-01** Print an own vehicle | Owner of A opens **View** on an own vehicle with every listing field, presses **Print**, then previews print media | **Print** sits beside **Close** and calls `window.print()` once; the printed page shows only A's name and the VIN, year, make, model, list price, stock number, mileage and fuel type; no photo, cost, source or other pop-up field, and none of the app page |
+| **DMS-29 / VIEW-PRINT-02** Missing values | Owner of A prints a vehicle without list price, stock number, mileage or fuel type | Those four lines print `Not recorded` |
+| **DMS-29 / VIEW-PRINT-03** Another dealership's vehicle | Owner of A opens **Other dealerships** → **View** on B's vehicle and previews print media | The sheet carries B's name, not A's, with B's vehicle values |
+
 INV-05 (DMS-23 row photo: open the inventory list; rows with photos show a thumbnail, rows without show the placeholder, in My inventory and in Other dealerships) comes from the 2026-12-07 change request (`requirements/iteration-3/CR-Shared-Inventory-and-Customer-Files-2026-12-07.md`, [21](21-Feature-Extensions.md) §11) and is automated in `playwright/tests/api/vehicle-cover-photo.spec.ts` and `playwright/tests/ui/dms-row-photo.spec.ts`.
 
 CUS-01–CUS-03 (CRM-17 customer export, CRM-18 customer ID documents) come from the same change request and are automated in `playwright/tests/api/customer-export.spec.ts`, `playwright/tests/ui/crm-export.spec.ts`, `playwright/tests/api/customer-attachments.spec.ts` and `playwright/tests/ui/crm-attachments.spec.ts`:
@@ -226,6 +234,25 @@ CRM-19, CRM-20 and DMS-24 through DMS-26 come from the 2026-12-09 owner feedback
 | **DMS-24 / SALE-01–SALE-02** HST and total | Type a sold price in the sell pop-up and sell; read the vehicle, payment ledger and sales report | The pop-up shows **HST (13%)** and **Total cost for customer**; the vehicle stores `soldHst` and returns `soldTotal`; the balance due is against the total; gross profit and revenue stay pre-tax. Automated in `playwright/tests/api/vehicle-sale-tax-return.spec.ts`, `playwright/tests/api/vehicle-details-payments.spec.ts` and `playwright/tests/ui/dms-sale-return.spec.ts` |
 | **DMS-25 / RETURN-01–RETURN-04** Return to inventory | A Manager returns a sold vehicle with a reason; retry with no reason, `OTHER` without a note, a stale version, an in-stock vehicle and a vehicle with payments; a Sales member and another dealership try | The vehicle is `IN_STOCK` with sale fields cleared, the buyer unlinked and the sale listed under **Sale returns** with `VEHICLE`/`RETURN` audit; the refusals are 400 `VALIDATION`, 409 `VERSION_CONFLICT` and 409 `PAYMENTS_RECORDED`; Sales sees no action and gets 403; another dealership → 404. Automated in `playwright/tests/api/vehicle-sale-tax-return.spec.ts` and `playwright/tests/ui/dms-sale-return.spec.ts` |
 | **DMS-26 / INV-06–INV-07** Shared inventory for a sales member | The Owner ticks **Other dealerships' inventory** for a Sales member on Team › Members, then clears it; a Sales member tries to set it; the Owner tries it on a Manager | The Sales member gets the DMS switch and the shared routes, then loses them; the Owner and Managers show `Always`; Sales → 403; a non-sales target → 400 `VALIDATION`. Automated in `playwright/tests/api/shared-inventory.spec.ts` and `playwright/tests/ui/dms-shared-inventory.spec.ts` |
+
+DMS-27 through DMS-30 come from the 2026-12-14 change request (`requirements/iteration-3/CR-Dealer-Level-Search-Reports-Print-Invoice-2026-12-14.md`, [21](21-Feature-Extensions.md) §14):
+
+| Case | Steps | Expected |
+|---|---|---|
+| **DMS-27 / RPT-01–RPT-07** Sales report for a date range | Sell vehicles on dates inside and outside a range; `GET /vehicles/report/sales?from=&to=`; then send only `from`, `from` after `to`, a range with `period`, and `period=CUSTOM`; on **Sales report** pick **Custom range**, enter **From** and **To** and press **Apply** | `period` is `CUSTOM` with the given `from`/`to`; totals and the salespeople table count only sales with `soldOn` in the range (both ends inclusive); each refusal is 400 `VALIDATION` naming the field; the page heading reads `Sales from <from> to <to>` with the range figures, and a refused range shows its message without clearing the rest of the page; the Dashboard keeps only the presets. Automated in `playwright/tests/api/reports.spec.ts` and `playwright/tests/ui/dashboard-reports.spec.ts` |
+| **DMS-28 / RPT-PRINT-01–RPT-PRINT-03** Print the sales report | Open **Sales report**; wait for it to load; view it as print media; click **Print** | **Print** is disabled while loading and enabled after; the printout starts with the dealership name and `Period: <period> (<from> to <to>)`, then the report, without the side menu, top bar, period select or **Print**; **Print** opens the browser print dialog (`window.print()`). Automated in `playwright/tests/ui/dashboard-reports.spec.ts` |
+
+SHOP-11 comes from the same change request ([21](21-Feature-Extensions.md) §14); the cases that need a listed vehicle skip when the AI service is down:
+
+| Case | Steps | Expected |
+|---|---|---|
+| **SHOP-11 / SRC-01** Anonymous, blank search | Without a token, `GET /api/v1/public/vehicles` with no `q`, an empty `q`, a blank `q` and a word no vehicle has | 200 `[]` each time |
+| **SHOP-11 / SRC-02** Search across dealerships | List a 2021 Toyota `{model}` at A and a 2019 one at B; also a draft-only and a listed-then-sold one at A; search `toyota {MODEL}`, `2021 {model}` and `{model} Honda` | Both listed vehicles, newest first, each with its dealership's `dealerId`, `slug` and `legalName`, no VIN; the draft and the sold vehicle never appear; the year narrows to A's vehicle; an unmatched word returns nothing |
+| **SHOP-11 / SRC-03** Inactive dealership | List a vehicle at a new dealership, search it, then deactivate the dealership | Found while active, not found after |
+| **SHOP-11 / SRC-04** Search box and empty state | Open `/shop` signed out; search a model no vehicle has; press **Clear search** | **Search vehicles** sits above the dealership list; `No vehicles match your search.` replaces the list; clearing brings the dealership list back |
+| **SHOP-11 / SRC-05** Results with their dealership | Search a listed vehicle's make and model on `/shop`; follow its dealership link | The card shows the dealership linked to `/shop/{slug}` and **View details** to `/shop/{slug}/vehicles/{id}`, without **Ask about this vehicle**; the link opens the dealership page. The Dashboard **Open buyer site** link opens `/shop` in a new tab |
+
+Automated in `playwright/tests/api/buyer-site.spec.ts`, `playwright/tests/ui/shop-search.spec.ts` and `playwright/tests/ui/dashboard-reports.spec.ts`.
 
 ### December regression and integration acceptance
 

@@ -2,9 +2,9 @@ import { test, expect } from '../../support/fixtures';
 import { Api, expectStatus, today, registrationDetails, uniqueSuffix } from '../../support/api';
 import { env } from '../../support/env';
 
-// Sales report extensions: lead stage history (design/21 CRM-16) and workshop settlement
-// (design/21 WO-08), contract §4.7 and §5.5. Other specs write to the same dealership in
-// parallel, so counts are compared as lower bounds.
+// Sales report extensions: lead stage history (design/21 CRM-16), workshop settlement
+// (design/21 WO-08) and the custom date range (DMS-27), contract §4.3b, §4.7 and §5.5. Other
+// specs write to the same dealership in parallel, so counts are compared as lower bounds or deltas.
 
 test.describe.configure({ timeout: 90_000 });
 
@@ -199,4 +199,99 @@ test('ROLE / CR-C3: the sales report counts the owner, a manager and a sales mem
   const allTime = await salesReport(ownerApi);
   expect(allTime.period ?? null).toBeNull();
   expect(allTime.soldCount).toBe(3);
+});
+
+/**
+ * DMS-27: a custom from..to range (both inclusive). Sales go on random past dates, and each check
+ * compares the range before and after, so parallel specs and earlier runs do not change the counts.
+ */
+function rangeDays() {
+  const year = 1990 + Math.floor(Math.random() * 30);
+  const month = String(1 + Math.floor(Math.random() * 12)).padStart(2, '0');
+  const start = 2 + Math.floor(Math.random() * 19);
+  const day = (offset: number) => `${year}-${month}-${String(start + offset).padStart(2, '0')}`;
+  return { addedOn: `${year}-${month}-01`, day };
+}
+
+async function rangeReport(api: Api, from: string, to: string) {
+  const res = await api.get('/api/v1/vehicles/report/sales', { from, to });
+  await expectStatus(res, 200);
+  return (await res.json()) as SalesReport;
+}
+
+async function sellOn(api: Api, addedOn: string, soldOn: string, soldPrice: number) {
+  const v = await api.createVehicle({ addedOn, purchaseCost: 10000, repairCost: 0 });
+  await expectStatus(await api.post(`/api/v1/vehicles/${v.id}/sell`, {
+    soldOn, soldPrice, version: v.version, buyerName: `Range buyer ${soldOn}`,
+  }), 200);
+}
+
+function ownRow(report: SalesReport) {
+  return report.salespeople.find((p) => p.username === env.staff.username);
+}
+
+test('DMS-27 / RPT-01: a date range counts sales on both end dates and none outside it', async ({ staffApi }) => {
+  const { addedOn, day } = rangeDays();
+  const from = day(0);
+  const to = day(5);
+  const before = await rangeReport(staffApi, from, to);
+  await sellOn(staffApi, addedOn, day(-1), 11000);
+  await sellOn(staffApi, addedOn, from, 12000);
+  await sellOn(staffApi, addedOn, to, 13000);
+  await sellOn(staffApi, addedOn, day(6), 14000);
+
+  const after = await rangeReport(staffApi, from, to);
+  expect(after.period).toMatchObject({ period: 'CUSTOM', from, to });
+  expect(after.period!.soldCount - before.period!.soldCount).toBe(2);
+  expect(after.period!.revenue - before.period!.revenue).toBe(25000);
+  // The salesperson table covers the same range.
+  expect((ownRow(after)?.soldCount ?? 0) - (ownRow(before)?.soldCount ?? 0)).toBe(2);
+  // All-time totals still count every sale.
+  expect(after.soldCount - before.soldCount).toBe(4);
+});
+
+test('DMS-27 / RPT-02: a one-day range includes only that day', async ({ staffApi }) => {
+  const { addedOn, day } = rangeDays();
+  const before = await rangeReport(staffApi, day(1), day(1));
+  await sellOn(staffApi, addedOn, day(0), 9000);
+  await sellOn(staffApi, addedOn, day(1), 9500);
+  await sellOn(staffApi, addedOn, day(2), 9900);
+  const after = await rangeReport(staffApi, day(1), day(1));
+  expect(after.period).toMatchObject({ period: 'CUSTOM', from: day(1), to: day(1) });
+  expect(after.period!.soldCount - before.period!.soldCount).toBe(1);
+  expect(after.period!.revenue - before.period!.revenue).toBe(9500);
+});
+
+test('DMS-27 / RPT-03: one date alone is refused with the missing field named', async ({ staffApi }) => {
+  for (const [params, field] of [[{ from: '2026-12-01' }, 'to'], [{ to: '2026-12-01' }, 'from']] as const) {
+    const res = await staffApi.get('/api/v1/vehicles/report/sales', params);
+    await expectStatus(res, 400);
+    const body = (await res.json()) as { code: string; message: string; fieldErrors: Record<string, string> };
+    expect(body.code).toBe('VALIDATION');
+    expect(body.message).toBe('Enter both a From and a To date.');
+    expect(Object.keys(body.fieldErrors)).toEqual([field]);
+  }
+});
+
+test('DMS-27 / RPT-04: from after to is refused', async ({ staffApi }) => {
+  const res = await staffApi.get('/api/v1/vehicles/report/sales', { from: '2026-12-14', to: '2026-12-01' });
+  await expectStatus(res, 400);
+  const body = (await res.json()) as { code: string; message: string; fieldErrors: Record<string, string> };
+  expect(body.code).toBe('VALIDATION');
+  expect(body.message).toBe('The From date must be on or before the To date.');
+  expect(body.fieldErrors).toHaveProperty('to');
+});
+
+test('DMS-27 / RPT-05: a range is not combined with a period, and CUSTOM is not a period value', async ({ staffApi }) => {
+  const refused: Record<string, string>[] = [
+    { period: 'MONTH', from: '2026-12-01', to: '2026-12-14' },
+    { period: 'CUSTOM' },
+  ];
+  for (const params of refused) {
+    const res = await staffApi.get('/api/v1/vehicles/report/sales', params);
+    await expectStatus(res, 400);
+    const body = (await res.json()) as { code: string; fieldErrors: Record<string, string> };
+    expect(body.code).toBe('VALIDATION');
+    expect(body.fieldErrors).toHaveProperty('period');
+  }
 });

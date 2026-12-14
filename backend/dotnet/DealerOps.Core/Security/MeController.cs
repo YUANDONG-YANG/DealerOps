@@ -63,7 +63,7 @@ public class MeController : ControllerBase
         {
             return new MeResponse(
                 user.Username, displayName, AppRole.PlatformAdmin.Value,
-                null, null, null, null, null, null,
+                null, null, null, null, null, null, null,
                 appUser?.Email, appUser?.Phone, signInMethod,
                 appUser?.GivenName, appUser?.FamilyName, appUser?.AvatarUrl, appUser?.Locale, null);
         }
@@ -78,7 +78,7 @@ public class MeController : ControllerBase
             user.Username, displayName, roleValue, dealerId,
             dealer?.LegalName, dealer?.ContactPhone,
             dealer?.ContactEmail, dealer?.ContactAddress,
-            dealer?.LogoDataUrl,
+            dealer?.LogoDataUrl, dealer?.HstNumber,
             appUser?.Email, appUser?.Phone, signInMethod,
             appUser?.GivenName, appUser?.FamilyName, appUser?.AvatarUrl, appUser?.Locale, user.DealerRole,
             user.SeesSharedInventory);

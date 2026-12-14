@@ -35,9 +35,11 @@ const CONDITIONS = ['CERTIFIED', 'AS_IS', 'UNFIT', 'IRREPARABLE'] as const;
 const BODY_TYPES = ['SEDAN', 'SUV', 'TRUCK', 'MOTORCYCLE', 'COUPE', 'HATCHBACK', 'VAN', 'OTHER'] as const;
 const FUEL_TYPES = ['GASOLINE', 'DIESEL', 'HYBRID', 'PLUGIN_HYBRID', 'ELECTRIC', 'OTHER'] as const;
 
-function profit(v: { soldPrice?: unknown; purchaseCost?: unknown; repairCost?: unknown }) {
+// Gross profit on the pre-tax sale amount: sold price + office fee − discount (DMS-30).
+function profit(v: { soldPrice?: unknown; soldOfficeFee?: unknown; soldDiscount?: unknown; purchaseCost?: unknown; repairCost?: unknown }) {
   if (v.soldPrice == null || v.soldPrice === '' || v.purchaseCost == null || v.purchaseCost === '') return null;
-  return Number(v.soldPrice) - Number(v.purchaseCost) - Number(v.repairCost || 0);
+  return Number(v.soldPrice) + Number(v.soldOfficeFee || 0) - Number(v.soldDiscount || 0)
+    - Number(v.purchaseCost) - Number(v.repairCost || 0);
 }
 
 // Today's date in the viewer's local zone, as YYYY-MM-DD.
@@ -245,7 +247,7 @@ export default function DmsPage() {
   const [shareId, setShareId] = useState<number | null>(null);
   const closeShare = useCallback(() => setShareId(null), []);
   // buyerId is a CRM customer id, or OTHER_BUYER with a typed buyerName (D-10).
-  const [sellForm, setSellForm] = useState({ soldOn: '', soldPrice: '', buyerId: '', buyerName: '' });
+  const [sellForm, setSellForm] = useState({ soldOn: '', soldPrice: '', officeFee: '', discount: '', buyerId: '', buyerName: '' });
   const [buyers, setBuyers] = useState<any[]>([]);
   const [sellError, setSellError] = useState('');
   // HST rate for the sell dialog's preview (DMS-24); null until loaded.
@@ -504,7 +506,7 @@ export default function DmsPage() {
     setSellError('');
     // A vehicle already linked in CRM is sold to that customer.
     const linkedId = vehicle?.linkedCustomer?.id;
-    setSellForm({ soldOn: '', soldPrice: '', buyerId: linkedId != null ? String(linkedId) : '', buyerName: '' });
+    setSellForm({ soldOn: '', soldPrice: '', officeFee: '', discount: '', buyerId: linkedId != null ? String(linkedId) : '', buyerName: '' });
     setSellOpen(true);
     collectAllPages<any>((p) => customersApi.list({ page: p, size: 100 }))
       .then(setBuyers).catch(() => setBuyers([]));
@@ -535,6 +537,14 @@ export default function DmsPage() {
     const price = Number(priceText);
     if (!soldOn || !priceText) { setSellError('Sold date and price are required together'); return; }
     if (!MONEY_PATTERN.test(priceText) || price <= 0) { setSellError('Sold price must be more than 0 with at most 2 decimals'); return; }
+    const officeFeeText = sellForm.officeFee.trim();
+    const discountText = sellForm.discount.trim();
+    if ((officeFeeText && !MONEY_PATTERN.test(officeFeeText)) || (discountText && !MONEY_PATTERN.test(discountText))) {
+      setSellError('Office fee and discount must be 0 or more with at most 2 decimals'); return;
+    }
+    if (Number(discountText || 0) > price + Number(officeFeeText || 0)) {
+      setSellError('Discount cannot be more than the sold price plus the office fee'); return;
+    }
     if (!DATE_PATTERN.test(soldOn) || Number.isNaN(Date.parse(soldOn))) { setSellError('Use the format YYYY-MM-DD'); return; }
     if (soldOn > todayIso()) { setSellError('Date cannot be in the future'); return; }
     if (edit?.addedOn && soldOn < String(edit.addedOn)) { setSellError('Sold date cannot be before the date added'); return; }
@@ -549,6 +559,8 @@ export default function DmsPage() {
       await vehiclesApi.sell(edit.id, {
         soldOn,
         soldPrice: price,
+        officeFee: officeFeeText,
+        discount: discountText,
         version: edit.version,
         buyerCustomerId: otherBuyer ? null : Number(sellForm.buyerId),
         buyerName: otherBuyer ? buyerName : null,
@@ -644,9 +656,15 @@ export default function DmsPage() {
   const sellTitle = edit
     ? `Sell ${edit.modelYear} ${edit.make} ${edit.model} · VIN ${edit.vin}`
     : 'Sell vehicle';
-  // Live HST preview (DMS-24) once the price is a valid amount; the server stores its own figure.
-  const previewPrice = MONEY_PATTERN.test(sellForm.soldPrice.trim()) ? Number(sellForm.soldPrice.trim()) : null;
-  const previewHst = previewPrice != null && previewPrice > 0 && hstRate != null ? hstOn(previewPrice, hstRate) : null;
+  // Live HST preview (DMS-24) on price + office fee − discount (DMS-30) once the amounts are valid;
+  // an empty fee or discount counts as 0. The server stores its own figure.
+  const previewAmount = (text: string) => (text.trim() === '' ? 0 : MONEY_PATTERN.test(text.trim()) ? Number(text.trim()) : null);
+  const previewSoldPrice = MONEY_PATTERN.test(sellForm.soldPrice.trim()) ? Number(sellForm.soldPrice.trim()) : null;
+  const previewFee = previewAmount(sellForm.officeFee);
+  const previewDiscount = previewAmount(sellForm.discount);
+  const previewPrice = previewSoldPrice != null && previewSoldPrice > 0 && previewFee != null && previewDiscount != null
+    && previewDiscount <= previewSoldPrice + previewFee ? previewSoldPrice + previewFee - previewDiscount : null;
+  const previewHst = previewPrice != null && hstRate != null ? hstOn(previewPrice, hstRate) : null;
   const hstLabel = hstRate != null ? `HST (${+(hstRate * 100).toFixed(2)}%)` : 'HST';
 
   const columns = [
@@ -965,18 +983,24 @@ export default function DmsPage() {
             <>
               <div className="form-item"><label className="form-label">Sold date</label><span>{edit.soldOn}</span></div>
               <div className="form-item"><label className="form-label">Sold price</label><span>{cad(edit.soldPrice)}</span></div>
+              <div className="form-item"><label className="form-label">Office fee</label><span>{cad(edit.soldOfficeFee ?? 0)}</span></div>
+              <div className="form-item"><label className="form-label">Discount</label><span>{cad(edit.soldDiscount ?? 0)}</span></div>
               <div className="form-item">
                 <label className="form-label">HST</label>
                 {edit.soldHst != null ? <span>{cad(edit.soldHst)}</span> : <span className="muted">Not recorded (sold before HST was tracked)</span>}
               </div>
               <div className="form-item"><label className="form-label">Total paid by customer</label><span>{cad(edit.soldTotal)}</span></div>
               <div className="form-item">
-                <label className="form-label">Profit (sold price − purchase cost − repair cost)</label>
+                <label className="form-label">Profit (sale before HST − purchase cost − repair cost)</label>
                 <span className={((profit(edit) ?? 0) < 0) ? 'danger-text' : ''}>{cad(profit(edit))}</span>
               </div>
               <div className="form-item">
                 <label className="form-label">Bill of sale</label>
                 <Link to={`/dms/${edit.id}/bill-of-sale`}>Open printable bill of sale</Link>
+              </div>
+              <div className="form-item">
+                <label className="form-label">Invoice</label>
+                <Link to={`/dms/${edit.id}/invoice`}>Open printable invoice</Link>
               </div>
             </>
           )}
@@ -1052,6 +1076,14 @@ export default function DmsPage() {
         <div className="form-item">
           <label className="form-label form-required">Sold price</label>
           <input className="input" aria-label="Sold price" value={sellForm.soldPrice} onChange={e => setSellForm(f => ({ ...f, soldPrice: e.target.value }))} />
+        </div>
+        <div className="form-item">
+          <label className="form-label">Office fee</label>
+          <input className="input" aria-label="Office fee" placeholder="0.00" value={sellForm.officeFee} onChange={e => setSellForm(f => ({ ...f, officeFee: e.target.value }))} />
+        </div>
+        <div className="form-item">
+          <label className="form-label">Discount</label>
+          <input className="input" aria-label="Discount" placeholder="0.00" value={sellForm.discount} onChange={e => setSellForm(f => ({ ...f, discount: e.target.value }))} />
         </div>
         <div className="form-item">
           <label className="form-label">{hstLabel}</label>

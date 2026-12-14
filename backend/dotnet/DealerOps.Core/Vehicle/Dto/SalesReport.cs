@@ -3,8 +3,8 @@ namespace DealerOps.Core.Vehicle.Dto;
 /// <summary>
 /// The dealership's vehicle sales at a glance. Gross profit is sold price minus purchase and
 /// repair cost. Months are the twelve most recent months with a sale, newest first.
-/// <c>Period</c> is set only when a period was requested; <c>Salespeople</c> covers the requested
-/// period, or all time without one.
+/// <c>Period</c> is set only when a period or a date range was requested; <c>Salespeople</c> covers
+/// the requested period or range, or all time without one.
 /// </summary>
 public record SalesReport(
     int SoldCount,
@@ -20,13 +20,18 @@ public record SalesReport(
 /// <param name="Month">Calendar month as <c>yyyy-MM</c>.</param>
 public record MonthlySales(string Month, int SoldCount, decimal Revenue, decimal GrossProfit);
 
-/// <summary>A calendar period ending today (UTC): today, this ISO week from Monday, this month, this year.</summary>
+/// <summary>
+/// A calendar period ending today (UTC): today, this ISO week from Monday, this month, this year.
+/// <c>Custom</c> marks a report for a requested <c>from</c>..<c>to</c> range (DMS-27); it is not a
+/// <c>period</c> query value.
+/// </summary>
 public enum SalesPeriod
 {
     Today,
     Week,
     Month,
-    Year
+    Year,
+    Custom
 }
 
 /// <summary>Sales whose sold date falls in <c>From</c>..<c>To</c>, both inclusive.</summary>

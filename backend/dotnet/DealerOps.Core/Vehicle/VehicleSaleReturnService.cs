@@ -93,6 +93,8 @@ public class VehicleSaleReturnService
             ["soldOn"] = vehicle.SoldOn.Value.ToString("yyyy-MM-dd"),
             ["soldPrice"] = vehicle.SoldPrice,
             ["soldHst"] = (object?)vehicle.SoldHst ?? "",
+            ["soldOfficeFee"] = (object?)vehicle.SoldOfficeFee ?? "",
+            ["soldDiscount"] = (object?)vehicle.SoldDiscount ?? "",
             ["soldBy"] = vehicle.SoldBy ?? ""
         };
         var changed = new Dictionary<string, object>
@@ -105,6 +107,8 @@ public class VehicleSaleReturnService
         vehicle.SoldOn = null;
         vehicle.SoldPrice = null;
         vehicle.SoldHst = null;
+        vehicle.SoldOfficeFee = null;
+        vehicle.SoldDiscount = null;
         vehicle.SoldBy = null;
         vehicle.SoldToName = null;
         vehicle.UpdatedAt = DateTime.UtcNow;

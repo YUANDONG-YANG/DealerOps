@@ -15,6 +15,8 @@ interface SessionState {
   dealerContactEmail: string | null;
   dealerContactAddress: string | null;
   dealerLogoDataUrl: string | null;
+  /** GST/HST registration number for the invoice (DMS-30). */
+  dealerHstNumber: string | null;
   displayName: string;
   username: string;
   avatarUrl: string | null;
@@ -52,6 +54,7 @@ export const useSessionStore = create<SessionState>((set) => ({
   dealerContactEmail: null,
   dealerContactAddress: null,
   dealerLogoDataUrl: null,
+  dealerHstNumber: null,
   displayName: '',
   username: '',
   avatarUrl: null,
@@ -69,6 +72,7 @@ export const useSessionStore = create<SessionState>((set) => ({
       dealerContactEmail: (p.dealerContactEmail as string) ?? null,
       dealerContactAddress: (p.dealerContactAddress as string) ?? null,
       dealerLogoDataUrl: (p.dealerLogoDataUrl as string) ?? null,
+      dealerHstNumber: (p.dealerHstNumber as string) ?? null,
       displayName: (p.displayName as string) ?? '',
       username: (p.username as string) ?? '',
       avatarUrl: (p.avatarUrl as string) ?? null,
@@ -86,6 +90,7 @@ export const useSessionStore = create<SessionState>((set) => ({
       dealerContactEmail: null,
       dealerContactAddress: null,
       dealerLogoDataUrl: null,
+      dealerHstNumber: null,
       displayName: '',
       username: '',
       avatarUrl: null,

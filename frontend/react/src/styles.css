@@ -1789,10 +1789,19 @@ button.landing-preview-row { width: 100%; border: 0; font: inherit; text-align: 
   .cta-ad-bad, .cta-ad-warn { border-color: var(--flag); }
 }
 
-/* Bill of sale: print the document only. */
+/* Shared print rules (bill of sale, sales report DMS-28, ...): any page prints its content only.
+   Mark on-screen controls with .no-print; .print-only shows a block in the printout alone. */
+.print-only { display: none; }
 @media print {
-  .no-print, .app-footer, .assistant-widget { display: none !important; }
+  .no-print, .app-footer, .assistant-widget, .app-aside, .app-header { display: none !important; }
+  .print-only { display: block !important; }
   body { background: #fff; color: #000; }
+  .app-shell, .app-main-wrap { display: block; min-height: 0; }
+  .app-main, .table-wrap { overflow: visible; }
+  .page { max-width: none; padding: 0; animation: none; }
+  .card, tr { break-inside: avoid; }
+  thead { display: table-header-group; }
+  h2 { break-after: avoid; }
 }
 
 /* Community page (COMM): channel list beside the message thread; stacks on narrow screens. */
@@ -1872,4 +1881,54 @@ button.landing-preview-row { width: 100%; border: 0; font: inherit; text-align: 
 @media (max-width: 768px) {
   .vehicle-view-fields { grid-template-columns: 1fr; }
   .vehicle-view-photo { height: 220px; }
+}
+
+/* DMS-29 vehicle sheet: VehicleViewDialog portals it into <body> while the View pop-up is open.
+   Hidden on screen; when printing, it is the only child of <body> that shows. */
+.vehicle-print-sheet { display: none; }
+@media print {
+  body:has(> .vehicle-print-sheet) > *:not(.vehicle-print-sheet) { display: none !important; }
+  .vehicle-print-sheet { display: block; padding: 24px; color: #000; }
+  .vehicle-print-sheet h1 { font-size: 22px; margin: 0 0 16px; }
+  .vehicle-print-sheet table { width: 100%; border-collapse: collapse; }
+  .vehicle-print-sheet th, .vehicle-print-sheet td { text-align: left; padding: 8px; border-bottom: 1px solid #ccc; }
+  .vehicle-print-sheet th { width: 38%; }
+}
+
+/* SHOP-11: vehicle search box above the buyer-site dealership list. */
+.shop-search { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0 16px; }
+.shop-search .input { flex: 1 1 260px; max-width: 420px; }
+
+/* DMS-30 invoice: laid out like the client's invoice template (blue title, light-blue header rows).
+   It is a white sheet in every theme so the screen matches the printout. */
+.invoice { background: #fff; color: #1d1d1f; padding: 40px 48px; font-size: 14px; line-height: 1.5; }
+.invoice table { width: 100%; border-collapse: collapse; }
+.invoice th, .invoice td { padding: 4px 8px; vertical-align: top; font-weight: normal; }
+.invoice .num { text-align: right; }
+.invoice-company { display: flex; justify-content: space-between; gap: 24px; color: #6e6e73; }
+.invoice-company-name { font-size: 22px; font-weight: 700; color: #6e6e73; }
+.invoice-logo { max-width: 240px; max-height: 140px; object-fit: contain; }
+.invoice-title { color: #4a8bbf; font-size: 32px; font-weight: 400; margin: 24px 0 16px; }
+.invoice-label { font-weight: 700; color: #000; }
+.invoice-parties { display: flex; justify-content: space-between; gap: 24px; padding-bottom: 8px; border-bottom: 1px solid #8fafc8; margin-bottom: 48px; }
+.invoice-parties > div { color: #6e6e73; }
+.invoice-parties .invoice-label { color: #000; }
+.invoice .invoice-meta { width: auto; }
+.invoice-meta th { text-align: right; font-weight: 700; color: #000; padding: 0 6px 0 0; }
+.invoice-meta td { color: #6e6e73; padding: 0; }
+.invoice-lines thead th, .invoice-tax thead th { background: #dde8f1; color: #4a8bbf; text-align: left; padding: 6px 8px; }
+.invoice-lines thead th.num, .invoice-tax thead th { text-align: right; }
+.invoice-lines tbody td { color: #6e6e73; padding-top: 12px; padding-bottom: 12px; }
+.invoice-lines tbody strong { color: #000; }
+.invoice-lines { border-bottom: 1px dotted #8fafc8; margin-bottom: 8px; }
+.invoice .invoice-totals { width: 50%; margin-left: auto; }
+.invoice-totals th { text-align: left; color: #000; padding: 1px 8px; }
+.invoice-totals td { text-align: right; color: #6e6e73; padding: 1px 8px; }
+.invoice-balance td { font-size: 18px; }
+.invoice-tax-title { font-weight: 400; margin: 24px 0 4px 8px; }
+.invoice-tax td { text-align: right; color: #6e6e73; }
+.invoice-tax td:first-child { color: #000; }
+@media print {
+  .invoice { padding: 0; }
+  .invoice-lines thead th, .invoice-tax thead th { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }

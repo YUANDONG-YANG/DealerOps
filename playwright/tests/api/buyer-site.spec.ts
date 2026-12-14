@@ -1,10 +1,13 @@
 import type { APIRequestContext } from '@playwright/test';
 import { test, expect } from '../../support/fixtures';
-import { aiAvailable, expectStatus, publishAd, randomDigits, uniqueSuffix, type Api, type Vehicle } from '../../support/api';
+import {
+  aiAvailable, bindOwner, createDealership, expectStatus, publishAd, randomDigits, uniqueSuffix, type Api, type Vehicle,
+} from '../../support/api';
 import { env } from '../../support/env';
 
-// Anonymous buyer site (design/21 SHOP-01 to SHOP-05, contract §13): only in-stock vehicles with a
-// READY ad whose last check passed are public; inquiries become NEW leads.
+// Anonymous buyer site (design/21 SHOP-01 to SHOP-05 and SHOP-11, contract §13): only in-stock vehicles
+// with a READY ad whose last check passed are public, per dealership and in the cross-dealership vehicle
+// search; inquiries become NEW leads.
 
 test.describe.configure({ timeout: 120_000 });
 
@@ -12,7 +15,8 @@ type PublicVehicle = {
   vehicleId: number; modelYear: number; make: string; model: string; mileageKm?: number | null;
   exteriorColor?: string | null; fuelType?: string | null; title: string; body: string; hasPhoto: boolean;
 };
-type PublicInventory = { dealerId: number; legalName: string; contactPhone: string; vehicles: PublicVehicle[] };
+type PublicInventory = { dealerId: number; slug: string; legalName: string; contactPhone: string; vehicles: PublicVehicle[] };
+type VehicleMatch = { dealerId: number; slug: string; legalName: string; vehicle: PublicVehicle };
 
 const dealer = env.dealerA;
 
@@ -30,6 +34,13 @@ async function inventory(request: APIRequestContext, dealerId: number) {
   const res = await request.get(publicUrl(dealerId, 'inventory'));
   await expectStatus(res, 200);
   return (await res.json()) as PublicInventory;
+}
+
+/** The cross-dealership vehicle search (SHOP-11), called without a token. */
+async function searchVehicles(request: APIRequestContext, q: string) {
+  const res = await request.get(`${env.gatewayUrl}/api/v1/public/vehicles`, { params: { q } });
+  await expectStatus(res, 200);
+  return (await res.json()) as VehicleMatch[];
 }
 
 function inquiry(vehicleId: number, overrides: Record<string, unknown> = {}) {
@@ -87,6 +98,14 @@ test('SHOP-04: an invalid inquiry is rejected field by field', async ({ request,
   expect(res.status(), text).toBe(400);
   const errors = JSON.parse(text).fieldErrors ?? {};
   for (const key of ['contact.name', 'contact.email', 'contact.phone', 'message']) expect(errors[key], text).toBeTruthy();
+});
+
+test('SHOP-11 / SRC-01: the vehicle search is anonymous and a blank search returns nothing', async ({ request }) => {
+  for (const q of ['', '   ']) expect(await searchVehicles(request, q)).toEqual([]);
+  const res = await request.get(`${env.gatewayUrl}/api/v1/public/vehicles`);
+  await expectStatus(res, 200);
+  expect(await res.json()).toEqual([]);
+  expect(await searchVehicles(request, `no-such-model-${uniqueSuffix()}`)).toEqual([]);
 });
 
 test.describe('with the real AI', () => {
@@ -249,5 +268,52 @@ test.describe('with the real AI', () => {
     expect(partnerLeads.items[0].id).not.toBe(lead.id);
     expect(partnerLeads.items[0].customerId).not.toBe(lead.customerId);
     expect(await inquiryMessages(staffApi, partnerLeads.items[0].id)).toHaveLength(1);
+  });
+
+  test('SHOP-11 / SRC-02: the search finds listed vehicles of every dealership by every word of year, make and model', async ({
+    request, staffApi, rivalApi,
+  }) => {
+    test.skip(!(await aiAvailable(request)), 'AI service is not UP');
+    const model = `Corolla${uniqueSuffix()}`;
+    const mine = await staffApi.createVehicle({ make: 'Toyota', model, modelYear: 2021 });
+    await listVehicle(staffApi, mine);
+    const theirs = await rivalApi.createVehicle({ make: 'Toyota', model, modelYear: 2019 });
+    test.skip((await publishAd(rivalApi, theirs, env.dealerB)) === 502, 'AI provider unavailable during check');
+    // Not public: a draft ad only, and a listed vehicle that is then sold.
+    const draft = await staffApi.createVehicle({ make: 'Toyota', model, modelYear: 2021 });
+    await staffApi.saveListing(draft.id, { title: 'Draft only', body: 'Draft only', adKind: 'CASH', medium: 'ONLINE' });
+    const sold = await staffApi.createVehicle({ make: 'Toyota', model, modelYear: 2021 });
+    await listVehicle(staffApi, sold);
+    expect((await searchVehicles(request, model)).map((m) => m.vehicle.vehicleId)).toContain(sold.id);
+    await staffApi.sellVehicle(await staffApi.getVehicle(sold.id));
+
+    const mineInv = await inventory(request, await dealerIdOf(staffApi));
+    const theirsInv = await inventory(request, await dealerIdOf(rivalApi));
+    // Case-insensitive; the same added-on date falls back to the newest id first.
+    const found = await searchVehicles(request, `toyota ${model.toUpperCase()}`);
+    expect(found.map((m) => m.vehicle.vehicleId)).toEqual([theirs.id, mine.id]);
+    expect(found[0]).toMatchObject({ dealerId: theirsInv.dealerId, slug: theirsInv.slug, legalName: env.dealerB.legalName });
+    expect(found[1]).toMatchObject({ dealerId: mineInv.dealerId, slug: mineInv.slug, legalName: env.dealerA.legalName });
+    expect(found[1].vehicle).toMatchObject({ modelYear: 2021, make: 'Toyota', model, hasPhoto: false });
+    expect(JSON.stringify(found)).not.toContain(mine.vin);
+
+    // Every word must match: the year narrows it to one dealership; a word no vehicle has matches nothing.
+    expect((await searchVehicles(request, `2021 ${model}`)).map((m) => m.vehicle.vehicleId)).toEqual([mine.id]);
+    expect(await searchVehicles(request, `${model} Honda`)).toEqual([]);
+  });
+
+  test('SHOP-11 / SRC-03: a listed vehicle of an inactive dealership is not found', async ({ request, adminApi }) => {
+    test.skip(!(await aiAvailable(request)), 'AI service is not UP');
+    const dealer = await createDealership(adminApi, 'E2E Search Inactive');
+    const owner = await bindOwner(request, adminApi, dealer.id, 'e2e.search.inactive');
+    const current = await (await adminApi.get(`/api/v1/admin/dealers/${dealer.id}`)).json();
+    const model = `Corolla${uniqueSuffix()}`;
+    const v = await owner.api.createVehicle({ make: 'Toyota', model });
+    test.skip((await publishAd(owner.api, v, current)) === 502, 'AI provider unavailable during check');
+    expect((await searchVehicles(request, model)).map((m) => m.vehicle.vehicleId)).toEqual([v.id]);
+
+    // PATCH replaces the whole record, so the stored registration details are sent back unchanged.
+    await expectStatus(await adminApi.patch(`/api/v1/admin/dealers/${dealer.id}`, { ...current, active: false }), 200);
+    expect(await searchVehicles(request, model)).toEqual([]);
   });
 });

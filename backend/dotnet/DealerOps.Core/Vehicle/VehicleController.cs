@@ -60,9 +60,14 @@ public class VehicleController : ControllerBase
         return StatusCode(201, await _vehicleService.Create(body));
     }
 
-    /// <summary>Returns the dealership sales report, optionally with one period's totals (TODAY, WEEK, MONTH, YEAR).</summary>
+    /// <summary>
+    /// Returns the dealership sales report, optionally with one period's totals (TODAY, WEEK, MONTH, YEAR)
+    /// or a custom from..to range's totals (yyyy-MM-dd, both inclusive; DMS-27).
+    /// </summary>
     [HttpGet("report/sales")]
-    public SalesReport SalesReport([FromQuery] SalesPeriod? period = null) => _vehicleService.SalesReport(period);
+    public SalesReport SalesReport([FromQuery] SalesPeriod? period = null,
+        [FromQuery] DateOnly? from = null, [FromQuery] DateOnly? to = null)
+        => _vehicleService.SalesReport(period, from, to);
 
     /// <summary>The sales tax a sale adds, for the sell dialog's preview (DMS-24).</summary>
     [HttpGet("sales-tax")]

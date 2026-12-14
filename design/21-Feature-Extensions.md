@@ -518,3 +518,17 @@ Source: `requirements/iteration-3/CR-Owner-Level-CRM-DMS-Inventory-2026-12-09.md
 ### Data
 
 `customer.status VARCHAR(16) NULL`, `vehicle.sold_hst DECIMAL(12,2) NULL`, and `membership.shared_inventory_access BOOLEAN NOT NULL DEFAULT FALSE` are added by the idempotent startup patches. `vehicle_sale_return` (DMS-25) is created at Core startup like the other added tables: `id`, `dealer_id` (FK `dealer`), `vehicle_id` (FK `vehicle`), `reason` (24), `note` (500), `sold_on`, `sold_price`, `sold_hst`, `sold_by`, `buyer_customer_id`, `sold_to_name` (120), `returned_by`, `returned_at`, with the index `idx_vehicle_sale_return_vehicle (dealer_id, vehicle_id)`. Rows are only ever added and are tenant-filtered. The seed loader's `--reset` deletes them before `vehicle`.
+
+## 14. Buyer-site search, sales report range and printing, vehicle sheet and invoice (dealer feedback 2026-12-14)
+
+Source: `requirements/iteration-3/CR-Dealer-Level-Search-Reports-Print-Invoice-2026-12-14.md` (the five requests, the decisions in its §3) and the invoice template `requirements/iteration-3/INVOICE LAYOUT FOR DESIGNER.pdf`.
+
+### Requirements
+
+| ID | Requirement | Priority |
+|---|---|---|
+| SHOP-11 | **Search vehicles across dealerships.** `/shop` opens with a vehicle search box above the dealership list; **Open buyer site** on the dashboard opens `/shop`. A search shows the publicly listed vehicles of every active dealership whose year, make or model matches every word, each with the dealership that has it (linked to its page), from `GET /api/v1/public/vehicles?q=` (anonymous, at most 60, newest first). Without a search the dealership list shows as before | Must |
+| DMS-27 | **Sales report date range.** The Sales report's period select adds **Custom range** with **From** and **To** dates; `GET /api/v1/vehicles/report/sales?from=&to=` returns that range's totals and salespeople (`period` `CUSTOM`). Both dates are required together, inclusive, `from` ≤ `to`, and are not combined with `period` (**400** `VALIDATION`) | Must |
+| DMS-28 | **Print the sales report.** The Sales report page has **Print**; the printout shows the dealership name, the chosen period and the report, without the app navigation and controls | Must |
+| DMS-29 | **Print a vehicle sheet.** The DMS View pop-up has **Print** beside **Close**; it prints the dealership name, VIN, year, make, model, list price, stock number, mileage and fuel type, and nothing else | Must |
+| DMS-30 | **Invoice for each sold vehicle.** A sold vehicle's drawer links **Open printable invoice** (`/dms/{id}/invoice`), laid out as the client's template: company block with logo and GST/HST registration number (`/me` `dealerHstNumber`), Bill to (the linked buyer, or the typed buyer name), invoice number `INV-{yyyyMMdd}-{vehicleId}`, date and due date (the sold date), terms "Due on receipt", the vehicle line and the office fee line, subtotal, discount, HST, total, payment, balance due and a tax summary. The **Sell** pop-up records an optional **Office fee** and **Discount** (`vehicle.sold_office_fee`, `vehicle.sold_discount`); HST is on sold price + office fee − discount, and the total, the payment ledger, revenue and gross profit use that pre-tax amount. Payment and balance due show only to the Owner and Managers (PAY-05) | Must |

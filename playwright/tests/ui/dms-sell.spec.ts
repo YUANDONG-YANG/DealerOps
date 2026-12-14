@@ -192,7 +192,7 @@ test('UI-24 DMS-11 DMS-12 DMS-16: a sold vehicle opens read-only with sale facts
   // Sale facts and profit (DMS-16).
   await expect(field(drawer, 'Sold date')).toContainText(SOLD_ON);
   await expect(field(drawer, 'Sold price')).toContainText('$18,900.00');
-  await expect(field(drawer, 'Profit (sold price − purchase cost − repair cost)')).toContainText('$3,900.00');
+  await expect(field(drawer, 'Profit (sale before HST − purchase cost − repair cost)')).toContainText('$3,900.00');
   await expect(field(drawer, 'Status')).toContainText('Sold');
 });
 
@@ -352,4 +352,43 @@ test('CR-C2 / UI-23: the sell dialog shows "Not set" when the vehicle has no lis
   const dialog = sellDialog(page, v);
   await expect(field(dialog, 'List price')).toContainText('Not set');
   await expect(field(dialog, 'Work-order spend')).toContainText('$0.00');
+});
+
+test('DMS-30 / INV-01: the sell pop-up previews HST and the total on price + office fee − discount', async ({
+  staffPage: page, staffApi,
+}) => {
+  // Profit = 20,000 + 499.99 − 500 − 14,200 − 800 = 4,999.99.
+  const v = await staffApi.createVehicle({ purchaseCost: 14200, repairCost: 800 });
+  const row = await openDmsRow(page, v.vin);
+  await row.getByRole('button', { name: 'Sell', exact: true }).click();
+  const dialog = sellDialog(page, v);
+  await fillSale(dialog, SOLD_ON, '20000');
+  await expect(dialog.getByLabel('HST amount')).toHaveText('$2,600.00', LOAD);
+  await dialog.getByLabel('Office fee').fill('499.99');
+  await dialog.getByLabel('Discount').fill('500');
+  // 19,999.99 × 13% = 2,599.9987 → 2,600.00; total 22,599.99.
+  await expect(dialog.getByLabel('HST amount')).toHaveText('$2,600.00');
+  await expect(dialog.getByLabel('Total cost for customer')).toHaveText('$22,599.99');
+
+  // A discount above price + fee is refused before the request.
+  await dialog.getByLabel('Discount').fill('20500');
+  await expect(dialog.getByLabel('Total cost for customer')).toHaveCount(0);
+  await chooseOtherBuyer(dialog);
+  await dialog.getByRole('button', { name: 'Confirm sale' }).click();
+  await expect(dialog.getByText('Discount cannot be more than the sold price plus the office fee')).toBeVisible();
+
+  await dialog.getByLabel('Discount').fill('500');
+  const sold = page.waitForResponse((r) => isSellRequest(r.url(), r.request().method(), v.id));
+  await dialog.getByRole('button', { name: 'Confirm sale' }).click();
+  expect(await (await sold).json()).toMatchObject({
+    soldPrice: 20000, soldOfficeFee: 499.99, soldDiscount: 500, soldHst: 2600, soldTotal: 22599.99,
+  });
+
+  await row.getByRole('button', { name: 'Edit', exact: true }).click();
+  const drawer = page.getByRole('dialog', { name: 'Edit vehicle' });
+  await expect(field(drawer, 'Office fee')).toContainText('$499.99', LOAD);
+  await expect(field(drawer, 'Discount')).toContainText('$500.00');
+  await expect(field(drawer, 'Total paid by customer')).toContainText('$22,599.99');
+  await expect(field(drawer, 'Profit (sale before HST − purchase cost − repair cost)')).toContainText('$4,999.99');
+  await expect(drawer.getByRole('link', { name: 'Open printable invoice' })).toHaveAttribute('href', `/dms/${v.id}/invoice`);
 });

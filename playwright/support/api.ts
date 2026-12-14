@@ -333,11 +333,11 @@ export async function addMember(
   return { ...account, ...(await signIn(request, account)) };
 }
 
-/** The signed-in member's dealership id and tier. */
+/** The signed-in member's dealership id, name and tier. */
 export async function meOf(api: Api) {
   const res = await api.get('/api/v1/me');
   await expectStatus(res, 200);
-  return (await res.json()) as { dealerId: number | null; dealerRole: string | null };
+  return (await res.json()) as { dealerId: number | null; dealerLegalName: string | null; dealerRole: string | null };
 }
 
 export async function expectStatus(res: APIResponse, status: number) {

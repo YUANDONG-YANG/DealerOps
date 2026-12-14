@@ -3,9 +3,10 @@ import AppLayout from '../layouts/AppLayout';
 import PageState from '../components/PageState';
 import KpiCard from '../components/KpiCard';
 import { describeError } from '../api/errors';
-import { reportsApi, SALES_PERIODS, type SalesFunnelReport, type SalesPeriod, type SalesReport, type WorkshopSettlementReport } from '../api/reports';
+import { reportsApi, SALES_PERIODS, type PeriodSales, type SalesFunnelReport, type SalesPeriod, type SalesRange, type SalesReport, type WorkshopSettlementReport } from '../api/reports';
 import { stageLabel } from '../api/leads';
 import { cad } from '../format';
+import { useSessionStore } from '../store/session';
 
 // Won and lost are outcomes; the three open stages share one neutral pipeline colour.
 function stageTone(stage: string): string {
@@ -24,7 +25,12 @@ export default function SalesFunnelPage() {
   const [workshop, setWorkshop] = useState<WorkshopSettlementReport | null>(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
-  const [period, setPeriod] = useState<SalesPeriod>('MONTH');
+  // The select's choice; CUSTOM shows the From/To inputs, and the range loads on Apply (DMS-27).
+  const [period, setPeriod] = useState<PeriodSales['period']>('MONTH');
+  const [query, setQuery] = useState<SalesPeriod | SalesRange>('MONTH');
+  const [draft, setDraft] = useState<SalesRange>({ from: '', to: '' });
+  const [rangeError, setRangeError] = useState('');
+  const dealerName = useSessionStore((s) => s.dealerLegalName);
 
   useEffect(() => {
     Promise.all([reportsApi.salesFunnel(), reportsApi.workshop()])
@@ -34,32 +40,65 @@ export default function SalesFunnelPage() {
   }, []);
 
   // The sales section reloads on its own when the period changes; the rest of the page stays.
+  // A rejected custom range shows its message beside the inputs and keeps the last report.
   useEffect(() => {
-    reportsApi.sales(period)
-      .then((s) => setSales(s.data))
-      .catch((reason) => setError(describeError(reason, 'load sales report')));
-  }, [period]);
+    reportsApi.sales(query)
+      .then((s) => { setSales(s.data); setRangeError(''); })
+      .catch((reason) => typeof query === 'string'
+        ? setError(describeError(reason, 'load sales report'))
+        : setRangeError(describeError(reason, 'load the sales for this range')));
+  }, [query]);
 
-  const periodLabel = SALES_PERIODS.find((p) => p.value === period)?.label ?? '';
+  function choosePeriod(value: PeriodSales['period']) {
+    setPeriod(value);
+    if (value !== 'CUSTOM') setQuery(value);
+    else if (!draft.from && !draft.to && sales?.period) setDraft({ from: sales.period.from, to: sales.period.to });
+  }
+
+  const shown = sales?.period;
+  const periodLabel = shown?.period === 'CUSTOM' ? 'Custom range' : SALES_PERIODS.find((p) => p.value === shown?.period)?.label ?? '';
 
   const peak = Math.max(1, ...(funnel?.stages.map((s) => s.count) ?? [0]));
 
   return (
     <AppLayout>
       <div className="page">
+        {/* DMS-28: the printout names the dealership and the chosen period above the report. */}
+        {sales && (
+          <div className="print-only" style={{ marginBottom: 16 }}>
+            <strong style={{ fontSize: 18 }}>{dealerName || 'Dealership'}</strong>
+            <div>Period: {periodLabel}{sales.period && ` (${sales.period.from} to ${sales.period.to})`}</div>
+          </div>
+        )}
         <div className="page-header">
-          <div><h1>Sales report</h1><span className="muted">Vehicle sales and the lead pipeline for this dealership</span></div>
+          <div><h1>Sales report</h1><span className="muted no-print">Vehicle sales and the lead pipeline for this dealership</span></div>
+          <button className="btn btn-primary no-print" onClick={() => window.print()} disabled={!sales || !funnel || !workshop}>Print</button>
         </div>
         <PageState loading={loading || (!sales && !error)} error={error} loadingText="Loading sales report…">
           {sales && funnel && workshop && (
             <>
               <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-                <h2 style={{ marginRight: 'auto' }}>Sales for {periodLabel.toLowerCase()}</h2>
-                <select className="select" aria-label="Sales period" value={period}
-                  onChange={(e) => setPeriod(e.target.value as SalesPeriod)}>
+                <h2 style={{ marginRight: 'auto' }}>
+                  {shown?.period === 'CUSTOM' ? `Sales from ${shown.from} to ${shown.to}` : `Sales for ${periodLabel.toLowerCase()}`}
+                </h2>
+                <select className="select no-print" aria-label="Sales period" value={period}
+                  onChange={(e) => choosePeriod(e.target.value as PeriodSales['period'])}>
                   {SALES_PERIODS.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
+                  <option value="CUSTOM">Custom range</option>
                 </select>
+                {period === 'CUSTOM' && (
+                  <>
+                    <label className="no-print" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>From
+                      <input className="input" type="date" lang="en" value={draft.from} onChange={(e) => setDraft({ ...draft, from: e.target.value })} />
+                    </label>
+                    <label className="no-print" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>To
+                      <input className="input" type="date" lang="en" value={draft.to} onChange={(e) => setDraft({ ...draft, to: e.target.value })} />
+                    </label>
+                    <button className="btn no-print" onClick={() => setQuery({ ...draft })} disabled={!draft.from && !draft.to}>Apply</button>
+                  </>
+                )}
               </div>
+              {period === 'CUSTOM' && rangeError && <div className="alert alert-error no-print" role="alert">{rangeError}</div>}
               {sales.period && (
                 <>
                   <div style={{ display: 'flex', gap: 16, marginBottom: 20, flexWrap: 'wrap' }}>

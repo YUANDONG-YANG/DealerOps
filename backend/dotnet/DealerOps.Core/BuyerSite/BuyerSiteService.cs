@@ -24,6 +24,9 @@ public class BuyerSiteService
     /// <summary>Recorded as the author of rows the buyer site writes, so staff can tell them apart.</summary>
     public const string Actor = "buyer-site";
 
+    /// <summary>The most vehicles one cross-dealership search returns (SHOP-11).</summary>
+    public const int SearchLimit = 60;
+
     private readonly AppDbContext _db;
     private readonly IAuditService _audit;
     private readonly NotificationService _notifications;
@@ -53,15 +56,45 @@ public class BuyerSiteService
         var dealer = LoadDealer(dealerId);
         var vehicles = PublicVehicles(dealerId)
             .OrderByDescending(x => x.Vehicle.AddedOn).ThenByDescending(x => x.Vehicle.Id)
-            .Select(x => new PublicVehicle(
-                x.Vehicle.Id, x.Vehicle.ModelYear, x.Vehicle.Make, x.Vehicle.Model,
-                x.Vehicle.BodyType, x.Vehicle.ConditionCode, x.Vehicle.MileageKm,
-                x.Vehicle.ExteriorColor, x.Vehicle.FuelType, x.Listing.Title, x.Listing.Body,
-                _db.VehiclePhotos.IgnoreQueryFilters()
-                    .Any(p => p.VehicleId == x.Vehicle.Id && p.DealerId == dealerId && p.DeletedAt == null)))
+            .AsEnumerable()
+            .Select(ToPublicVehicle)
             .ToList();
         return new PublicInventory(dealer.Id, slugs[dealer.Id], dealer.LegalName, dealer.ContactPhone,
             dealer.ContactEmail, dealer.ContactAddress, vehicles);
+    }
+
+    /// <summary>
+    /// Publicly listed vehicles of every active dealership whose "{year} {make} {model}" contains
+    /// every whitespace-separated word of <paramref name="q"/>, case-insensitive (SHOP-11), newest
+    /// first, at most <see cref="SearchLimit"/>. A blank search matches nothing.
+    /// </summary>
+    public List<PublicVehicleMatch> Search(string? q)
+    {
+        var words = (q ?? "").ToLowerInvariant().Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        if (words.Length == 0)
+        {
+            _logger.LogDebug("Buyer-site vehicle search skipped: blank query");
+            return [];
+        }
+
+        var slugs = ActiveDealerSlugs();
+        var activeIds = slugs.Keys.ToList();
+        var rows = PublicVehicles().Where(x => activeIds.Contains(x.Vehicle.DealerId!.Value));
+        foreach (var word in words)
+            rows = rows.Where(x => (x.Vehicle.ModelYear.ToString() + " " + x.Vehicle.Make + " " + x.Vehicle.Model)
+                .ToLower().Contains(word));
+        var matches = (from x in rows
+                       join d in _db.Dealers on x.Vehicle.DealerId equals d.Id
+                       orderby x.Vehicle.AddedOn descending, x.Vehicle.Id descending
+                       select new { Row = x, DealerId = d.Id, d.LegalName })
+            .Take(SearchLimit)
+            .AsEnumerable()
+            .Select(m => new PublicVehicleMatch(m.DealerId, slugs[m.DealerId], m.LegalName,
+                ToPublicVehicle(m.Row)))
+            .ToList();
+        _logger.LogDebug("Buyer-site vehicle search q={Query} words={WordCount} results={ResultCount}",
+            q, words.Length, matches.Count);
+        return matches;
     }
 
     /// <summary>
@@ -226,21 +259,40 @@ public class BuyerSiteService
     {
         public VehicleEntity Vehicle { get; init; } = null!;
         public ListingEntity Listing { get; init; } = null!;
+        public bool HasPhoto { get; init; }
     }
 
-    /// <summary>The dealership's publicly listed vehicles with their ads (the AD-13 export rule).</summary>
-    private IQueryable<PublicRow> PublicVehicles(long dealerId) =>
+    /// <summary>
+    /// Publicly listed vehicles of every dealership with their ads (the AD-13 export rule). The
+    /// caller narrows it to one dealership or to the active ones.
+    /// </summary>
+    private IQueryable<PublicRow> PublicVehicles() =>
         from l in _db.Listings.IgnoreQueryFilters()
         join c in _db.ComplianceChecks.IgnoreQueryFilters() on l.LastCheckId equals c.Id
         join v in _db.Vehicles.IgnoreQueryFilters() on l.VehicleId equals v.Id
-        where l.DealerId == dealerId && c.DealerId == dealerId && v.DealerId == dealerId
+        where l.DealerId == v.DealerId && c.DealerId == v.DealerId
               && l.Status == ListingStatus.Ready
               && c.ListingId == l.Id
               && c.ContentVersion == l.ContentVersion
               && c.Recommendation == Recommendation.Passed
               && v.Status == VehicleStatus.InStock
               && v.DeletedAt == null
-        select new PublicRow { Vehicle = v, Listing = l };
+        select new PublicRow
+        {
+            Vehicle = v,
+            Listing = l,
+            HasPhoto = _db.VehiclePhotos.IgnoreQueryFilters()
+                .Any(p => p.VehicleId == v.Id && p.DealerId == v.DealerId && p.DeletedAt == null)
+        };
+
+    /// <summary>The dealership's publicly listed vehicles with their ads.</summary>
+    private IQueryable<PublicRow> PublicVehicles(long dealerId) =>
+        PublicVehicles().Where(x => x.Vehicle.DealerId == dealerId);
+
+    private static PublicVehicle ToPublicVehicle(PublicRow x) => new(
+        x.Vehicle.Id, x.Vehicle.ModelYear, x.Vehicle.Make, x.Vehicle.Model,
+        x.Vehicle.BodyType, x.Vehicle.ConditionCode, x.Vehicle.MileageKm,
+        x.Vehicle.ExteriorColor, x.Vehicle.FuelType, x.Listing.Title, x.Listing.Body, x.HasPhoto);
 
     /// <summary>
     /// The publicly listed vehicle with the ad that passed its check, or null when the buyer site

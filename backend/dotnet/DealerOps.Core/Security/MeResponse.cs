@@ -11,6 +11,8 @@ public record MeResponse(
     string? DealerContactEmail,
     string? DealerContactAddress,
     string? DealerLogoDataUrl,
+    // GST/HST registration number printed on the invoice (DMS-30).
+    string? DealerHstNumber,
     // Caller's own contact + how they got into the system. SignInMethod is "google" when the
     // account was provisioned without a password hash and "password" otherwise; the frontend
     // uses it on the profile page to tell the user which sign-in to keep working.

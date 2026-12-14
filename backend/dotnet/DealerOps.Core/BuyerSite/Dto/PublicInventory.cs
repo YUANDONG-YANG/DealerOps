@@ -32,3 +32,11 @@ public record PublicVehicle(
     string Title,
     string Body,
     bool HasPhoto);
+
+/// <summary>A publicly listed vehicle found by the cross-dealership search (SHOP-11), with the dealership that has it.</summary>
+/// <param name="Slug">The dealership's buyer-site URL name (<c>/shop/{slug}</c>).</param>
+public record PublicVehicleMatch(
+    long DealerId,
+    string Slug,
+    string LegalName,
+    PublicVehicle Vehicle);

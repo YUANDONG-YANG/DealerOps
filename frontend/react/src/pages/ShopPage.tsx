@@ -4,7 +4,7 @@ import BrandMark from '../components/BrandMark';
 import FormDrawer from '../components/FormDrawer';
 import PageState from '../components/PageState';
 import { listPublicDealers, type PublicDealer } from '../api/publicDealers';
-import { buyerSiteApi, type PublicInventory, type PublicVehicle } from '../api/buyerSite';
+import { buyerSiteApi, type PublicInventory, type PublicVehicle, type PublicVehicleMatch } from '../api/buyerSite';
 import { fieldErrorsOf } from '../api/http';
 import { describeError } from '../api/errors';
 import { enumLabel, km } from '../format';
@@ -84,8 +84,13 @@ function vehicleName(v: PublicVehicle): string {
   return `${v.modelYear} ${v.make} ${v.model}`;
 }
 
-/** One listed vehicle; the dealership page links each card to its own page (`detailsTo`). */
-function VehicleCard({ vehicle: v, detailsTo, onAsk }: { vehicle: PublicVehicle; detailsTo?: string; onAsk: () => void }) {
+/**
+ * One listed vehicle; the dealership page links each card to its own page (`detailsTo`). Search
+ * results name the dealership that has it (`dealer`) and leave asking to the vehicle page.
+ */
+function VehicleCard({ vehicle: v, detailsTo, dealer, onAsk }: {
+  vehicle: PublicVehicle; detailsTo?: string; dealer?: { slug: string; legalName: string }; onAsk?: () => void;
+}) {
   return (
     <article className="card landing-card shop-card" aria-label={vehicleName(v)}>
       {v.photoUrl && <img src={v.photoUrl} alt={vehicleName(v)} loading="lazy"
@@ -93,9 +98,10 @@ function VehicleCard({ vehicle: v, detailsTo, onAsk }: { vehicle: PublicVehicle;
       <h3><AdText text={v.title} vehicle={v} /></h3>
       <div className="muted">{vehicleName(v)}</div>
       <div className="muted" style={{ fontSize: 13 }}>{vehicleFacts(v)}</div>
+      {dealer && <Link to={`/shop/${encodeURIComponent(dealer.slug)}`}>{dealer.legalName}</Link>}
       <p style={{ whiteSpace: 'pre-line' }}><AdText text={v.body} vehicle={v} /></p>
       {detailsTo && <Link to={detailsTo} className="btn">View details</Link>}
-      <button className="btn btn-primary" onClick={onAsk}>Ask about this vehicle</button>
+      {onAsk && <button className="btn btn-primary" onClick={onAsk}>Ask about this vehicle</button>}
     </article>
   );
 }
@@ -129,6 +135,11 @@ function DealerDirectory() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [query, setQuery] = useState('');
+  const [vehicleQuery, setVehicleQuery] = useState('');
+  const [searched, setSearched] = useState('');
+  const [matches, setMatches] = useState<PublicVehicleMatch[]>([]);
+  const [searching, setSearching] = useState(false);
+  const [searchError, setSearchError] = useState('');
 
   useEffect(() => {
     listPublicDealers()
@@ -143,34 +154,77 @@ function DealerDirectory() {
     ? dealers.filter(d => `${d.legalName} ${d.contactAddress}`.toLowerCase().includes(term))
     : dealers;
 
+  // SHOP-11: a vehicle search across every dealership replaces the dealership list until cleared.
+  async function searchVehicles(e: FormEvent) {
+    e.preventDefault();
+    const q = vehicleQuery.trim();
+    setSearched(q);
+    if (!q) return;
+    setSearching(true);
+    setSearchError('');
+    try {
+      setMatches(await buyerSiteApi.search(q));
+    } catch (err) {
+      setSearchError(describeError(err, 'search vehicles'));
+    } finally {
+      setSearching(false);
+    }
+  }
+
+  function clearSearch() {
+    setVehicleQuery('');
+    setSearched('');
+    setMatches([]);
+  }
+
   return (
     <section className="landing-section">
       <h1>Shop vehicles</h1>
-      <p className="muted">Choose a dealership to see the vehicles it has listed.</p>
-      <input type="search" className="input" aria-label="Search dealerships" placeholder="Search by dealership name or city"
-        value={query} onChange={e => setQuery(e.target.value)} style={{ maxWidth: 360, margin: '8px 0 16px' }} />
-      <PageState loading={loading} error={error} empty={!loading && !error && !shown.length}
-        emptyText={dealers.length ? 'No dealerships match your search.' : 'No dealerships are listed yet.'}
-        loadingText="Loading dealerships…">
-        <div className="landing-grid">
-          {shown.map(d => (
-            <Link key={d.id} to={`/shop/${d.slug}`} className="card landing-card dealer-card" style={{ textDecoration: 'none' }}>
-              {d.logoUrl && <div className="dealer-card-logo" role="img" aria-label={`${d.legalName} logo`}
-                style={{ backgroundImage: `url("${d.logoUrl}")` }} />}
-              <h3>{d.legalName}</h3>
-              <div className="muted" style={{ fontSize: 13 }}>
-                {d.contactAddress && <div>{d.contactAddress}</div>}
-                {d.contactPhone && <div>{d.contactPhone}</div>}
-                {d.contactEmail && <div>{d.contactEmail}</div>}
-              </div>
-              <div className="dealer-card-stats">
-                <div><strong>{d.inStockCount.toLocaleString('en-CA')}</strong><span>In stock</span></div>
-                <div><strong>{d.soldCount.toLocaleString('en-CA')}</strong><span>Sold</span></div>
-              </div>
-            </Link>
-          ))}
-        </div>
-      </PageState>
+      <p className="muted">Search for a vehicle, or choose a dealership to see the vehicles it has listed.</p>
+      <form className="shop-search" role="search" onSubmit={searchVehicles}>
+        <input type="search" className="input" aria-label="Search vehicles" placeholder="Search vehicles, e.g. Toyota Corolla"
+          value={vehicleQuery} onChange={e => setVehicleQuery(e.target.value)} />
+        <button type="submit" className="btn btn-primary">Search</button>
+        {searched && <button type="button" className="btn" onClick={clearSearch}>Clear search</button>}
+      </form>
+      {searched ? (
+        <PageState loading={searching} error={searchError} empty={!searching && !searchError && !matches.length}
+          emptyText="No vehicles match your search." loadingText="Searching vehicles…">
+          <div className="landing-grid">
+            {matches.map(m => (
+              <VehicleCard key={`${m.dealerId}-${m.vehicle.vehicleId}`} vehicle={m.vehicle} dealer={m}
+                detailsTo={`/shop/${encodeURIComponent(m.slug)}/vehicles/${m.vehicle.vehicleId}`} />
+            ))}
+          </div>
+        </PageState>
+      ) : (
+        <>
+          <input type="search" className="input" aria-label="Search dealerships" placeholder="Search by dealership name or city"
+            value={query} onChange={e => setQuery(e.target.value)} style={{ maxWidth: 360, margin: '8px 0 16px' }} />
+          <PageState loading={loading} error={error} empty={!loading && !error && !shown.length}
+            emptyText={dealers.length ? 'No dealerships match your search.' : 'No dealerships are listed yet.'}
+            loadingText="Loading dealerships…">
+            <div className="landing-grid">
+              {shown.map(d => (
+                <Link key={d.id} to={`/shop/${d.slug}`} className="card landing-card dealer-card" style={{ textDecoration: 'none' }}>
+                  {d.logoUrl && <div className="dealer-card-logo" role="img" aria-label={`${d.legalName} logo`}
+                    style={{ backgroundImage: `url("${d.logoUrl}")` }} />}
+                  <h3>{d.legalName}</h3>
+                  <div className="muted" style={{ fontSize: 13 }}>
+                    {d.contactAddress && <div>{d.contactAddress}</div>}
+                    {d.contactPhone && <div>{d.contactPhone}</div>}
+                    {d.contactEmail && <div>{d.contactEmail}</div>}
+                  </div>
+                  <div className="dealer-card-stats">
+                    <div><strong>{d.inStockCount.toLocaleString('en-CA')}</strong><span>In stock</span></div>
+                    <div><strong>{d.soldCount.toLocaleString('en-CA')}</strong><span>Sold</span></div>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          </PageState>
+        </>
+      )}
     </section>
   );
 }

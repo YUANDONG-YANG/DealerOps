@@ -5,6 +5,8 @@ export type Profile = {
   dealerId: number | null; dealerLegalName: string | null;
   dealerContactPhone: string | null; dealerContactEmail: string | null;
   dealerContactAddress: string | null; dealerLogoDataUrl: string | null;
+  /** GST/HST registration number printed on the invoice (DMS-30). */
+  dealerHstNumber: string | null;
   email: string | null; phone: string | null;
   /** "google" when the account was provisioned without a password, "password" otherwise. */
   signInMethod: 'google' | 'password';

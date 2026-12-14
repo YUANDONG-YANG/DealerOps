@@ -352,6 +352,8 @@ using (var scope = app.Services.CreateScope())
         "ALTER TABLE vehicle ADD COLUMN acquired_from_name VARCHAR(120) NULL",
         "ALTER TABLE vehicle ADD COLUMN acquired_from_address VARCHAR(255) NULL",
         "ALTER TABLE vehicle ADD COLUMN sold_hst DECIMAL(12,2) NULL",
+        "ALTER TABLE vehicle ADD COLUMN sold_office_fee DECIMAL(12,2) NULL",
+        "ALTER TABLE vehicle ADD COLUMN sold_discount DECIMAL(12,2) NULL",
         "ALTER TABLE customer ADD COLUMN status VARCHAR(16) NULL",
         "ALTER TABLE membership ADD COLUMN shared_inventory_access BOOLEAN NOT NULL DEFAULT FALSE",
         "ALTER TABLE customer ADD COLUMN deleted_at DATETIME(6) NULL",

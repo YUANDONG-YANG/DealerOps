@@ -3,7 +3,7 @@ namespace DealerOps.Core.Payment.Dto;
 /// <summary>Payments received for one sold vehicle. Balance due is the sale total minus paid total.</summary>
 /// <param name="SoldPrice">The vehicle's sold price before HST; null while the vehicle is not sold.</param>
 /// <param name="SoldHst">HST on the sold price (DMS-24); null for a sale recorded before HST was tracked.</param>
-/// <param name="SoldTotal">What the buyer pays: sold price plus HST; null while the vehicle is not sold.</param>
+/// <param name="SoldTotal">What the buyer pays: sold price plus office fee minus discount (DMS-30), plus HST; null while the vehicle is not sold.</param>
 /// <param name="PaidTotal">Sum of all recorded payments.</param>
 /// <param name="BalanceDue">Sale total minus paid total; null while the vehicle is not sold.</param>
 /// <param name="Items">The payments, newest paid date first (then newest id).</param>

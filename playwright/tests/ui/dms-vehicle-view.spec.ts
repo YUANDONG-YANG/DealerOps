@@ -160,3 +160,87 @@ test('DMS-22 / INV-04: View on another dealership\'s vehicle shows the restricte
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
 });
+
+// DMS-29: Print in the View pop-up prints a one-page vehicle sheet
+// (requirements/iteration-3/CR-Dealer-Level-Search-Reports-Print-Invoice-2026-12-14.md).
+
+/** The printed value of the sheet row whose label is exactly `label`. */
+function sheetValue(sheet: Locator, label: string) {
+  return sheet.locator('tr')
+    .filter({ has: sheet.page().locator('th', { hasText: new RegExp(`^${label}$`) }) })
+    .locator('td');
+}
+
+/** Switches to print media and checks the sheet is the only thing shown, with its nine lines. */
+async function expectPrintedSheet(page: Page, dialog: Locator, dealerName: string, values: Record<string, string>) {
+  const sheet = page.locator('.vehicle-print-sheet');
+  await expect(sheet).toHaveCount(1);
+  await expect(sheet).toBeHidden();
+  await page.emulateMedia({ media: 'print' });
+  await expect(sheet).toBeVisible();
+  await expect(dialog).toBeHidden();
+  await expect(page.locator('#root')).toBeHidden();
+  await expect(sheet.locator('h1')).toHaveText(dealerName);
+  expect(await sheet.locator('th').allInnerTexts())
+    .toEqual(['VIN', 'Year', 'Make', 'Model', 'List price', 'Stock number', 'Mileage', 'Fuel type']);
+  for (const [label, value] of Object.entries(values)) {
+    await expect(sheetValue(sheet, label)).toHaveText(value);
+  }
+  await page.emulateMedia({ media: 'screen' });
+  await expect(dialog).toBeVisible();
+  return sheet;
+}
+
+test('DMS-29 / VIEW-PRINT-01: Print beside Close prints the own dealership and the vehicle\'s eight listing fields', async ({
+  staffPage: page, staffApi,
+}) => {
+  const id = uniqueSuffix();
+  const stockNumber = `P${id}`.slice(0, 20);
+  const v = await staffApi.createVehicle({
+    model: `Print${id}`, modelYear: 2021, mileageKm: 42100, stockNumber, listPrice: 21995.5, fuelType: 'PLUGIN_HYBRID',
+    purchaseCost: 15432, acquiredFromName: `Seller ${id}`,
+  });
+  // Counts window.print() calls instead of opening the browser's print dialog.
+  await page.addInitScript(() => {
+    const w = window as unknown as { printCalls: number };
+    w.printCalls = 0;
+    window.print = () => { w.printCalls += 1; };
+  });
+  const dialog = await openOwn(page, v);
+  await expect(dialog.locator('.dialog-footer').getByRole('button')).toHaveText(['Print', 'Close']);
+
+  await dialog.getByRole('button', { name: 'Print', exact: true }).click();
+  await expect.poll(() => page.evaluate(() => (window as unknown as { printCalls: number }).printCalls)).toBe(1);
+
+  const sheet = await expectPrintedSheet(page, dialog, env.dealerName, {
+    VIN: v.vin, Year: '2021', Make: v.make, Model: v.model, 'List price': '$21,995.50',
+    'Stock number': stockNumber, Mileage: '42,100 km', 'Fuel type': 'Plug-in hybrid',
+  });
+  // Nothing else from the pop-up is printed.
+  for (const other of ['15,432', `Seller ${id}`, 'Auction', 'Status']) {
+    await expect(sheet).not.toContainText(other);
+  }
+
+  await dialog.getByRole('button', { name: 'Close' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(sheet).toHaveCount(0);
+});
+
+test('DMS-29 / VIEW-PRINT-02: missing listing fields print "Not recorded"', async ({ staffPage: page, staffApi }) => {
+  const v = await staffApi.createVehicle({ model: `Print${uniqueSuffix()}` });
+  const dialog = await openOwn(page, v);
+  await expectPrintedSheet(page, dialog, env.dealerName, {
+    VIN: v.vin, Year: String(v.modelYear), 'List price': 'Not recorded', 'Stock number': 'Not recorded',
+    Mileage: 'Not recorded', 'Fuel type': 'Not recorded',
+  });
+});
+
+test('DMS-29 / VIEW-PRINT-03: printing another dealership\'s vehicle prints that dealership\'s name', async ({
+  staffPage: page, rivalApi,
+}) => {
+  const v = await rivalApi.createVehicle({ model: `RivalPrint${uniqueSuffix()}`, listPrice: 18500, fuelType: 'DIESEL' });
+  const dialog = await openShared(page, v);
+  await expectPrintedSheet(page, dialog, env.dealerB.legalName, {
+    VIN: v.vin, Make: v.make, Model: v.model, 'List price': '$18,500.00', 'Fuel type': 'Diesel',
+  });
+});

@@ -45,6 +45,11 @@ export function hstOn(price: number, rate: number): number {
   return Math.round(price * rate * 100 + Number.EPSILON) / 100;
 }
 
+/** An optional money input: empty is none, anything else is sent as a number for the server to validate. */
+function optionalAmount(value: unknown): number | null {
+  return value === '' || value == null ? null : Number(value);
+}
+
 /** Inventory for the signed-in dealership. An omitted body type lets the server default a new vehicle to OTHER. */
 export const vehiclesApi = {
   list(p: Record<string, unknown> = {}) {
@@ -77,7 +82,11 @@ export const vehiclesApi = {
   /** Records the sale, links the CRM buyer and closes the vehicle's open leads in one call; the response carries soldBy and soldToName. */
   sell: (
     id: number,
-    b: { soldOn: string; soldPrice: unknown; version: number; buyerCustomerId?: number | null; buyerName?: string | null },
+    b: {
+      soldOn: string; soldPrice: unknown; version: number; buyerCustomerId?: number | null; buyerName?: string | null;
+      /** Optional office fee and discount (DMS-30); empty means none. */
+      officeFee?: unknown; discount?: unknown;
+    },
   ) =>
     http.post(`/api/v1/vehicles/${id}/sell`, {
       soldOn: b.soldOn,
@@ -85,6 +94,8 @@ export const vehiclesApi = {
       version: b.version,
       buyerCustomerId: b.buyerCustomerId ?? null,
       buyerName: b.buyerName ?? null,
+      officeFee: optionalAmount(b.officeFee),
+      discount: optionalAmount(b.discount),
     }),
   /** The HST a sale adds (DMS-24), for the sell dialog's preview; the server computes the stored amount. */
   salesTax: () => http.get<{ name: string; rate: number }>('/api/v1/vehicles/sales-tax'),

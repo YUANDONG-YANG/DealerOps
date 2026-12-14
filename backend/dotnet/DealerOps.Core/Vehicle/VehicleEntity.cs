@@ -97,6 +97,25 @@ public class VehicleEntity : ITenantOwned
     [Column("sold_hst", TypeName = "decimal(12,2)")]
     public decimal? SoldHst { get; set; }
 
+    /// <summary>Office fee charged with the sale (DMS-30); null when none (older sales too).</summary>
+    [Column("sold_office_fee", TypeName = "decimal(12,2)")]
+    public decimal? SoldOfficeFee { get; set; }
+
+    /// <summary>Discount given on the sale (DMS-30); null when none (older sales too).</summary>
+    [Column("sold_discount", TypeName = "decimal(12,2)")]
+    public decimal? SoldDiscount { get; set; }
+
+    /// <summary>
+    /// The taxable sale amount (DMS-30): sold price plus office fee minus discount. HST, the
+    /// invoice total, the payment ledger, revenue and gross profit all use it.
+    /// </summary>
+    public static decimal SaleNet(decimal soldPrice, decimal? officeFee, decimal? discount) =>
+        soldPrice + (officeFee ?? 0) - (discount ?? 0);
+
+    /// <summary>What the buyer owes in all: the taxable amount plus HST; null while unsold.</summary>
+    [NotMapped]
+    public decimal? SoldTotal => SoldPrice is { } price ? SaleNet(price, SoldOfficeFee, SoldDiscount) + (SoldHst ?? 0) : null;
+
     /// <summary>Username of the member who recorded the sale.</summary>
     [Column("sold_by")]
     [MaxLength(64)]
