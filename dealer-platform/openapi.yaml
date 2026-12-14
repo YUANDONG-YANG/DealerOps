@@ -1737,8 +1737,10 @@ paths:
         `buyerName` for "Other"; neither → **400** `VALIDATION`. A vehicle linked to another customer →
         **409** `VEHICLE_ALREADY_LINKED`. The server sets `soldBy` and closes the vehicle's open leads:
         the buyer's become `WON`, others `LOST` with reason "Vehicle sold".
-        DMS-24: the server stores `soldHst` = `soldPrice` × the configured HST rate (`GET /vehicles/sales-tax`),
-        rounded to the cent half away from zero. A buyer CRM customer's `status` becomes `PURCHASED` (CRM-19).
+        DMS-24: the server stores `soldHst` = (`soldPrice` + `officeFee` − `discount`) × the configured HST rate
+        (`GET /vehicles/sales-tax`), rounded to the cent half away from zero; without an office fee or
+        discount that is `soldPrice` × the rate (DMS-30). A discount above `soldPrice` + `officeFee` →
+        **400** `VALIDATION` on `discount`. A buyer CRM customer's `status` becomes `PURCHASED` (CRM-19).
       parameters:
         - $ref: "#/components/parameters/VehicleId"
       requestBody:
@@ -4335,6 +4337,10 @@ components:
           type: string
           nullable: true
           description: The bound dealership's logo as an image data URL (shown in the app header); null when no logo is set
+        dealerHstNumber:
+          type: string
+          nullable: true
+          description: The bound dealership's GST/HST registration number, printed on the invoice (DMS-30); null for Admin, unbound staff or when not recorded
         email:
           type: string
           nullable: true
@@ -4813,11 +4819,19 @@ components:
         soldHst:
           type: number
           nullable: true
-          description: HST on the sold price (DMS-24); null while in stock and for a sale recorded before HST was tracked
+          description: HST on soldPrice + soldOfficeFee − soldDiscount (DMS-24, DMS-30); null while in stock and for a sale recorded before HST was tracked
+        soldOfficeFee:
+          type: number
+          nullable: true
+          description: Office fee charged on the sale (DMS-30); null while in stock or when none
+        soldDiscount:
+          type: number
+          nullable: true
+          description: Discount given on the sale (DMS-30); null while in stock or when none
         soldTotal:
           type: number
           nullable: true
-          description: What the buyer pays, soldPrice + soldHst (DMS-24); null while in stock
+          description: What the buyer pays, soldPrice + soldOfficeFee − soldDiscount + soldHst (DMS-24, DMS-30); null while in stock
         soldBy:
           type: string
           nullable: true
@@ -5043,7 +5057,7 @@ components:
       properties:
         soldPrice: { type: number, nullable: true, description: "Sold price before HST" }
         soldHst: { type: number, nullable: true, description: "HST on the sale (DMS-24); null for a sale recorded before HST was tracked" }
-        soldTotal: { type: number, nullable: true, description: "soldPrice + soldHst; null while in stock" }
+        soldTotal: { type: number, nullable: true, description: "soldPrice + office fee − discount + soldHst (DMS-30); null while in stock" }
         paidTotal: { type: number }
         balanceDue: { type: number, nullable: true, description: "soldTotal − paidTotal; null while in stock" }
         items:
@@ -5279,6 +5293,16 @@ components:
           maxLength: 120
           nullable: true
           description: Typed buyer name when the buyer is "Other"; stored as `soldToName`
+        officeFee:
+          type: number
+          minimum: 0
+          nullable: true
+          description: Optional office fee in cents precision (DMS-30); 0 or omitted is stored as none
+        discount:
+          type: number
+          minimum: 0
+          nullable: true
+          description: Optional discount in cents precision (DMS-30), at most soldPrice + officeFee; 0 or omitted is stored as none
 
     PageVehicle:
       allOf:

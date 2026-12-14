@@ -41,6 +41,8 @@ Shared results include descriptive fields, VIN, list price, sold date/status, co
 
 DMS-24: selling records HST at the configured rate (13% by default) on the sold price; the sell pop-up, drawer, View and bill of sale show HST and the customer total, the payment balance is against that total, and profit and reports stay pre-tax. DMS-25: the Owner or a Manager can return a sold vehicle without recorded payments to inventory with a required reason; the undone sale stays in the vehicle's sale returns and the buyer's link is removed.
 
+DMS-29: the View pop-up has **Print** beside **Close**; it prints only the dealership name, VIN, year, make, model, list price, stock number, mileage and fuel type. DMS-30: the sell pop-up also takes an optional office fee and discount; HST is on sold price + office fee − discount, and the customer total, the payment balance, revenue and gross profit use that amount. A sold vehicle's drawer opens a printable invoice laid out as the client's template, numbered `INV-{yyyyMMdd}-{vehicleId}` and due on receipt; a Sales member's copy omits Payment and Balance due.
+
 DMS-22 View is a labelled, focused dialog with details and a gallery, thumbnails or No photos; Close, overlay and Escape dismiss it. Shared photos use restricted routes and omit uploader identity. DMS-23 row thumbnails use derived cover ids. Protected images load as blobs through the API client and release object URLs on close/change. Viewing never changes inventory.
 
 ## 4. Customers, links, export and ID files
@@ -103,6 +105,8 @@ AD-18 lets Admin add/edit/disable/delete literal phrase rules. `MUST_CONTAIN` re
 
 SHOP-06 through SHOP-10 add public vehicle detail and encoded Open Graph share pages. Facebook opens its sharer; supported mobile browsers share files; desktop Instagram copies caption/downloads photo. The user completes posting; the app does not claim external publishing success. The share caption/structured vehicle projection omits price, VIN, costs and customer data; public ad content follows its own contract. Unlisted vehicles have no share action and fail server eligibility checks.
 
+SHOP-11: `/shop` opens with a vehicle search above the dealership list, and **Open buyer site** on the dashboard opens `/shop`. A search lists the publicly listed vehicles of every active dealership whose year, make and model match every word, each with the dealership that has it; without a search the dealership list shows as before.
+
 ## 8. Community
 
 COMM-01 through COMM-12 define a platform-wide polling forum. Bound dealership roles read/post; Admin reads, creates channels and moderates but cannot post. General/admin-created channels are free text; Market talk and Tips and tools require fixed topics. A topic filter also presets the composer.
@@ -115,7 +119,7 @@ Load the latest 100 top-level messages and their replies, then poll for new mess
 
 ## 9. Reports, audit and assistant
 
-Dashboard/Sales report reuse vehicle sales, lead funnel and work-order settlement APIs. Sales periods filter vehicle sales; current funnel is a snapshot. Won rate is Won / (Won + Lost), zero without closed leads. Lead history and completed workshop costs are separate measures. Payments are not added again to sold revenue.
+Dashboard/Sales report reuse vehicle sales, lead funnel and work-order settlement APIs. Sales periods filter vehicle sales; current funnel is a snapshot. Won rate is Won / (Won + Lost), zero without closed leads. Lead history and completed workshop costs are separate measures. Payments are not added again to sold revenue. DMS-27: the Sales report also takes a custom **From**–**To** range (both days included); the Dashboard keeps the presets. DMS-28: the Sales report prints with the dealership name and the chosen period, without navigation or controls.
 
 Record history and Team activity are Owner/Manager reads; Admin audit is separate. Audit commits with writes and survives soft deletion. Operational logs contain ids/field names, not personal values or secrets.
 

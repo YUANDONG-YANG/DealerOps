@@ -468,7 +468,7 @@ Source: `requirements/iteration-3/CR-Shared-Inventory-and-Customer-Files-2026-12
 
 ## 12. December 2026 design coverage
 
-This index covers all December additions recorded in the repository through 2026-12-07, including post-demo refinements. It preserves the source decisions rather than approving deferred features. [Business flows](00-Current-Development-Design.md) explain user sequences; [development design](DEVELOPMENT-DESIGN.md) identifies owners/transactions; [frontend design](13-Frontend-Engineering.md) defines request and recovery states.
+This index covers all December additions recorded in the repository through 2026-12-14, including post-demo refinements. It preserves the source decisions rather than approving deferred features. [Business flows](00-Current-Development-Design.md) explain user sequences; [development design](DEVELOPMENT-DESIGN.md) identifies owners/transactions; [frontend design](13-Frontend-Engineering.md) defines request and recovery states.
 
 | Source / requirement | Business design | Development/API design | Acceptance and status |
 |---|---|---|---|
@@ -488,6 +488,9 @@ This index covers all December additions recorded in the repository through 2026
 | [December 9 owner feedback](../requirements/iteration-3/CR-Owner-Level-CRM-DMS-Inventory-2026-12-09.md), CRM-19 and CRM-20 | 21 section 13: customer status with an in-stock car picker; read-only customer pop-up | 14 sections 5.1-5.4; `customer.status`, list filter, sale sets PURCHASED; `CustomerViewDialog` | CRM-01 through CRM-05 in the CR; customer-status API, CRM list and view UI specs |
 | Same source, DMS-24 and DMS-25 | 21 section 13: HST and customer total on sale; return a sold vehicle with a reason | 14 sections 4.3c, 4.5-4.5c; 15 section 3.1; `SalesTax`, `VehicleSaleReturnService`, `vehicle_sale_return` | SALE-01/02 and RETURN-01 through RETURN-04; sale-tax-return API and UI specs, payment specs |
 | Same source, DMS-26 | 21 section 13: owner or manager allows a sales member the shared inventory | 14 sections 2, 4.3d, 5.6, 5.8; 15 section 2.7; `membership.shared_inventory_access` | INV-06/INV-07; shared-inventory API and UI specs |
+| [December 14 dealer feedback](../requirements/iteration-3/CR-Dealer-Level-Search-Reports-Print-Invoice-2026-12-14.md), SHOP-11 | 00 section 7; 21 section 14: vehicle search across dealerships on `/shop` | 14 section 12a `GET /public/vehicles?q=`; `BuyerSiteService.Search` | SRC-01 through SRC-05; buyer-site API and shop-search UI specs (SRC-02/03/05 `@serial`) |
+| Same source, DMS-27 and DMS-28 | 00 section 9; 21 section 14: sales report for a From–To range, print the report | 14 section 4.3b `from`/`to`, period `CUSTOM` | RPT-01 through RPT-07, RPT-PRINT-01 through RPT-PRINT-03; reports API and dashboard-reports UI specs |
+| Same source, DMS-29 and DMS-30 | 00 section 3; 21 section 14: print a vehicle sheet from View; office fee, discount and a printable invoice | 14 section 4.5 `officeFee`/`discount`; 15 section 3.1; `vehicle.sold_office_fee`, `vehicle.sold_discount`, `/me` `dealerHstNumber`, `InvoicePage` | VIEW-PRINT-01 through 03, INVOICE-01 through INVOICE-10; vehicle-view, vehicle-invoice, invoice and sell specs |
 
 ### Cross-module acceptance boundaries
 
@@ -532,3 +535,7 @@ Source: `requirements/iteration-3/CR-Dealer-Level-Search-Reports-Print-Invoice-2
 | DMS-28 | **Print the sales report.** The Sales report page has **Print**; the printout shows the dealership name, the chosen period and the report, without the app navigation and controls | Must |
 | DMS-29 | **Print a vehicle sheet.** The DMS View pop-up has **Print** beside **Close**; it prints the dealership name, VIN, year, make, model, list price, stock number, mileage and fuel type, and nothing else | Must |
 | DMS-30 | **Invoice for each sold vehicle.** A sold vehicle's drawer links **Open printable invoice** (`/dms/{id}/invoice`), laid out as the client's template: company block with logo and GST/HST registration number (`/me` `dealerHstNumber`), Bill to (the linked buyer, or the typed buyer name), invoice number `INV-{yyyyMMdd}-{vehicleId}`, date and due date (the sold date), terms "Due on receipt", the vehicle line (year make model and colour; body and fuel type, VIN, odometer and stock number) and the office fee line, subtotal, discount, HST, total, payment, balance due and a tax summary. The **Sell** pop-up records an optional **Office fee** and **Discount** (`vehicle.sold_office_fee`, `vehicle.sold_discount`); HST is on sold price + office fee − discount, and the total, the payment ledger, revenue and gross profit use that pre-tax amount. Payment and balance due show only to the Owner and Managers (PAY-05) | Must |
+
+### Data
+
+`vehicle.sold_office_fee DECIMAL(12,2) NULL` and `vehicle.sold_discount DECIMAL(12,2) NULL` are added by the idempotent startup patches; a zero amount is stored as NULL, like a sale recorded before DMS-30. A return to inventory (DMS-25) clears both with the other sale fields and keeps their old values in the `RETURN` audit. The invoice number and dates are derived from the sale; no invoice table or sequence is stored. `/me` adds `dealerHstNumber`, the dealership's existing GST/HST registration number. SHOP-11 adds no table: the search reads the existing listing, check and dealer rows.

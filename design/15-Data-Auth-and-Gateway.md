@@ -159,6 +159,7 @@ Decided 2026-11-03 (`requirements/iteration-2/CR-Role-Hierarchy-2026-11-03.md`, 
 | Dealership audit log (`GET /dealer/audit`) and a record's audit history (`GET /audit`, AUD-17) | yes | yes | no |
 | Payment ledger of a sold vehicle (`GET /vehicles/{id}/payments`, `DELETE …/payments/{paymentId}`, PAY-05) | yes | yes | no |
 | Return a sold vehicle to inventory (`POST /vehicles/{id}/return-to-inventory`, DMS-25) | yes | yes | no |
+| Payment and Balance due on a sold vehicle's invoice (`/dms/{id}/invoice`, DMS-30; read from the PAY-05 ledger) | yes | yes | no (the rest of the invoice shows) |
 | Other dealerships' inventory (`/vehicles/shared/**`, DMS-21) | yes | yes | only when allowed (DMS-26) |
 | Allow or stop a sales member seeing other dealerships' inventory (`PUT /dealer/members/{username}/shared-inventory`, DMS-26) | yes | yes | no |
 | Set a sales member to manager | yes | yes | no |
@@ -223,7 +224,7 @@ The shared inventory ([21](21-Feature-Extensions.md) §11, DMS-21/DMS-22) is the
 | PATCH in-stock | must not change `status` to `SOLD` (sell only via `POST .../sell`) |
 | POST sell | `{soldOn, soldPrice, version}` **missing either → 400 `SOLD_PAIR_REQUIRED`**; on success `status=SOLD` and both fields are written together |
 | Sell again after sold | **409** `SOLD_LOCKED`; do not overwrite the original sale |
-| POST return-to-inventory on a sold vehicle (DMS-25, owner or manager) | `{reason, note?, version}`; the sale is first copied to `vehicle_sale_return`, then `status=IN_STOCK` with `sold_on`, `sold_price`, `sold_hst`, `sold_by` and `sold_to_name` cleared together and the buyer link soft-deleted. Refused while payments are recorded (**409** `PAYMENTS_RECORDED`) or when the vehicle is not sold (400). This is the only way back from `SOLD` |
+| POST return-to-inventory on a sold vehicle (DMS-25, owner or manager) | `{reason, note?, version}`; the sale is first copied to `vehicle_sale_return`, then `status=IN_STOCK` with `sold_on`, `sold_price`, `sold_hst`, `sold_office_fee`, `sold_discount` (DMS-30; their old values stay in the `RETURN` audit), `sold_by` and `sold_to_name` cleared together and the buyer link soft-deleted. Refused while payments are recorded (**409** `PAYMENTS_RECORDED`) or when the vehicle is not sold (400). This is the only way back from `SOLD` |
 
 Illegal strings (`ACTIVE`, `DRAFT`, and similar) → 400; do not silently persist them.
 

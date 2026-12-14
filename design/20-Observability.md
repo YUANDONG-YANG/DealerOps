@@ -240,6 +240,8 @@ Every `Information` line ends with `by {Actor}` (the signed-in username) unless 
 | Manager removal rejected | `dealerId`, `username`, actor | `MembershipService` |
 | Self-deletion refused for platform admin | `username` | `MeController` |
 | Vehicle return rejected (DMS-25) | `vehicleId`, `dealerId`, `reason`, actor | `VehicleSaleReturnService` |
+| Vehicle sale rejected: discount above sold price plus office fee (DMS-30) | `vehicleId`, `dealerId`, actor | `VehicleService` |
+| Sales report range rejected (DMS-27) | `dealerId`, `fields` (the refused query fields), actor | `VehicleService` |
 | Change to closed work order rejected | `workOrderId`, `status`, `dealerId`, actor | `WorkOrderService` |
 | Vehicle photo enhancement rejected | `photoId`, `vehicleId`, `preset`, `code` | `VehiclePhotoService` |
 | Ad check AI unavailable | `listingId`, `dealerId`, actor, with the exception | `ComplianceCheckService` (check stored as `UNAVAILABLE`) |

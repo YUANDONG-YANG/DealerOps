@@ -19,7 +19,7 @@ technical exclusion with its reason and a demonstrable alternative when possible
 | Item | One sentence |
 |---|---|
 | Multi-tenant | One dealership, one data set; dealership A cannot see dealership B; Admin has **zero** business data after opening stores and binding staff |
-| DMS | Specification vehicle fields; VIN unique per dealership; a sale records date, price and a required buyer together and stores who sold it, with HST and the customer total (DMS-24); sold locks purchase fields; an Owner or Manager returns a sold vehicle to stock only through the audited return command (DMS-25) |
+| DMS | Specification vehicle fields; VIN unique per dealership; a sale records date, price and a required buyer together and stores who sold it, with HST and the customer total (DMS-24), and an optional office fee and discount with a printable invoice (DMS-30); sold locks purchase fields; an Owner or Manager returns a sold vehicle to stock only through the audited return command (DMS-25) |
 | CRM | Name / Email / Phone / Home address; status Test drive or Purchased (CRM-19); link an unbound vehicle at this dealership (in stock or sold; sold links cannot be removed except by a DMS-25 return); one vehicle, one customer |
 | Ad check + TXT export | OMVIC fixed checklist + GitHub AI component; Ready + TXT only when Passed and not Stale |
 | Audit | Finance-grade: every sign-in attempt and every platform change (DMS, CRM, leads, work orders, photos, payments, ads, admin) records who, what, when, from which IP and the replaced values; admin platform log, and the owner and manager dealership log, newest first; sales members see no audit data (AUD-01–17) |
@@ -106,6 +106,16 @@ On 2026-12-09 the dealership owner's feedback (`requirements/iteration-3/CR-Owne
 - **DMS-26**: the Owner or a Manager allows an individual Sales member to see other dealerships' inventory (off by default).
 
 Deferred or not built from that request: a per-dealership or per-province tax rate; licensing, fees, warranty, financing and trade-in in the customer total; a refund workflow (a vehicle with recorded payments cannot be returned until the payments are removed); and any restriction on a dealership's own inventory, which Sales members always keep because they need it to sell, link customers and follow up leads.
+
+On 2026-12-14 the dealer-level feedback (`requirements/iteration-3/CR-Dealer-Level-Search-Reports-Print-Invoice-2026-12-14.md`; design/21 §14) was decided by Robin, who was delegated the questions, and implemented the same day (decisions in the CR's §3):
+
+- **SHOP-11**: a vehicle search on `/shop` across every active dealership's publicly listed vehicles, each shown with its dealership; anonymous `GET /api/v1/public/vehicles?q=`.
+- **DMS-27**: the sales report for a custom From–To date range, both days included.
+- **DMS-28**: print the sales report with the dealership name and period.
+- **DMS-29**: print a vehicle sheet (dealership name and eight listing fields) from the DMS View pop-up.
+- **DMS-30**: an optional office fee and discount on the sale (HST on price + fee − discount) and a printable invoice for each sold vehicle in the client's template layout.
+
+Deferred or not built from that request: a stored invoice sequence or invoice history (the number is derived from the sold date and vehicle id), invoice e-mail or PDF generation on the server (printing uses the browser), and other invoice lines such as licensing, warranty or trade-in.
 
 | Role | Name | Repo focus |
 |---|---|---|
