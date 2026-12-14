@@ -21,6 +21,8 @@ The earlier requirements remain the baseline: `requirements/iteration-1/DealerOp
 | `CLIENT-UPDATE-Shared-Inventory-and-Customer-Files-2026-12-07.md` | For the client: how DMS-21–DMS-23, CRM-17 and CRM-18 work and how to check them on the cloud demo, with two open questions | DMS-21–DMS-23, CRM-17, CRM-18 | Sent with the 2026-12-08 deployment |
 | `CR-Owner-Level-CRM-DMS-Inventory-2026-12-09.md` | Owner-level feedback: CRM customer status and view, sale HST/total, sold-vehicle return and Sales inventory restriction | CRM-19, CRM-20, DMS-24–DMS-26 (design/21 §13) | Implemented 2026-12-09; decisions in its §7 |
 | `CR-Dealer-Level-Search-Reports-Print-Invoice-2026-12-14.md` | Dealer-level feedback: search cars across dealerships on the buyer site, sales report for a date range and its print, print a vehicle sheet from View, an invoice for each sold car (template `INVOICE LAYOUT FOR DESIGNER.pdf`) | SHOP-11, DMS-27–DMS-30 (design/21 §14) | Implemented 2026-12-14; decisions in its §3 |
+| `INVOICE LAYOUT FOR DESIGNER.pdf` | The client's invoice template for DMS-30 (client source; the invoice page follows its layout) | DMS-30 | Received 2026-12-14 |
+| `CLIENT-UPDATE-Dealer-Level-Search-Reports-Print-Invoice-2026-12-14.md` | For the client: how SHOP-11 and DMS-27–DMS-30 work and how to check them on the cloud demo, with the choices to confirm | SHOP-11, DMS-27–DMS-30 | Draft, to send with the next deployment |
 | `CLIENT-UPDATE-Owner-Level-CRM-DMS-Inventory-2026-12-09.md` | For the client: how CRM-19, CRM-20 and DMS-24–DMS-26 work and how to check them, with open questions | CRM-19, CRM-20, DMS-24–DMS-26 | Draft, to send with the next deployment |
 
 ## Current business and development design
