@@ -99,12 +99,6 @@ if [[ -f "$SEED_DIR/sql/12_title_fees_tax_deal.sql" ]]; then
   run_sql < "$SEED_DIR/sql/12_title_fees_tax_deal.sql"
 fi
 
-# Fixtures for the 2026-12-15 title, Deal, fee, tax, balance and test-drive change request.
-if [[ -f "$SEED_DIR/sql/12_feature_fixtures.sql" ]]; then
-  echo "Loading 12_feature_fixtures.sql"
-  run_sql < "$SEED_DIR/sql/12_feature_fixtures.sql"
-fi
-
 echo "Row counts:"
 run_sql -t -e "
 SELECT 'dealer' t, COUNT(*) n FROM dealer UNION ALL SELECT 'app_user', COUNT(*) FROM app_user
@@ -113,6 +107,4 @@ UNION ALL SELECT 'customer', COUNT(*) FROM customer UNION ALL SELECT 'customer_v
 UNION ALL SELECT 'listing', COUNT(*) FROM listing UNION ALL SELECT 'compliance_check', COUNT(*) FROM compliance_check
 UNION ALL SELECT 'sales_lead', COUNT(*) FROM sales_lead UNION ALL SELECT 'sales_lead_note', COUNT(*) FROM sales_lead_note
 UNION ALL SELECT 'work_order', COUNT(*) FROM work_order UNION ALL SELECT 'vehicle_photo', COUNT(*) FROM vehicle_photo
-UNION ALL SELECT 'audit_event', COUNT(*) FROM audit_event UNION ALL SELECT 'notification', COUNT(*) FROM notification
-UNION ALL SELECT 'vehicle_sale_fee', COUNT(*) FROM vehicle_sale_fee UNION ALL SELECT 'vehicle_payment', COUNT(*) FROM vehicle_payment
-UNION ALL SELECT 'vehicle_sale_return', COUNT(*) FROM vehicle_sale_return UNION ALL SELECT 'vehicle_test_drive', COUNT(*) FROM vehicle_test_drive;"
+UNION ALL SELECT 'audit_event', COUNT(*) FROM audit_event UNION ALL SELECT 'notification', COUNT(*) FROM notification;"

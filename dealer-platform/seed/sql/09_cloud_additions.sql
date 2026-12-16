@@ -492,7 +492,8 @@ SET @audit_event_12757 = (SELECT id FROM `audit_event` WHERE `actor_username` <=
 SET @app_user_2 = (SELECT id FROM `app_user` WHERE `username` <=> 'lafe' ORDER BY id LIMIT 1);
 INSERT INTO `audit_event` (`dealer_id`, `actor_username`, `entity_type`, `entity_id`, `action`, `field_summary`, `previous_values`, `client_ip`, `client_location`, `created_at`)
 SELECT NULL, 'lafe', 'APP_USER', @app_user_2, 'CREATE', '{\"username\": \"lafe\", \"registration\": \"admin\"}', NULL, NULL, NULL, '2026-11-02 01:21:36.000000' FROM DUAL
-WHERE NOT EXISTS (SELECT 1 FROM `audit_event` WHERE `actor_username` <=> 'lafe' AND `entity_type` <=> 'APP_USER' AND `entity_id` <=> @app_user_2 AND `action` <=> 'CREATE' AND ABS(TIMESTAMPDIFF(SECOND, `created_at`, '2026-11-02 01:21:36.000000')) <= 1);
+WHERE @app_user_2 IS NOT NULL
+  AND NOT EXISTS (SELECT 1 FROM `audit_event` WHERE `actor_username` <=> 'lafe' AND `entity_type` <=> 'APP_USER' AND `entity_id` <=> @app_user_2 AND `action` <=> 'CREATE' AND ABS(TIMESTAMPDIFF(SECOND, `created_at`, '2026-11-02 01:21:36.000000')) <= 1);
 SET @audit_event_12758 = (SELECT id FROM `audit_event` WHERE `actor_username` <=> 'lafe' AND `entity_type` <=> 'APP_USER' AND `entity_id` <=> @app_user_2 AND `action` <=> 'CREATE' AND ABS(TIMESTAMPDIFF(SECOND, `created_at`, '2026-11-02 01:21:36.000000')) <= 1 ORDER BY id LIMIT 1);
 INSERT INTO `audit_event` (`dealer_id`, `actor_username`, `entity_type`, `entity_id`, `action`, `field_summary`, `previous_values`, `client_ip`, `client_location`, `created_at`)
 SELECT @dealer_285, 'admin', 'MEMBERSHIP', @membership_492, 'CREATE', '{\"username\": \"lafe\", \"dealerRole\": \"STAFF\"}', NULL, NULL, NULL, '2026-11-02 01:21:36.000000' FROM DUAL

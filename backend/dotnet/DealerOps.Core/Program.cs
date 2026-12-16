@@ -365,6 +365,8 @@ using (var scope = app.Services.CreateScope())
         "ALTER TABLE vehicle ADD COLUMN sold_title_status VARCHAR(16) NULL",
         // The tax rate charged on the sale; null on a sale that used the configured default.
         "ALTER TABLE vehicle ADD COLUMN sold_hst_rate DECIMAL(6,5) NULL",
+        // The taxes the sale charged, GST and the provincial tax apart (DMS-32).
+        "ALTER TABLE vehicle ADD COLUMN sold_tax_lines JSON NULL",
         // The condition a vehicle is sold in, kept apart from the condition it was bought in
         // (DMS-37): a vehicle bought AS_IS can be sold CERTIFIED after reconditioning.
         "ALTER TABLE vehicle ADD COLUMN sold_condition_code VARCHAR(24) NULL",
@@ -654,6 +656,7 @@ using (var scope = app.Services.CreateScope())
             sold_price DECIMAL(12,2) NOT NULL,
             sold_hst DECIMAL(12,2) NULL,
             sold_hst_rate DECIMAL(6,5) NULL,
+            sold_tax_lines JSON NULL,
             sold_fee_total DECIMAL(12,2) NULL,
             sold_fees JSON NULL,
             sold_discount DECIMAL(12,2) NULL,
@@ -677,6 +680,7 @@ using (var scope = app.Services.CreateScope())
         // An undone sale keeps what the buyer was charged, so returning a vehicle to inventory
         // does not destroy the sale's rate, fees, discount or title (DMS-25, DMS-33).
         "ALTER TABLE vehicle_sale_return ADD COLUMN sold_hst_rate DECIMAL(6,5) NULL",
+        "ALTER TABLE vehicle_sale_return ADD COLUMN sold_tax_lines JSON NULL",
         "ALTER TABLE vehicle_sale_return ADD COLUMN sold_fee_total DECIMAL(12,2) NULL",
         "ALTER TABLE vehicle_sale_return ADD COLUMN sold_fees JSON NULL",
         "ALTER TABLE vehicle_sale_return ADD COLUMN sold_discount DECIMAL(12,2) NULL",

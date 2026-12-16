@@ -15,6 +15,8 @@ Covers the acceptance cases of DMS-31 to DMS-37, CRM-21 and CRM-22 (design/16 §
 - Test drives of in-stock vehicles: two customers on one vehicle, one of them twice, and the same
   customer on a second vehicle, with their `VEHICLE`/`TEST_DRIVE` audit rows. A drive never links or
   locks the vehicle (CRM-22).
+- One archived sale per dealership in `vehicle_sale_return`, fee lines and stored rate included, so
+  the sale-return history of a vehicle that is back in stock has something to show (DMS-25, DMS-33).
 
 Every statement is guarded, fills only empty columns and never touches a dealership created on the
 cloud demo, so values entered in the app survive and the file is safe to run again.
@@ -44,17 +46,19 @@ for c in customers:
 # The purchase title each vehicle was bought with; the seventh of every seven keeps none, as a record
 # saved before DMS-31 (the form shows "Not recorded" and still saves).
 TITLES = ["CLEAN", "CLEAN", "AS_IS", "REBUILT", "SALVAGE", "CLEAN", None]
-# What a sale carries, by bucket. rate None is a sale recorded before the rate was user-defined:
-# it keeps the 13% default, stores no rate and no sell condition, and shows one legacy Office fee.
+# What a sale carries, by bucket. Every rate is one of SalesTax.CanadianRates, the only rates a sale
+# may be taxed at (DMS-32): Ontario 13%, the 5% GST provinces, Quebec 14.975% and the 12% provinces.
+# rate None is a sale recorded before the rate was stored: it keeps the 13% default, stores no rate
+# and no sell condition, and shows the single legacy Office fee line the migration leaves behind.
 SALES = [
     {"rate": None, "fees": [("Office fee", "299.00")], "discount": None, "received": None},
     {"rate": "0.13000", "fees": [("Extended warranty", "499.00"), ("Winter tires", "850.00")],
      "discount": "500.00", "received": ("2000.00", "DEBIT")},
     {"rate": "0.05000", "fees": [("Safety certification", "129.95")], "discount": None, "received": None},
-    {"rate": "0.14300", "fees": [("Admin fee", "299.00"), ("VIN etching", "149.00"),
+    {"rate": "0.14975", "fees": [("Admin fee", "299.00"), ("VIN etching", "149.00"),
                                  ("Extended warranty", "1299.00")],
      "discount": "250.00", "received": ("5000.00", "FINANCING")},
-    {"rate": "0.09975", "fees": [], "discount": None, "received": None},
+    {"rate": "0.12000", "fees": [], "discount": None, "received": None},
 ]
 DEFAULT_RATE = "0.13000"
 
@@ -188,7 +192,39 @@ for d in dealers:
         lines.append(f"UPDATE customer SET status = 'TEST_DRIVE' WHERE dealer_id = {var} "
                      f"AND email = {q(c['email'])} AND status IS NULL;")
 
-lines += ["", "-- 4. The VEHICLE / TEST_DRIVE audit row each drive writes. The note itself is never audited,",
+# 4. An archived sale on a vehicle that is back in stock (DMS-25 with the DMS-33 fee lines).
+lines += ["", "-- 4. DMS-25 with DMS-33: a sale that was returned to inventory. The vehicle is in stock and",
+          "--    carries no live sale, while its archived sale keeps the fee line, the rate and the titles."]
+RETURN_SALE = {"reason": "FINANCING_NOT_APPROVED",
+               "note": "Financing was not approved; the vehicle went back into inventory.",
+               "sold_on": "2026-10-09", "price": "22000.00", "fee": "300.00", "discount": "100.00",
+               "rate": "0.13000"}
+for d in dealers:
+    email = d["contact_email"]
+    var = var_of[email]
+    free = [v for v in plan
+            if v["dealer_email"] == email and v["status"] == "IN_STOCK" and v["vin"] not in linked_vins]
+    if len(free) < 3:
+        continue
+    v = free[2]
+    actor = staff_of[email][0]
+    net = float(RETURN_SALE["price"]) + float(RETURN_SALE["fee"]) - float(RETURN_SALE["discount"])
+    hst = round(net * float(RETURN_SALE["rate"]) + 1e-9, 2)
+    lines.append(
+        "INSERT INTO vehicle_sale_return (dealer_id, vehicle_id, reason, note, sold_on, sold_price, sold_hst,\n"
+        "    sold_hst_rate, sold_fee_total, sold_fees, sold_discount, sold_title_status, sold_condition_code,\n"
+        "    sold_total, sold_by, buyer_customer_id, sold_to_name, returned_by, returned_at)\n"
+        f"SELECT {var}, v.id, {q(RETURN_SALE['reason'])}, {q(RETURN_SALE['note'])}, {q(RETURN_SALE['sold_on'])},\n"
+        f"       {RETURN_SALE['price']}, {hst:.2f}, {RETURN_SALE['rate']}, {RETURN_SALE['fee']},\n"
+        "       JSON_ARRAY(JSON_OBJECT('name', 'Documentation fee', 'amount', "
+        f"{RETURN_SALE['fee']})), {RETURN_SALE['discount']},\n"
+        f"       'CLEAN', 'CERTIFIED', {net + hst:.2f}, {q(actor)}, NULL, 'Other buyer', {q(actor)},\n"
+        f"       '2026-10-16 14:05:00'\n"
+        f"FROM vehicle v WHERE v.dealer_id = {var} AND v.vin = {q(v['vin'])} AND v.status = 'IN_STOCK'\n"
+        f"  AND NOT EXISTS (SELECT 1 FROM vehicle_sale_return r WHERE r.vehicle_id = v.id\n"
+        f"    AND r.sold_on = {q(RETURN_SALE['sold_on'])});")
+
+lines += ["", "-- 5. The VEHICLE / TEST_DRIVE audit row each drive writes. The note itself is never audited,",
           "--    only whether there was one."]
 for var, vin, email, driven_on, has_note, actor in audit_rows:
     lines.append(

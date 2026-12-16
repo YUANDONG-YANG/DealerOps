@@ -125,6 +125,14 @@ public class VehicleEntity : ITenantOwned
     public decimal? SoldHstRate { get; set; }
 
     /// <summary>
+    /// The taxes the sale charged, as a JSON array of <c>{"name","rate","amount"}</c>: one HST or
+    /// GST line, or GST and the provincial tax apart (DMS-32). They add up to
+    /// <see cref="SoldHst"/>; null on a sale recorded before the lines were stored.
+    /// </summary>
+    [Column("sold_tax_lines", TypeName = "json")]
+    public string? SoldTaxLines { get; set; }
+
+    /// <summary>
     /// The title the vehicle is sold with. It is recorded separately from
     /// <see cref="TitleStatus"/> because a vehicle bought AS_IS can be sold CLEAN; null while the
     /// vehicle is unsold.

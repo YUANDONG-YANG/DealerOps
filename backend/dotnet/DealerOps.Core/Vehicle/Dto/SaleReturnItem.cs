@@ -15,6 +15,8 @@ public record SaleReturnItem(
     decimal SoldPrice,
     decimal? SoldHst,
     decimal? SoldHstRate,
+    // The taxes the sale charged, GST and the provincial tax apart (DMS-32).
+    IReadOnlyList<SaleTaxLine> SoldTaxLines,
     decimal? SoldFeeTotal,
     IReadOnlyList<SaleFeeLine> SoldFees,
     decimal? SoldDiscount,

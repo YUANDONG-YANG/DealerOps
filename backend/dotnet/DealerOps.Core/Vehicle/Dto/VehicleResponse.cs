@@ -29,10 +29,12 @@ public record VehicleResponse(
     // DMS-24 / DMS-30: HST on the taxable amount (sold price + fees - discount) and the price the
     // buyer pays (that amount + HST). A sale recorded before HST was tracked has a null HST; a
     // sale without fees or a discount has them null. SoldHstRate is the rate charged on the sale,
-    // null on a sale recorded before the rate was user-defined. SoldFees are the named fee lines
+    // null on a sale recorded before the rate was user-defined. SoldTaxLines are the taxes that add
+    // up to SoldHst, GST and the provincial tax apart (DMS-32). SoldFees are the named fee lines
     // that add up to SoldFeeTotal.
     decimal? SoldHst,
     decimal? SoldHstRate,
+    IReadOnlyList<SaleTaxLine> SoldTaxLines,
     decimal? SoldFeeTotal,
     IReadOnlyList<SaleFeeLine> SoldFees,
     decimal? SoldDiscount,

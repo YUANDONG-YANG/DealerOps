@@ -93,6 +93,7 @@ public class VehicleSaleReturnService
             SoldPrice = vehicle.SoldPrice.Value,
             SoldHst = vehicle.SoldHst,
             SoldHstRate = vehicle.SoldHstRate,
+            SoldTaxLines = vehicle.SoldTaxLines,
             SoldFeeTotal = vehicle.SoldFeeTotal,
             SoldFees = fees.Count == 0
                 ? null
@@ -133,6 +134,7 @@ public class VehicleSaleReturnService
         vehicle.SoldPrice = null;
         vehicle.SoldHst = null;
         vehicle.SoldHstRate = null;
+        vehicle.SoldTaxLines = null;
         vehicle.SoldFeeTotal = null;
         vehicle.SoldDiscount = null;
         vehicle.SoldTitleStatus = null;
@@ -168,7 +170,7 @@ public class VehicleSaleReturnService
             .OrderByDescending(r => r.ReturnedAt).ThenByDescending(r => r.Id)
             .AsEnumerable()
             .Select(r => new SaleReturnItem(r.Id, r.Reason, r.Note, r.SoldOn, r.SoldPrice, r.SoldHst,
-                r.SoldHstRate, r.SoldFeeTotal, ArchivedFees(r.SoldFees), r.SoldDiscount, r.SoldTotal,
+                r.SoldHstRate, SalesTax.LinesOf(r.SoldTaxLines, r.SoldHst, r.SoldHstRate), r.SoldFeeTotal, ArchivedFees(r.SoldFees), r.SoldDiscount, r.SoldTotal,
                 r.SoldTitleStatus, r.SoldConditionCode, r.SoldBy, r.BuyerCustomerId, r.SoldToName, r.ReturnedBy,
                 DateTime.SpecifyKind(r.ReturnedAt, DateTimeKind.Utc)))
             .ToList();

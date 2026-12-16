@@ -42,6 +42,10 @@ public class VehicleSaleReturnEntity : ITenantOwned
     [Column("sold_hst_rate", TypeName = "decimal(6,5)")]
     public decimal? SoldHstRate { get; set; }
 
+    /// <summary>The sale's tax lines as they stood, in the same JSON as the vehicle's own.</summary>
+    [Column("sold_tax_lines", TypeName = "json")]
+    public string? SoldTaxLines { get; set; }
+
     /// <summary>The sale's fee lines added up (DMS-33); null when it carried no fee.</summary>
     [Column("sold_fee_total", TypeName = "decimal(12,2)")]
     public decimal? SoldFeeTotal { get; set; }

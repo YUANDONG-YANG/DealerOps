@@ -617,7 +617,7 @@ public class VehicleService
 
         var fees = NormalizeFees(body.Fees);
         var feeTotal = fees.Count == 0 ? (decimal?)null : fees.Sum(f => f.Amount);
-        var hstRate = RequireHstRate(body.HstRate, tenant);
+        var taxRate = RequireTaxRate(body.HstRate, tenant);
 
         var vehicle = LoadThisDealer(id);
 
@@ -703,10 +703,12 @@ public class VehicleService
         // A zero discount is stored as none, like a sale recorded before DMS-30.
         var discount = body.Discount is > 0 ? body.Discount : null;
         var saleNet = VehicleEntity.SaleNet(body.SoldPrice.Value, feeTotal, discount);
-        var hst = SalesTax.At(saleNet, hstRate);
+        // Each part of the rate is its own invoice line, rounded on its own (DMS-32).
+        var taxLines = SalesTax.LinesFor(saleNet, taxRate);
+        var hst = taxLines.Sum(l => l.Amount);
         changed["soldHst"] = hst;
         previous["soldHst"] = (object?)vehicle.SoldHst ?? "";
-        changed["soldHstRate"] = hstRate;
+        changed["soldHstRate"] = taxRate.Rate;
         previous["soldHstRate"] = (object?)vehicle.SoldHstRate ?? "";
         changed["soldFeeTotal"] = (object?)feeTotal ?? "";
         previous["soldFeeTotal"] = (object?)vehicle.SoldFeeTotal ?? "";
@@ -743,7 +745,8 @@ public class VehicleService
         vehicle.SoldOn = body.SoldOn;
         vehicle.SoldPrice = body.SoldPrice;
         vehicle.SoldHst = hst;
-        vehicle.SoldHstRate = hstRate;
+        vehicle.SoldHstRate = taxRate.Rate;
+        vehicle.SoldTaxLines = SalesTax.Serialize(taxLines);
         vehicle.SoldFeeTotal = feeTotal;
         vehicle.SoldDiscount = discount;
         vehicle.SoldTitleStatus = body.TitleStatus;
@@ -1025,6 +1028,7 @@ public class VehicleService
             vehicle.SoldPrice,
             vehicle.SoldHst,
             vehicle.SoldHstRate,
+            SalesTax.LinesOf(vehicle.SoldTaxLines, vehicle.SoldHst, vehicle.SoldHstRate),
             vehicle.SoldFeeTotal,
             saleFees,
             vehicle.SoldDiscount,
@@ -1184,10 +1188,10 @@ public class VehicleService
     /// The tax rate the sale charges (DMS-32): one of the configured rates the dealer picked, or the
     /// default when none is sent. Any other rate is rejected, so a mistyped rate is never charged.
     /// </summary>
-    private decimal RequireHstRate(decimal? rate, long tenant)
+    private SalesTaxRate RequireTaxRate(decimal? rate, long tenant)
     {
-        if (rate == null) return _salesTax.Rate;
-        if (!_salesTax.Offers(rate.Value))
+        var offered = _salesTax.Find(rate ?? _salesTax.Rate);
+        if (offered == null)
         {
             _logger.LogWarning(
                 "Vehicle sale rejected because the tax rate is not offered rate={Rate} dealerId={DealerId} by {Actor}",
@@ -1196,7 +1200,7 @@ public class VehicleService
             throw new ApiException(ErrorCode.Validation, message,
                 new Dictionary<string, string> { ["hstRate"] = message });
         }
-        return rate.Value;
+        return offered;
     }
 
     /// <summary>Replaces a vehicle's fee lines with the ones given, keeping the dealer's order.</summary>
