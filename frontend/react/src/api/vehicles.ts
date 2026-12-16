@@ -69,6 +69,30 @@ export interface SaleFeeLine { name: string; amount: number }
 const RATE_SCALE = 100_000;
 
 /**
+ * A money amount the dealer typed, as whole cents. Every comparison and sum in the sell dialog
+ * goes through this: adding the amounts as decimals drifts, so a discount of 10,000.10 reads as
+ * more than a price of 10,000.05 plus a fee of 0.05, and a legitimate sale is refused. The form
+ * allows at most two decimals, so one multiplication and a round is exact.
+ */
+export function toCents(amount: number): number {
+  return Math.round(amount * 100);
+}
+
+/** Whole cents back to the amount the rest of the UI formats. */
+export function fromCents(cents: number): number {
+  return cents / 100;
+}
+
+/** Sales tax on an amount already in whole cents, to the cent, half away from zero. */
+export function hstCentsOn(cents: number, rate: number): number {
+  const product = cents * Math.round(rate * RATE_SCALE);
+  const size = Math.abs(product);
+  const whole = Math.floor(size / RATE_SCALE);
+  const remainder = size - whole * RATE_SCALE;
+  return Math.sign(product) * (remainder * 2 >= RATE_SCALE ? whole + 1 : whole);
+}
+
+/**
  * Sales tax on a pre-tax amount, to the cent, half away from zero, exactly as the server computes
  * it (DMS-24). Both sides must agree to the cent: the browser previews the HST, the total and the
  * balance due from this, and refuses a payment above the total before sending it.
@@ -80,15 +104,7 @@ const RATE_SCALE = 100_000;
  * 5e13, well inside the safe integer range.
  */
 export function hstOn(price: number, rate: number): number {
-  const product = Math.round(price * 100) * Math.round(rate * RATE_SCALE);
-  // Rounded on the magnitude and signed back, so a midpoint goes away from zero rather than
-  // toward positive infinity. Prices are always above zero today; this keeps the two sides
-  // agreeing if a credit ever reaches it.
-  const size = Math.abs(product);
-  const whole = Math.floor(size / RATE_SCALE);
-  const remainder = size - whole * RATE_SCALE;
-  const cents = remainder * 2 >= RATE_SCALE ? whole + 1 : whole;
-  return Math.sign(product) * cents / 100;
+  return fromCents(hstCentsOn(toCents(price), rate));
 }
 
 /**

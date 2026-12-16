@@ -191,6 +191,11 @@ export default function CrmPage() {
   const [duplicateMessage, setDuplicateMessage] = useState('');
   const [confirmVisible, setConfirmVisible] = useState(false);
   const [unlinkVehicleId, setUnlinkVehicleId] = useState<number | null>(null);
+  // Recording a test drive for a customer already on file (CRM-22): the vehicle picked, and the
+  // drives they have made. A test drive claims nothing, so this never touches the owner link.
+  const [testDriveVehicleId, setTestDriveVehicleId] = useState('');
+  const [testDrives, setTestDrives] = useState<any[]>([]);
+  const [testDriveError, setTestDriveError] = useState('');
 
   const listSeqRef = useRef(0);
   const editSeqRef = useRef(0);
@@ -300,6 +305,9 @@ export default function CrmPage() {
     setVehicles([]);
     setLinkId(undefined);
     setVehicleQuery('');
+    setTestDriveVehicleId('');
+    setTestDrives([]);
+    setTestDriveError('');
     setCustomerLeads([]);
     setDrawer(true);
     void loadLinkOptions(seq);
@@ -319,6 +327,9 @@ export default function CrmPage() {
     setVehicles([]);
     setLinkId(undefined);
     setVehicleQuery('');
+    setTestDriveVehicleId('');
+    setTestDrives([]);
+    setTestDriveError('');
     try {
       const r = await customersApi.get(id);
       if (seq !== editSeqRef.current) return;
@@ -330,6 +341,7 @@ export default function CrmPage() {
       setDrawer(true);
       loadLinkOptions(seq);
       loadCustomerLeads(id, seq);
+      void loadTestDrives(id, seq);
       if (canManage) loadAudit(id, seq);
     } catch (e) {
       if (seq !== editSeqRef.current) return;
@@ -464,6 +476,35 @@ export default function CrmPage() {
       setExportError(describeError(e, 'export customers'));
     } finally {
       setExporting(false);
+    }
+  }
+
+  async function loadTestDrives(id: number, seq: number) {
+    try {
+      const r = await customersApi.testDrives(id);
+      if (seq !== editSeqRef.current) return;
+      setTestDrives(r.data as any[]);
+    } catch {
+      if (seq !== editSeqRef.current) return;
+      setTestDrives([]);
+    }
+  }
+
+  /** Records a test drive for a customer already on file, reusing the vehicle's own endpoint. */
+  async function recordTestDrive() {
+    if (!selected || !testDriveVehicleId) return;
+    setTestDriveError('');
+    const seq = editSeqRef.current;
+    try {
+      await vehiclesApi.recordTestDrive(Number(testDriveVehicleId), {
+        customerId: selected.id, drivenOn: todayIso(), note: null,
+      });
+      if (seq !== editSeqRef.current) return;
+      setTestDriveVehicleId('');
+      await loadTestDrives(selected.id, seq);
+    } catch (e) {
+      if (seq !== editSeqRef.current) return;
+      setTestDriveError(describeError(e, 'record the test drive'));
     }
   }
 
@@ -711,6 +752,29 @@ export default function CrmPage() {
               </div>
             </div>
             {linkError && <p className="danger-text">{linkError}</p>}
+
+            {/* Linking is ownership and stays one customer per vehicle; a test drive claims
+                nothing, so it has its own control and leaves the car free (CRM-22). */}
+            <div className="form-item">
+              <label className="form-label" htmlFor="customer-test-drive">Record a test drive</label>
+              <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                <select id="customer-test-drive" className="select" style={{ flex: 1 }}
+                  value={testDriveVehicleId} onChange={e => setTestDriveVehicleId(e.target.value)}>
+                  <option value="">Choose an in-stock car</option>
+                  {testDriveVehicles.map(v => <option key={v.id} value={String(v.id)}>{vehicleOptionLabel(v)}</option>)}
+                </select>
+                <button className="btn" type="button" disabled={!testDriveVehicleId}
+                  onClick={() => void recordTestDrive()}>Record test drive</button>
+              </div>
+              <span className="muted">Any in-stock car, today&apos;s date. It does not reserve the car, so others can drive it too.</span>
+              {testDriveError && <p className="danger-text">{testDriveError}</p>}
+              {testDrives.map(t => (
+                <div key={t.id} className="muted" style={{ marginTop: 6 }}>
+                  <Link to={`/dms?vehicleId=${t.vehicleId}`}>{t.vehicleId}</Link>
+                  {` · drove it ${t.drivenOn} · recorded by ${t.recordedBy}`}
+                </div>
+              ))}
+            </div>
 
             {(selected.linkedVehicles || []).map((v: any) => (
               <div key={v.id} style={{ marginTop: 12 }}>

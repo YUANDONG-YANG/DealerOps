@@ -19,7 +19,10 @@ import VehicleViewDialog from '../components/VehicleViewDialog';
 import SharedInventoryView from '../components/SharedInventoryView';
 import SaleReturnHistory from '../components/SaleReturnHistory';
 import TestDrivePanel from '../components/TestDrivePanel';
-import { hstOn, percentToRate, SALE_RETURN_REASONS, VEHICLE_TITLES, vehiclesApi, type SaleFeeLine, type SaleReturnReason } from '../api/vehicles';
+import {
+  fromCents, hstCentsOn, percentToRate, SALE_RETURN_REASONS, toCents, VEHICLE_TITLES, vehiclesApi,
+  type SaleFeeLine, type SaleReturnReason,
+} from '../api/vehicles';
 import { customersApi } from '../api/customers';
 import { PAYMENT_METHODS } from '../api/payments';
 import { cad, dateTimeLocal, enumLabel, MONEY_PATTERN } from '../format';
@@ -593,22 +596,27 @@ export default function DmsPage() {
     if (!MONEY_PATTERN.test(priceText) || price <= 0) { setSellError('Sold price must be more than 0 with at most 2 decimals'); return; }
     if (!sellForm.titleStatus) { setSellError('Choose the title the vehicle is sold with'); return; }
 
-    // Every fee line needs a name and an amount of 0 or more.
+    // Every fee line needs a name and an amount of 0 or more. The amounts are summed and
+    // compared as whole cents: adding them as decimals drifts, and a discount of 10,000.10 then
+    // reads as more than a price of 10,000.05 plus a fee of 0.05.
     const fees: SaleFeeLine[] = [];
+    let feeCents = 0;
     for (const line of sellForm.fees) {
       const name = line.name.trim();
       const amountText = line.amount.trim();
       if (!name) { setSellError('Name each fee, or remove the empty line'); return; }
       if (!MONEY_PATTERN.test(amountText)) { setSellError(`Fee "${name}" must be 0 or more with at most 2 decimals`); return; }
+      feeCents += toCents(Number(amountText));
       fees.push({ name, amount: Number(amountText) });
     }
-    const feeTotal = fees.reduce((sum, line) => sum + line.amount, 0);
 
     const discountText = sellForm.discount.trim();
     if (discountText && !MONEY_PATTERN.test(discountText)) {
       setSellError('Discount must be 0 or more with at most 2 decimals'); return;
     }
-    if (Number(discountText || 0) > price + feeTotal) {
+    const priceCents = toCents(price);
+    const discountCents = discountText ? toCents(Number(discountText)) : 0;
+    if (discountCents > priceCents + feeCents) {
       setSellError('Discount cannot be more than the sold price plus the fees'); return;
     }
 
@@ -644,10 +652,9 @@ export default function DmsPage() {
     if (receivedText && !MONEY_PATTERN.test(receivedText)) {
       setSellError('Amount received must be 0 or more with at most 2 decimals'); return;
     }
-    const saleNet = price + feeTotal - Number(discountText || 0);
-    const total = saleNet + hstOn(saleNet, rate);
-    // Compared in whole cents, so a total the browser shows as exact is not refused by a hair.
-    if (Math.round(Number(receivedText || 0) * 100) > Math.round(total * 100)) {
+    const netCents = priceCents + feeCents - discountCents;
+    const totalCents = netCents + hstCentsOn(netCents, rate);
+    if ((receivedText ? toCents(Number(receivedText)) : 0) > totalCents) {
       setSellError('Amount received cannot be more than the total'); return;
     }
 
@@ -762,22 +769,28 @@ export default function DmsPage() {
     ? `Sell ${edit.modelYear} ${edit.make} ${edit.model} · VIN ${edit.vin}`
     : 'Sell vehicle';
   // Live tax preview (DMS-24) on price + fees − discount (DMS-30) once the amounts are valid; an
-  // empty fee or discount counts as 0. The server stores its own figure.
-  const previewAmount = (text: string) => (text.trim() === '' ? 0 : MONEY_PATTERN.test(text.trim()) ? Number(text.trim()) : null);
-  const previewSoldPrice = MONEY_PATTERN.test(sellForm.soldPrice.trim()) ? Number(sellForm.soldPrice.trim()) : null;
+  // empty fee or discount counts as 0. Every figure is carried as whole cents, the same way the
+  // submit checks them and the server stores them, so the preview and the sale always agree.
+  const previewCents = (text: string) =>
+    (text.trim() === '' ? 0 : MONEY_PATTERN.test(text.trim()) ? toCents(Number(text.trim())) : null);
+  const priceCents = MONEY_PATTERN.test(sellForm.soldPrice.trim()) ? toCents(Number(sellForm.soldPrice.trim())) : null;
   // A line still being typed makes the whole preview wait, rather than showing a wrong total.
-  const previewFee = sellForm.fees.reduce<number | null>((sum, line) => {
-    const amount = previewAmount(line.amount);
+  const feeCents = sellForm.fees.reduce<number | null>((sum, line) => {
+    const amount = previewCents(line.amount);
     return sum == null || amount == null ? null : sum + amount;
   }, 0);
-  const previewDiscount = previewAmount(sellForm.discount);
-  const previewPrice = previewSoldPrice != null && previewSoldPrice > 0 && previewFee != null && previewDiscount != null
-    && previewDiscount <= previewSoldPrice + previewFee ? previewSoldPrice + previewFee - previewDiscount : null;
+  const discountCents = previewCents(sellForm.discount);
+  const netCents = priceCents != null && priceCents > 0 && feeCents != null && discountCents != null
+    && discountCents <= priceCents + feeCents ? priceCents + feeCents - discountCents : null;
   const previewRate = RATE_PATTERN.test(sellForm.hstRate.trim()) ? percentToRate(sellForm.hstRate.trim()) : null;
-  const previewHst = previewPrice != null && previewRate != null ? hstOn(previewPrice, previewRate) : null;
-  const previewTotal = previewHst != null && previewPrice != null ? previewPrice + previewHst : null;
-  const previewReceived = previewAmount(sellForm.amountReceived);
-  const previewDue = previewTotal != null && previewReceived != null ? previewTotal - previewReceived : null;
+  const hstCents = netCents != null && previewRate != null ? hstCentsOn(netCents, previewRate) : null;
+  const totalCents = hstCents != null && netCents != null ? netCents + hstCents : null;
+  const receivedCents = previewCents(sellForm.amountReceived);
+  const dueCents = totalCents != null && receivedCents != null ? totalCents - receivedCents : null;
+  const previewHst = hstCents == null ? null : fromCents(hstCents);
+  const previewTotal = totalCents == null ? null : fromCents(totalCents);
+  const previewReceived = receivedCents == null ? null : fromCents(receivedCents);
+  const previewDue = dueCents == null ? null : fromCents(dueCents);
 
   const columns = [
     {

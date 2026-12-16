@@ -114,7 +114,8 @@ test('DMS-37 / DEAL-04: the owner corrects the sell title in the row; a sales me
   const saved = ownerPage.waitForResponse((r) => r.url().includes(`/sold-title`) && r.request().method() === 'PATCH');
   await select.selectOption('REBUILT');
   expect((await (await saved).json()).soldTitleStatus).toBe('REBUILT');
-  // The select is usable again once the save settles, so a second correction is possible.
+  // Every row's selects are disabled while a correction is in flight and usable again once it
+  // settles, so two corrections can never overlap (the simple guard chosen over per-row state).
   await expect(select).toBeEnabled(LOAD);
   await ownerContext.close();
 

@@ -63,6 +63,24 @@ An external code review of commit `8d6563b` was run after the first implementati
 11. **A sell condition is recorded too.** The dealer's own words were "purchased as AS-IS and sold as certified", which is the Condition vocabulary, while the drop-down they specified holds the four Title values. Rather than choose between the readings, both are kept: the sale records a title and a condition of its own, and the Deal page offers both. (DMS-37)
 12. **The Playwright suite is updated in the same change.** The development-phase bar on writing tests, in `AGENTS.md` and `CLAUDE.md`, was explicitly lifted for this work.
 
+A second review of `9198dd2` followed. Robin narrowed it to three defects and deferred the rest, so the scope stops here:
+
+13. **Links made by the old CRM test-drive flow are migrated only if real data is affected.** Before CRM-22, recording a test drive in the CRM created the exclusive `customer_vehicle` link, so a database in use may hold links that are test drives rather than ownership. No migration ships, because the three cases — a test drive, a hold and a purchase entered before the sale — cannot be told apart with certainty, and a wrong guess destroys a real ownership link. This query names the only set that is unambiguous, and returns nothing on a database that was never used this way:
+
+    ```sql
+    SELECT cv.id, cv.dealer_id, cv.customer_id, c.name, cv.vehicle_id, v.vin, v.status, c.status AS customer_status
+    FROM customer_vehicle cv
+      JOIN vehicle v ON v.id = cv.vehicle_id
+      JOIN customer c ON c.id = cv.customer_id
+    WHERE cv.deleted_at IS NULL AND v.status = 'IN_STOCK' AND UPPER(c.status) = 'TEST_DRIVE';
+    ```
+
+    An empty result means nothing has to be done. Rows mean a dealer may still be blocked from selling one of those vehicles to anybody else, and the fix per row is the one staff already have: unlink in the CRM, then record the drive with **Record a test drive**. A one-time migration will only be written if the count is large enough to make that impractical, and it will soft-delete the link rather than remove it.
+
+14. **Deal corrections disable every row while one is in flight**, rather than tracking a saving state per row. One correction at a time cannot send a stale version against another.
+
+15. **Deferred, with the review's agreement:** clamping the page after a correction empties it, showing the sell condition on the View pop-up, sale-return history and bill of sale as well as the drawer and the Deal page, a request-sequence guard in the test-drive panel, and any change to the office-fee migration, which stays a single run.
+
 The review's other four findings were fixed without a decision being needed: the tax rate is now sent by moving the typed percentage's decimal point instead of dividing by 100, which kept `14.3` from arriving as `0.14300000000000002`; the browser computes HST, the total and the balance in whole cents, so it no longer differs from the server by a cent (10,240.90 at 5% is 512.05 on both sides); a return to inventory archives the whole sale, fee lines included, before clearing it; and `/deals` was added to the sign-in redirect allowlist.
 
 ## 4. Scope

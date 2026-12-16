@@ -55,8 +55,9 @@ export default function DealsPage() {
   const [q, setQ] = useState('');
   const [title, setTitle] = useState('');
   const [condition, setCondition] = useState('');
-  // The row whose sell title is being saved, so only that dropdown is disabled.
-  const [savingId, setSavingId] = useState<number | null>(null);
+  // True while a correction is in flight. Every row's selects are disabled for its duration, so
+  // two corrections can never overlap and send a stale version against each other.
+  const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
   const [viewingId, setViewingId] = useState<number | null>(null);
   const closeView = useCallback(() => setViewingId(null), []);
@@ -106,23 +107,20 @@ export default function DealsPage() {
   // rather than behind a dialog; every change is written to the vehicle's history.
   async function changeSoldField(row: any, patch: { titleStatus?: VehicleTitleStatus; conditionCode?: string }) {
     setSaveError('');
-    setSavingId(row.id);
-    const seq = seqRef.current;
+    setSaving(true);
     try {
       const r = await vehiclesApi.updateSoldTitle(row.id, { ...patch, version: row.version });
-      if (seq !== seqRef.current) return;
       const saved = r.data as any;
+      // Applied whatever the list has done meanwhile: the write succeeded, so the new version
+      // must reach the row it belongs to. A row no longer on the page makes this a no-op.
       setRows(current => current.map(v => (v.id === saved.id ? saved : v)));
       // The new value may put the deal outside a filter or move it under the current sort, so
       // the page is read again rather than left showing a row that no longer belongs.
       if (title || condition || sort) await load(page);
     } catch (e) {
-      if (seq === seqRef.current) setSaveError(mapWrite(e));
+      setSaveError(mapWrite(e));
     } finally {
-      // Cleared even after a reload has moved the sequence on, so the select never sticks; but
-      // only when this row is still the one saving, so a later change to another row keeps its
-      // own select disabled until that request settles.
-      setSavingId(current => (current === row.id ? null : current));
+      setSaving(false);
     }
   }
 
@@ -154,7 +152,7 @@ export default function DealsPage() {
       key: 'soldTitleStatus', label: 'Sold with title', sortable: true, render: (row: any) => (
         canManage ? (
           <select className="select" aria-label={`Sold with title for ${row.vin}`}
-            value={row.soldTitleStatus ?? ''} disabled={savingId === row.id}
+            value={row.soldTitleStatus ?? ''} disabled={saving}
             onChange={e => void changeSoldField(row, { titleStatus: e.target.value as VehicleTitleStatus })}>
             {!row.soldTitleStatus && <option value="">Not recorded</option>}
             {VEHICLE_TITLES.map(t => <option key={t} value={t}>{enumLabel(t)}</option>)}
@@ -166,7 +164,7 @@ export default function DealsPage() {
       key: 'soldConditionCode', label: 'Sold in condition', sortable: true, render: (row: any) => (
         canManage ? (
           <select className="select" aria-label={`Sold in condition for ${row.vin}`}
-            value={row.soldConditionCode ?? ''} disabled={savingId === row.id}
+            value={row.soldConditionCode ?? ''} disabled={saving}
             onChange={e => void changeSoldField(row, { conditionCode: e.target.value })}>
             {!row.soldConditionCode && <option value="">Not recorded</option>}
             {SELL_CONDITIONS.map(c => <option key={c} value={c}>{enumLabel(c)}</option>)}
