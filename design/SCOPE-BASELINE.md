@@ -1,6 +1,6 @@
 # Dealer Ops delivery scope baseline
 
-Version 1.2 · 2026-12-09 · academic demonstration delivery baseline
+Version 1.3 · 2026-12-15 · academic demonstration delivery baseline
 Conflict order (read-only): **PPT hard requirements > specification PDF fields > v6 design > UI 12**. `01`–`06` and earlier proposals **are not grading criteria**.
 
 ## Delivery baseline
@@ -19,8 +19,8 @@ technical exclusion with its reason and a demonstrable alternative when possible
 | Item | One sentence |
 |---|---|
 | Multi-tenant | One dealership, one data set; dealership A cannot see dealership B; Admin has **zero** business data after opening stores and binding staff |
-| DMS | Specification vehicle fields; VIN unique per dealership; a sale records date, price and a required buyer together and stores who sold it, with HST and the customer total (DMS-24), and an optional office fee and discount with a printable invoice (DMS-30); sold locks purchase fields; an Owner or Manager returns a sold vehicle to stock only through the audited return command (DMS-25) |
-| CRM | Name / Email / Phone / Home address; status Test drive or Purchased (CRM-19); link an unbound vehicle at this dealership (in stock or sold; sold links cannot be removed except by a DMS-25 return); one vehicle, one customer |
+| DMS | Specification vehicle fields plus purchase title; VIN unique per dealership; a sale records date, price, buyer, sell title and sell condition, stores who sold it, the per-sale HST rate, named fee lines, discount and amount received, and exposes the due balance on the printable invoice (DMS-24, DMS-30–DMS-37); sold locks purchase fields; an Owner or Manager returns a sold vehicle to stock only through the audited return command (DMS-25) |
+| CRM | Name / Email / Phone / Home address; status Test drive or Purchased (CRM-19); ownership links remain one vehicle to one customer, while CRM-22 records test drives in their own repeatable history table without linking or locking the vehicle; sold links cannot be removed except by a DMS-25 return |
 | Ad check + TXT export | OMVIC fixed checklist + GitHub AI component; Ready + TXT only when Passed and not Stale |
 | Audit | Finance-grade: every sign-in attempt and every platform change (DMS, CRM, leads, work orders, photos, payments, ads, admin) records who, what, when, from which IP and the replaced values; admin platform log, and the owner and manager dealership log, newest first; sales members see no audit data (AUD-01–17) |
 | Assistant | In-dealership read-only Q&A; same AI component; no database writes |
@@ -113,7 +113,7 @@ On 2026-12-14 the dealer-level feedback (`requirements/iteration-3/CR-Dealer-Lev
 - **DMS-27**: the sales report for a custom From–To date range, both days included.
 - **DMS-28**: print the sales report with the dealership name and period.
 - **DMS-29**: print a vehicle sheet (dealership name and eight listing fields) from the DMS View pop-up.
-- **DMS-30**: an optional office fee and discount on the sale (HST on price + fee − discount) and a printable invoice for each sold vehicle in the client's template layout.
+- **DMS-30**: a discount on the sale and a printable invoice for each sold vehicle in the client's template layout.
 
 Deferred or not built from that request: a stored invoice sequence or invoice history (the number is derived from the sold date and vehicle id), invoice e-mail or PDF generation on the server (printing uses the browser), and other invoice lines such as licensing, warranty or trade-in.
 
@@ -121,7 +121,7 @@ On 2026-12-15 the dealer-level feedback (`requirements/iteration-3/CR-Dealer-Lev
 
 - **DMS-31**: the title a vehicle is purchased with (`CLEAN` / `SALVAGE` / `REBUILT` / `AS_IS`), required on every vehicle added, and the title it is sold with, recorded separately because a vehicle bought `AS_IS` can be sold `CLEAN`; the Owner or a Manager corrects a recorded sell title. **Unfit** is no longer offered when a vehicle is added or edited, and stays in the Condition filter so older rows remain findable.
 - **DMS-32**: the sales-tax rate is set per sale, 0% to 50%, starting from the dealership's configured rate, and is stored with the sale.
-- **DMS-33**: the fixed office fee is replaced by as many named fee lines as the dealer needs (at most 20), taxed with the sold price and listed on the invoice.
+- **DMS-32 / DMS-33**: the dealer supplies a per-sale HST rate within the allowed range, and the fixed office fee is replaced by as many named fee lines as the dealer needs (at most 20), taxed with the sold price and listed on the invoice.
 - **DMS-34**: money received when the sale is recorded goes on the sale's payment ledger, and the Sell pop-up shows the due balance.
 - **DMS-35**: a **Deal** page of sold vehicles, in the DMS layout, with the buyer from the CRM and the sell title editable by the Owner and Managers.
 - **DMS-36**: other dealerships' inventory offers 10, 50 or 100 rows per page and drops the Dealership column.

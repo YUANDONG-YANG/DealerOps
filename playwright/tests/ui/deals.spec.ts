@@ -50,7 +50,7 @@ test('DMS-35 / DEAL-01: only sold vehicles are listed, with the sale and the buy
 
   const row = dealRow(page, vehicle.vin);
   // Bought AS_IS, sold CERTIFIED with a CLEAN title: both sides are shown side by side.
-  await expect(row).toContainText('As is');
+  await expect(row).toContainText('As-is');
   await expect(row.getByLabel(`Sold with title for ${vehicle.vin}`)).toHaveValue('CLEAN');
   await expect(row.getByLabel(`Sold in condition for ${vehicle.vin}`)).toHaveValue('CERTIFIED');
   // The buyer comes from the CRM and links back to it.

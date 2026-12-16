@@ -1,6 +1,6 @@
 # DealerOps business flows
 
-Updated: 2026-12-07. Current process overview for all business modules, including December changes. Requirements remain in [21](21-Feature-Extensions.md) and [SCOPE-BASELINE](SCOPE-BASELINE.md); payloads/errors in [14](14-Backend-API-Contract.md); implementation ownership in [DEVELOPMENT-DESIGN](DEVELOPMENT-DESIGN.md).
+Updated: 2026-12-15. Current process overview for all business modules, including the dealer-level title, fee, tax, balance, Deal and test-drive changes. Requirements remain in [21](21-Feature-Extensions.md) and [SCOPE-BASELINE](SCOPE-BASELINE.md); payloads/errors in [14](14-Backend-API-Contract.md); implementation ownership in [DEVELOPMENT-DESIGN](DEVELOPMENT-DESIGN.md).
 
 ## 1. Actors and access
 
@@ -39,9 +39,9 @@ The DMS drawer connects photos, work orders, leads, linked customer, ad, sale, p
 
 Shared results include descriptive fields, VIN, list price, sold date/status, cover and dealer contact details. They exclude costs, source/acquired-from details, sold price, salesperson and buyer identity. Own endpoints still reject other-dealership ids.
 
-DMS-24: selling records HST at the configured rate (13% by default) on the sold price; the sell pop-up, drawer, View and bill of sale show HST and the customer total, the payment balance is against that total, and profit and reports stay pre-tax. DMS-25: the Owner or a Manager can return a sold vehicle without recorded payments to inventory with a required reason; the undone sale stays in the vehicle's sale returns and the buyer's link is removed.
+DMS-24 and DMS-32: selling records a dealer-configured HST default, with an optional per-sale rate from 0% to 50% (the charged rate is stored with the sale), on the taxable amount. DMS-33 adds up to 20 named fee lines; DMS-30 discount and the fee lines are included in the taxable amount. The sell pop-up, drawer, View, invoice and bill of sale show the stored HST and customer total; DMS-34 records any amount received on the existing payment ledger and shows the due balance. Profit and reports stay pre-tax. DMS-25: the Owner or a Manager can return a sold vehicle without recorded payments to inventory with a required reason; the undone sale keeps the complete sale snapshot, including fees, tax and discount, and the buyer's link is removed.
 
-DMS-29: the View pop-up has **Print** beside **Close**; it prints only the dealership name, VIN, year, make, model, list price, stock number, mileage and fuel type. DMS-30: the sell pop-up also takes an optional office fee and discount; HST is on sold price + office fee − discount, and the customer total, the payment balance, revenue and gross profit use that amount. A sold vehicle's drawer opens a printable invoice laid out as the client's template, numbered `INV-{yyyyMMdd}-{vehicleId}` and due on receipt; a Sales member's copy omits Payment and Balance due.
+DMS-29: the View pop-up has **Print** beside **Close**; it prints only the dealership name, VIN, year, make, model, list price, stock number, mileage and fuel type. DMS-30 and DMS-33: the sell pop-up takes a discount and dealer-named fee lines; HST is on sold price + fees − discount. A sold vehicle's drawer opens a printable invoice laid out as the client's template, numbered `INV-{yyyyMMdd}-{vehicleId}` and due on receipt; a Sales member's copy omits Payment and Balance due. DMS-35 adds the read-only Deal page under Dashboard, with purchase and sell title/condition side by side and audited Owner/Manager correction of the sell fields only.
 
 DMS-22 View is a labelled, focused dialog with details and a gallery, thumbnails or No photos; Close, overlay and Escape dismiss it. Shared photos use restricted routes and omit uploader identity. DMS-23 row thumbnails use derived cover ids. Protected images load as blobs through the API client and release object URLs on close/change. Viewing never changes inventory.
 
@@ -49,7 +49,7 @@ DMS-22 View is a labelled, focused dialog with details and a gallery, thumbnails
 
 Create/edit requires name, email, phone and address, with optional notes. Possible duplicates ask for confirmation rather than imposing uniqueness; an email warning does not mean the save failed. Link only a same-dealership vehicle: one active customer link per vehicle, several vehicles per customer. Linking does not sell. A sold vehicle can be linked, but its established link cannot be removed. Customer deletion is soft and is refused for a buyer of a sold vehicle. Related leads link to their detail or a prefilled new-lead form.
 
-CRM-19: a new customer has a status, Test drive or Purchased, with an in-stock car required for Purchased and optional for Test drive; the car is linked, not sold, and a DMS sale sets the buyer to Purchased. CRM-20: each row has a read-only View pop-up; ID document names appear only for the Owner.
+CRM-19: a new customer has a status, Test drive or Purchased, with an in-stock car required for Purchased and optional for Test drive; Purchased links the car, while Test drive creates a `vehicle_test_drive` history row and does not claim or lock the car. A DMS sale sets the buyer to Purchased. CRM-20: each row has a read-only View pop-up; ID document names appear only for the Owner. CRM-22 gives an existing customer a separate **Record a test drive** action and history list beside the ownership **Link vehicle** action.
 
 CRM-17 export is Owner-only and includes all active customers, independent of the visible filter/page. It contains contact fields, notes, active linked vehicles and creation date, uses UTF-8 BOM, CSV quoting and formula-prefix protection, and audits only the count.
 
