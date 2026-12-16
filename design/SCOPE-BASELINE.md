@@ -121,7 +121,7 @@ On 2026-12-15 the dealer-level feedback (`requirements/iteration-3/CR-Dealer-Lev
 
 - **DMS-31**: the title a vehicle is purchased with (`CLEAN` / `SALVAGE` / `REBUILT` / `AS_IS`), required on every vehicle added, and the title it is sold with, recorded separately because a vehicle bought `AS_IS` can be sold `CLEAN`; the Owner or a Manager corrects a recorded sell title. **Unfit** is no longer offered when a vehicle is added or edited, and stays in the Condition filter so older rows remain findable.
 - **DMS-32**: the sales-tax rate is picked per sale from a configured list of provincial rates, starting from the dealership's configured rate, and is stored with the sale.
-- **DMS-32 / DMS-33**: the dealer supplies a per-sale HST rate within the allowed range, and the fixed office fee is replaced by as many named fee lines as the dealer needs (at most 20), taxed with the sold price and listed on the invoice.
+- **DMS-32 / DMS-33**: the dealer picks the per-sale tax rate (federal and provincial tax shown apart), and the fixed office fee is replaced by as many named fee lines as the dealer needs (at most 20), taxed with the sold price and listed on the invoice.
 - **DMS-34**: money received when the sale is recorded goes on the sale's payment ledger, and the Sell pop-up shows the due balance.
 - **DMS-35**: a **Deal** page of sold vehicles, in the DMS layout, with the buyer from the CRM and the sell title editable by the Owner and Managers.
 - **DMS-36**: other dealerships' inventory offers 10, 50 or 100 rows per page and drops the Dealership column.

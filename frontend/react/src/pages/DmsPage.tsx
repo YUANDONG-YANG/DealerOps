@@ -623,9 +623,6 @@ export default function DmsPage() {
       setSellError('Discount cannot be more than the sold price plus the fees'); return;
     }
 
-    const taxRate = salesTax?.rates.find(r => String(r.rate) === sellForm.hstRate);
-    if (!taxRate) { setSellError('Choose the tax rate'); return; }
-
     if (!DATE_PATTERN.test(soldOn) || Number.isNaN(Date.parse(soldOn))) { setSellError('Use the format YYYY-MM-DD'); return; }
     if (soldOn > todayIso()) { setSellError('Date cannot be in the future'); return; }
     if (edit?.addedOn && soldOn < String(edit.addedOn)) { setSellError('Sold date cannot be before the date added'); return; }
@@ -644,6 +641,12 @@ export default function DmsPage() {
     if (newBuyer && (!created.name || !created.email || !created.phone || !created.homeAddress)) {
       setSellError('A new customer needs a name, email, phone and home address'); return;
     }
+
+    // Buyer errors are independent of the asynchronously loaded tax catalog, so report them
+    // before checking the selected rate. This keeps the dialog deterministic while the catalog
+    // request is still in flight.
+    const taxRate = salesTax?.rates.find(r => String(r.rate) === sellForm.hstRate);
+    if (!taxRate) { setSellError('Choose the tax rate'); return; }
 
     // Money taken at the till cannot be more than the buyer owes in all.
     const receivedText = sellForm.amountReceived.trim();

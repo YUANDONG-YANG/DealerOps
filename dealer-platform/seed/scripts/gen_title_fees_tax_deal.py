@@ -25,6 +25,7 @@ Deterministic: the same contract files always give the same SQL.
 import json
 import pathlib
 import re
+from decimal import Decimal, ROUND_HALF_UP
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 OUT = ROOT / "sql" / "12_title_fees_tax_deal.sql"
@@ -61,6 +62,12 @@ SALES = [
     {"rate": "0.12000", "fees": [], "discount": None, "received": None},
 ]
 DEFAULT_RATE = "0.13000"
+TAX_PARTS = {
+    "0.05000": [("GST", "0.05000")],
+    "0.12000": [("GST", "0.05000"), ("PST", "0.07000")],
+    "0.13000": [("HST", "0.13000")],
+    "0.14975": [("GST", "0.05000"), ("QST", "0.09975")],
+}
 
 
 def q(value):
@@ -71,6 +78,22 @@ def q(value):
 
 def fee_total(fees):
     return "%.2f" % sum(float(a) for _, a in fees)
+
+
+def tax_lines_json(net, rate):
+    """Return stored tax lines with each component rounded to cents independently."""
+    amount = Decimal(str(net))
+    parts = []
+    for name, part_rate in TAX_PARTS[rate]:
+        tax = (amount * Decimal(part_rate)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        parts.append(f'{{"name":{json.dumps(name)},"rate":{part_rate},"amount":{tax:.2f}}}')
+    return "[" + ",".join(parts) + "]"
+
+
+def tax_lines_sql(net_expression, rate):
+    parts = [f"JSON_OBJECT('name', {q(name)}, 'rate', {part_rate}, 'amount', ROUND({net_expression} * {part_rate}, 2))"
+             for name, part_rate in TAX_PARTS[rate]]
+    return "JSON_ARRAY(" + ", ".join(parts) + ")"
 
 
 lines = [
@@ -144,6 +167,8 @@ for i, v in enumerate(sold):
     net = (f"(sold_price + {total} - COALESCE(sold_discount, {discount or 0}))" if sale["fees"]
            else f"(sold_price - COALESCE(sold_discount, {discount or 0}))")
     sets.append(f"sold_hst = ROUND({net} * {rate}, 2)")
+    if sale["rate"]:
+        sets.append(f"sold_tax_lines = COALESCE(sold_tax_lines, {tax_lines_sql(net, rate)})")
     lines.append(f"UPDATE vehicle SET {', '.join(sets)} {where_v} {gate};")
     if sale["received"]:
         amount, method = sale["received"]
@@ -210,12 +235,14 @@ for d in dealers:
     actor = staff_of[email][0]
     net = float(RETURN_SALE["price"]) + float(RETURN_SALE["fee"]) - float(RETURN_SALE["discount"])
     hst = round(net * float(RETURN_SALE["rate"]) + 1e-9, 2)
+    tax_lines = tax_lines_json(Decimal(RETURN_SALE["price"]) + Decimal(RETURN_SALE["fee"])
+                               - Decimal(RETURN_SALE["discount"]), RETURN_SALE["rate"])
     lines.append(
         "INSERT INTO vehicle_sale_return (dealer_id, vehicle_id, reason, note, sold_on, sold_price, sold_hst,\n"
-        "    sold_hst_rate, sold_fee_total, sold_fees, sold_discount, sold_title_status, sold_condition_code,\n"
+        "    sold_hst_rate, sold_tax_lines, sold_fee_total, sold_fees, sold_discount, sold_title_status, sold_condition_code,\n"
         "    sold_total, sold_by, buyer_customer_id, sold_to_name, returned_by, returned_at)\n"
         f"SELECT {var}, v.id, {q(RETURN_SALE['reason'])}, {q(RETURN_SALE['note'])}, {q(RETURN_SALE['sold_on'])},\n"
-        f"       {RETURN_SALE['price']}, {hst:.2f}, {RETURN_SALE['rate']}, {RETURN_SALE['fee']},\n"
+        f"       {RETURN_SALE['price']}, {hst:.2f}, {RETURN_SALE['rate']}, {q(tax_lines)}, {RETURN_SALE['fee']},\n"
         "       JSON_ARRAY(JSON_OBJECT('name', 'Documentation fee', 'amount', "
         f"{RETURN_SALE['fee']})), {RETURN_SALE['discount']},\n"
         f"       'CLEAN', 'CERTIFIED', {net + hst:.2f}, {q(actor)}, NULL, 'Other buyer', {q(actor)},\n"

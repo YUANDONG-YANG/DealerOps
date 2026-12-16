@@ -161,7 +161,7 @@ INSERT INTO vehicle_sale_fee (dealer_id, vehicle_id, name, amount, line_no, crea
 SELECT @d02, v.id, 'Winter tires', 850.00, 1, TIMESTAMP(v.sold_on, '15:30:00')
 FROM vehicle v WHERE v.dealer_id = @d02 AND v.vin = '7MMVABCM7RN233189' AND v.status = 'SOLD'
   AND NOT EXISTS (SELECT 1 FROM vehicle_sale_fee f WHERE f.vehicle_id = v.id AND f.name = 'Winter tires');
-UPDATE vehicle SET sold_office_fee = 1349.00, sold_discount = COALESCE(sold_discount, 500.00), sold_title_status = COALESCE(sold_title_status, 'CLEAN'), sold_hst_rate = 0.13000, sold_condition_code = COALESCE(sold_condition_code, 'CERTIFIED'), sold_hst = ROUND((sold_price + 1349.00 - COALESCE(sold_discount, 500.00)) * 0.13000, 2) WHERE dealer_id = @d02 AND vin = '7MMVABCM7RN233189' AND status = 'SOLD' AND sold_hst_rate IS NULL;
+UPDATE vehicle SET sold_office_fee = 1349.00, sold_discount = COALESCE(sold_discount, 500.00), sold_title_status = COALESCE(sold_title_status, 'CLEAN'), sold_hst_rate = 0.13000, sold_condition_code = COALESCE(sold_condition_code, 'CERTIFIED'), sold_hst = ROUND((sold_price + 1349.00 - COALESCE(sold_discount, 500.00)) * 0.13000, 2), sold_tax_lines = COALESCE(sold_tax_lines, JSON_ARRAY(JSON_OBJECT('name', 'HST', 'rate', 0.13000, 'amount', ROUND((sold_price + 1349.00 - COALESCE(sold_discount, 500.00)) * 0.13000, 2)))) WHERE dealer_id = @d02 AND vin = '7MMVABCM7RN233189' AND status = 'SOLD' AND sold_hst_rate IS NULL;
 INSERT INTO vehicle_payment (dealer_id, vehicle_id, amount, method, paid_on, note, recorded_by, created_at)
 SELECT @d02, v.id, 2000.00, 'DEBIT', v.sold_on, NULL, COALESCE(v.sold_by, 'hiroshi.obrien'),
        TIMESTAMP(v.sold_on, '15:45:00')
@@ -171,7 +171,7 @@ INSERT INTO vehicle_sale_fee (dealer_id, vehicle_id, name, amount, line_no, crea
 SELECT @d04, v.id, 'Safety certification', 129.95, 0, TIMESTAMP(v.sold_on, '15:30:00')
 FROM vehicle v WHERE v.dealer_id = @d04 AND v.vin = '4T1DAACK5SU040700' AND v.status = 'SOLD'
   AND NOT EXISTS (SELECT 1 FROM vehicle_sale_fee f WHERE f.vehicle_id = v.id);
-UPDATE vehicle SET sold_office_fee = 129.95, sold_title_status = COALESCE(sold_title_status, 'CLEAN'), sold_hst_rate = 0.05000, sold_condition_code = COALESCE(sold_condition_code, 'AS_IS'), sold_hst = ROUND((sold_price + 129.95 - COALESCE(sold_discount, 0)) * 0.05000, 2) WHERE dealer_id = @d04 AND vin = '4T1DAACK5SU040700' AND status = 'SOLD' AND sold_hst_rate IS NULL;
+UPDATE vehicle SET sold_office_fee = 129.95, sold_title_status = COALESCE(sold_title_status, 'CLEAN'), sold_hst_rate = 0.05000, sold_condition_code = COALESCE(sold_condition_code, 'AS_IS'), sold_hst = ROUND((sold_price + 129.95 - COALESCE(sold_discount, 0)) * 0.05000, 2), sold_tax_lines = COALESCE(sold_tax_lines, JSON_ARRAY(JSON_OBJECT('name', 'GST', 'rate', 0.05000, 'amount', ROUND((sold_price + 129.95 - COALESCE(sold_discount, 0)) * 0.05000, 2)))) WHERE dealer_id = @d04 AND vin = '4T1DAACK5SU040700' AND status = 'SOLD' AND sold_hst_rate IS NULL;
 INSERT INTO vehicle_sale_fee (dealer_id, vehicle_id, name, amount, line_no, created_at)
 SELECT @d05, v.id, 'Admin fee', 299.00, 0, TIMESTAMP(v.sold_on, '15:30:00')
 FROM vehicle v WHERE v.dealer_id = @d05 AND v.vin = '3VV8B7AX9PM007636' AND v.status = 'SOLD'
@@ -184,13 +184,13 @@ INSERT INTO vehicle_sale_fee (dealer_id, vehicle_id, name, amount, line_no, crea
 SELECT @d05, v.id, 'Extended warranty', 1299.00, 2, TIMESTAMP(v.sold_on, '15:30:00')
 FROM vehicle v WHERE v.dealer_id = @d05 AND v.vin = '3VV8B7AX9PM007636' AND v.status = 'SOLD'
   AND NOT EXISTS (SELECT 1 FROM vehicle_sale_fee f WHERE f.vehicle_id = v.id AND f.name = 'Extended warranty');
-UPDATE vehicle SET sold_office_fee = 1747.00, sold_discount = COALESCE(sold_discount, 250.00), sold_title_status = COALESCE(sold_title_status, 'REBUILT'), sold_hst_rate = 0.14975, sold_condition_code = COALESCE(sold_condition_code, 'CERTIFIED'), sold_hst = ROUND((sold_price + 1747.00 - COALESCE(sold_discount, 250.00)) * 0.14975, 2) WHERE dealer_id = @d05 AND vin = '3VV8B7AX9PM007636' AND status = 'SOLD' AND sold_hst_rate IS NULL;
+UPDATE vehicle SET sold_office_fee = 1747.00, sold_discount = COALESCE(sold_discount, 250.00), sold_title_status = COALESCE(sold_title_status, 'REBUILT'), sold_hst_rate = 0.14975, sold_condition_code = COALESCE(sold_condition_code, 'CERTIFIED'), sold_hst = ROUND((sold_price + 1747.00 - COALESCE(sold_discount, 250.00)) * 0.14975, 2), sold_tax_lines = COALESCE(sold_tax_lines, JSON_ARRAY(JSON_OBJECT('name', 'GST', 'rate', 0.05000, 'amount', ROUND((sold_price + 1747.00 - COALESCE(sold_discount, 250.00)) * 0.05000, 2)), JSON_OBJECT('name', 'QST', 'rate', 0.09975, 'amount', ROUND((sold_price + 1747.00 - COALESCE(sold_discount, 250.00)) * 0.09975, 2)))) WHERE dealer_id = @d05 AND vin = '3VV8B7AX9PM007636' AND status = 'SOLD' AND sold_hst_rate IS NULL;
 INSERT INTO vehicle_payment (dealer_id, vehicle_id, amount, method, paid_on, note, recorded_by, created_at)
 SELECT @d05, v.id, 5000.00, 'FINANCING', v.sold_on, NULL, COALESCE(v.sold_by, 'victoria.bouchard'),
        TIMESTAMP(v.sold_on, '15:45:00')
 FROM vehicle v WHERE v.dealer_id = @d05 AND v.vin = '3VV8B7AX9PM007636' AND v.status = 'SOLD'
   AND NOT EXISTS (SELECT 1 FROM vehicle_payment p WHERE p.vehicle_id = v.id);
-UPDATE vehicle SET sold_title_status = COALESCE(sold_title_status, 'CLEAN'), sold_hst_rate = 0.12000, sold_condition_code = COALESCE(sold_condition_code, 'CERTIFIED'), sold_hst = ROUND((sold_price - COALESCE(sold_discount, 0)) * 0.12000, 2) WHERE dealer_id = @d05 AND vin = '5N1AT2MT1FC885548' AND status = 'SOLD' AND sold_hst_rate IS NULL;
+UPDATE vehicle SET sold_title_status = COALESCE(sold_title_status, 'CLEAN'), sold_hst_rate = 0.12000, sold_condition_code = COALESCE(sold_condition_code, 'CERTIFIED'), sold_hst = ROUND((sold_price - COALESCE(sold_discount, 0)) * 0.12000, 2), sold_tax_lines = COALESCE(sold_tax_lines, JSON_ARRAY(JSON_OBJECT('name', 'GST', 'rate', 0.05000, 'amount', ROUND((sold_price - COALESCE(sold_discount, 0)) * 0.05000, 2)), JSON_OBJECT('name', 'PST', 'rate', 0.07000, 'amount', ROUND((sold_price - COALESCE(sold_discount, 0)) * 0.07000, 2)))) WHERE dealer_id = @d05 AND vin = '5N1AT2MT1FC885548' AND status = 'SOLD' AND sold_hst_rate IS NULL;
 INSERT INTO vehicle_sale_fee (dealer_id, vehicle_id, name, amount, line_no, created_at)
 SELECT @d06, v.id, 'Office fee', 299.00, 0, TIMESTAMP(v.sold_on, '15:30:00')
 FROM vehicle v WHERE v.dealer_id = @d06 AND v.vin = '2T3B1RFV8MC183809' AND v.status = 'SOLD'
@@ -204,7 +204,7 @@ INSERT INTO vehicle_sale_fee (dealer_id, vehicle_id, name, amount, line_no, crea
 SELECT @d06, v.id, 'Winter tires', 850.00, 1, TIMESTAMP(v.sold_on, '15:30:00')
 FROM vehicle v WHERE v.dealer_id = @d06 AND v.vin = 'WA1EAAFY8N2095595' AND v.status = 'SOLD'
   AND NOT EXISTS (SELECT 1 FROM vehicle_sale_fee f WHERE f.vehicle_id = v.id AND f.name = 'Winter tires');
-UPDATE vehicle SET sold_office_fee = 1349.00, sold_discount = COALESCE(sold_discount, 500.00), sold_title_status = COALESCE(sold_title_status, 'CLEAN'), sold_hst_rate = 0.13000, sold_condition_code = COALESCE(sold_condition_code, 'CERTIFIED'), sold_hst = ROUND((sold_price + 1349.00 - COALESCE(sold_discount, 500.00)) * 0.13000, 2) WHERE dealer_id = @d06 AND vin = 'WA1EAAFY8N2095595' AND status = 'SOLD' AND sold_hst_rate IS NULL;
+UPDATE vehicle SET sold_office_fee = 1349.00, sold_discount = COALESCE(sold_discount, 500.00), sold_title_status = COALESCE(sold_title_status, 'CLEAN'), sold_hst_rate = 0.13000, sold_condition_code = COALESCE(sold_condition_code, 'CERTIFIED'), sold_hst = ROUND((sold_price + 1349.00 - COALESCE(sold_discount, 500.00)) * 0.13000, 2), sold_tax_lines = COALESCE(sold_tax_lines, JSON_ARRAY(JSON_OBJECT('name', 'HST', 'rate', 0.13000, 'amount', ROUND((sold_price + 1349.00 - COALESCE(sold_discount, 500.00)) * 0.13000, 2)))) WHERE dealer_id = @d06 AND vin = 'WA1EAAFY8N2095595' AND status = 'SOLD' AND sold_hst_rate IS NULL;
 INSERT INTO vehicle_payment (dealer_id, vehicle_id, amount, method, paid_on, note, recorded_by, created_at)
 SELECT @d06, v.id, 2000.00, 'DEBIT', v.sold_on, NULL, COALESCE(v.sold_by, 'connor.garcia'),
        TIMESTAMP(v.sold_on, '15:45:00')
@@ -214,7 +214,7 @@ INSERT INTO vehicle_sale_fee (dealer_id, vehicle_id, name, amount, line_no, crea
 SELECT @d07, v.id, 'Safety certification', 129.95, 0, TIMESTAMP(v.sold_on, '15:30:00')
 FROM vehicle v WHERE v.dealer_id = @d07 AND v.vin = '3VV4B7AX7NM176503' AND v.status = 'SOLD'
   AND NOT EXISTS (SELECT 1 FROM vehicle_sale_fee f WHERE f.vehicle_id = v.id);
-UPDATE vehicle SET sold_office_fee = 129.95, sold_title_status = COALESCE(sold_title_status, 'REBUILT'), sold_hst_rate = 0.05000, sold_condition_code = COALESCE(sold_condition_code, 'AS_IS'), sold_hst = ROUND((sold_price + 129.95 - COALESCE(sold_discount, 0)) * 0.05000, 2) WHERE dealer_id = @d07 AND vin = '3VV4B7AX7NM176503' AND status = 'SOLD' AND sold_hst_rate IS NULL;
+UPDATE vehicle SET sold_office_fee = 129.95, sold_title_status = COALESCE(sold_title_status, 'REBUILT'), sold_hst_rate = 0.05000, sold_condition_code = COALESCE(sold_condition_code, 'AS_IS'), sold_hst = ROUND((sold_price + 129.95 - COALESCE(sold_discount, 0)) * 0.05000, 2), sold_tax_lines = COALESCE(sold_tax_lines, JSON_ARRAY(JSON_OBJECT('name', 'GST', 'rate', 0.05000, 'amount', ROUND((sold_price + 129.95 - COALESCE(sold_discount, 0)) * 0.05000, 2)))) WHERE dealer_id = @d07 AND vin = '3VV4B7AX7NM176503' AND status = 'SOLD' AND sold_hst_rate IS NULL;
 INSERT INTO vehicle_sale_fee (dealer_id, vehicle_id, name, amount, line_no, created_at)
 SELECT @d07, v.id, 'Admin fee', 299.00, 0, TIMESTAMP(v.sold_on, '15:30:00')
 FROM vehicle v WHERE v.dealer_id = @d07 AND v.vin = '5NMS3DAJ1PH645619' AND v.status = 'SOLD'
@@ -227,13 +227,13 @@ INSERT INTO vehicle_sale_fee (dealer_id, vehicle_id, name, amount, line_no, crea
 SELECT @d07, v.id, 'Extended warranty', 1299.00, 2, TIMESTAMP(v.sold_on, '15:30:00')
 FROM vehicle v WHERE v.dealer_id = @d07 AND v.vin = '5NMS3DAJ1PH645619' AND v.status = 'SOLD'
   AND NOT EXISTS (SELECT 1 FROM vehicle_sale_fee f WHERE f.vehicle_id = v.id AND f.name = 'Extended warranty');
-UPDATE vehicle SET sold_office_fee = 1747.00, sold_discount = COALESCE(sold_discount, 250.00), sold_title_status = COALESCE(sold_title_status, 'SALVAGE'), sold_hst_rate = 0.14975, sold_condition_code = COALESCE(sold_condition_code, 'CERTIFIED'), sold_hst = ROUND((sold_price + 1747.00 - COALESCE(sold_discount, 250.00)) * 0.14975, 2) WHERE dealer_id = @d07 AND vin = '5NMS3DAJ1PH645619' AND status = 'SOLD' AND sold_hst_rate IS NULL;
+UPDATE vehicle SET sold_office_fee = 1747.00, sold_discount = COALESCE(sold_discount, 250.00), sold_title_status = COALESCE(sold_title_status, 'SALVAGE'), sold_hst_rate = 0.14975, sold_condition_code = COALESCE(sold_condition_code, 'CERTIFIED'), sold_hst = ROUND((sold_price + 1747.00 - COALESCE(sold_discount, 250.00)) * 0.14975, 2), sold_tax_lines = COALESCE(sold_tax_lines, JSON_ARRAY(JSON_OBJECT('name', 'GST', 'rate', 0.05000, 'amount', ROUND((sold_price + 1747.00 - COALESCE(sold_discount, 250.00)) * 0.05000, 2)), JSON_OBJECT('name', 'QST', 'rate', 0.09975, 'amount', ROUND((sold_price + 1747.00 - COALESCE(sold_discount, 250.00)) * 0.09975, 2)))) WHERE dealer_id = @d07 AND vin = '5NMS3DAJ1PH645619' AND status = 'SOLD' AND sold_hst_rate IS NULL;
 INSERT INTO vehicle_payment (dealer_id, vehicle_id, amount, method, paid_on, note, recorded_by, created_at)
 SELECT @d07, v.id, 5000.00, 'FINANCING', v.sold_on, NULL, COALESCE(v.sold_by, 'fatima.stewart'),
        TIMESTAMP(v.sold_on, '15:45:00')
 FROM vehicle v WHERE v.dealer_id = @d07 AND v.vin = '5NMS3DAJ1PH645619' AND v.status = 'SOLD'
   AND NOT EXISTS (SELECT 1 FROM vehicle_payment p WHERE p.vehicle_id = v.id);
-UPDATE vehicle SET sold_title_status = COALESCE(sold_title_status, 'CLEAN'), sold_hst_rate = 0.12000, sold_condition_code = COALESCE(sold_condition_code, 'CERTIFIED'), sold_hst = ROUND((sold_price - COALESCE(sold_discount, 0)) * 0.12000, 2) WHERE dealer_id = @d08 AND vin = '1N4BL4BW3PN391124' AND status = 'SOLD' AND sold_hst_rate IS NULL;
+UPDATE vehicle SET sold_title_status = COALESCE(sold_title_status, 'CLEAN'), sold_hst_rate = 0.12000, sold_condition_code = COALESCE(sold_condition_code, 'CERTIFIED'), sold_hst = ROUND((sold_price - COALESCE(sold_discount, 0)) * 0.12000, 2), sold_tax_lines = COALESCE(sold_tax_lines, JSON_ARRAY(JSON_OBJECT('name', 'GST', 'rate', 0.05000, 'amount', ROUND((sold_price - COALESCE(sold_discount, 0)) * 0.05000, 2)), JSON_OBJECT('name', 'PST', 'rate', 0.07000, 'amount', ROUND((sold_price - COALESCE(sold_discount, 0)) * 0.07000, 2)))) WHERE dealer_id = @d08 AND vin = '1N4BL4BW3PN391124' AND status = 'SOLD' AND sold_hst_rate IS NULL;
 INSERT INTO vehicle_sale_fee (dealer_id, vehicle_id, name, amount, line_no, created_at)
 SELECT @d09, v.id, 'Office fee', 299.00, 0, TIMESTAMP(v.sold_on, '15:30:00')
 FROM vehicle v WHERE v.dealer_id = @d09 AND v.vin = '1C4RJFAG2MC684492' AND v.status = 'SOLD'
@@ -247,7 +247,7 @@ INSERT INTO vehicle_sale_fee (dealer_id, vehicle_id, name, amount, line_no, crea
 SELECT @d09, v.id, 'Winter tires', 850.00, 1, TIMESTAMP(v.sold_on, '15:30:00')
 FROM vehicle v WHERE v.dealer_id = @d09 AND v.vin = 'WBA3C3C55FK202646' AND v.status = 'SOLD'
   AND NOT EXISTS (SELECT 1 FROM vehicle_sale_fee f WHERE f.vehicle_id = v.id AND f.name = 'Winter tires');
-UPDATE vehicle SET sold_office_fee = 1349.00, sold_discount = COALESCE(sold_discount, 500.00), sold_title_status = COALESCE(sold_title_status, 'CLEAN'), sold_hst_rate = 0.13000, sold_condition_code = COALESCE(sold_condition_code, 'CERTIFIED'), sold_hst = ROUND((sold_price + 1349.00 - COALESCE(sold_discount, 500.00)) * 0.13000, 2) WHERE dealer_id = @d09 AND vin = 'WBA3C3C55FK202646' AND status = 'SOLD' AND sold_hst_rate IS NULL;
+UPDATE vehicle SET sold_office_fee = 1349.00, sold_discount = COALESCE(sold_discount, 500.00), sold_title_status = COALESCE(sold_title_status, 'CLEAN'), sold_hst_rate = 0.13000, sold_condition_code = COALESCE(sold_condition_code, 'CERTIFIED'), sold_hst = ROUND((sold_price + 1349.00 - COALESCE(sold_discount, 500.00)) * 0.13000, 2), sold_tax_lines = COALESCE(sold_tax_lines, JSON_ARRAY(JSON_OBJECT('name', 'HST', 'rate', 0.13000, 'amount', ROUND((sold_price + 1349.00 - COALESCE(sold_discount, 500.00)) * 0.13000, 2)))) WHERE dealer_id = @d09 AND vin = 'WBA3C3C55FK202646' AND status = 'SOLD' AND sold_hst_rate IS NULL;
 INSERT INTO vehicle_payment (dealer_id, vehicle_id, amount, method, paid_on, note, recorded_by, created_at)
 SELECT @d09, v.id, 2000.00, 'DEBIT', v.sold_on, NULL, COALESCE(v.sold_by, 'kwame.singh'),
        TIMESTAMP(v.sold_on, '15:45:00')
@@ -257,7 +257,7 @@ INSERT INTO vehicle_sale_fee (dealer_id, vehicle_id, name, amount, line_no, crea
 SELECT @d09, v.id, 'Safety certification', 129.95, 0, TIMESTAMP(v.sold_on, '15:30:00')
 FROM vehicle v WHERE v.dealer_id = @d09 AND v.vin = '4S4BTHJD9L3216900' AND v.status = 'SOLD'
   AND NOT EXISTS (SELECT 1 FROM vehicle_sale_fee f WHERE f.vehicle_id = v.id);
-UPDATE vehicle SET sold_office_fee = 129.95, sold_title_status = COALESCE(sold_title_status, 'SALVAGE'), sold_hst_rate = 0.05000, sold_condition_code = COALESCE(sold_condition_code, 'AS_IS'), sold_hst = ROUND((sold_price + 129.95 - COALESCE(sold_discount, 0)) * 0.05000, 2) WHERE dealer_id = @d09 AND vin = '4S4BTHJD9L3216900' AND status = 'SOLD' AND sold_hst_rate IS NULL;
+UPDATE vehicle SET sold_office_fee = 129.95, sold_title_status = COALESCE(sold_title_status, 'SALVAGE'), sold_hst_rate = 0.05000, sold_condition_code = COALESCE(sold_condition_code, 'AS_IS'), sold_hst = ROUND((sold_price + 129.95 - COALESCE(sold_discount, 0)) * 0.05000, 2), sold_tax_lines = COALESCE(sold_tax_lines, JSON_ARRAY(JSON_OBJECT('name', 'GST', 'rate', 0.05000, 'amount', ROUND((sold_price + 129.95 - COALESCE(sold_discount, 0)) * 0.05000, 2)))) WHERE dealer_id = @d09 AND vin = '4S4BTHJD9L3216900' AND status = 'SOLD' AND sold_hst_rate IS NULL;
 INSERT INTO vehicle_sale_fee (dealer_id, vehicle_id, name, amount, line_no, created_at)
 SELECT @d10, v.id, 'Admin fee', 299.00, 0, TIMESTAMP(v.sold_on, '15:30:00')
 FROM vehicle v WHERE v.dealer_id = @d10 AND v.vin = 'JN8BT3AB0RW443555' AND v.status = 'SOLD'
@@ -270,13 +270,13 @@ INSERT INTO vehicle_sale_fee (dealer_id, vehicle_id, name, amount, line_no, crea
 SELECT @d10, v.id, 'Extended warranty', 1299.00, 2, TIMESTAMP(v.sold_on, '15:30:00')
 FROM vehicle v WHERE v.dealer_id = @d10 AND v.vin = 'JN8BT3AB0RW443555' AND v.status = 'SOLD'
   AND NOT EXISTS (SELECT 1 FROM vehicle_sale_fee f WHERE f.vehicle_id = v.id AND f.name = 'Extended warranty');
-UPDATE vehicle SET sold_office_fee = 1747.00, sold_discount = COALESCE(sold_discount, 250.00), sold_title_status = COALESCE(sold_title_status, 'CLEAN'), sold_hst_rate = 0.14975, sold_condition_code = COALESCE(sold_condition_code, 'CERTIFIED'), sold_hst = ROUND((sold_price + 1747.00 - COALESCE(sold_discount, 250.00)) * 0.14975, 2) WHERE dealer_id = @d10 AND vin = 'JN8BT3AB0RW443555' AND status = 'SOLD' AND sold_hst_rate IS NULL;
+UPDATE vehicle SET sold_office_fee = 1747.00, sold_discount = COALESCE(sold_discount, 250.00), sold_title_status = COALESCE(sold_title_status, 'CLEAN'), sold_hst_rate = 0.14975, sold_condition_code = COALESCE(sold_condition_code, 'CERTIFIED'), sold_hst = ROUND((sold_price + 1747.00 - COALESCE(sold_discount, 250.00)) * 0.14975, 2), sold_tax_lines = COALESCE(sold_tax_lines, JSON_ARRAY(JSON_OBJECT('name', 'GST', 'rate', 0.05000, 'amount', ROUND((sold_price + 1747.00 - COALESCE(sold_discount, 250.00)) * 0.05000, 2)), JSON_OBJECT('name', 'QST', 'rate', 0.09975, 'amount', ROUND((sold_price + 1747.00 - COALESCE(sold_discount, 250.00)) * 0.09975, 2)))) WHERE dealer_id = @d10 AND vin = 'JN8BT3AB0RW443555' AND status = 'SOLD' AND sold_hst_rate IS NULL;
 INSERT INTO vehicle_payment (dealer_id, vehicle_id, amount, method, paid_on, note, recorded_by, created_at)
 SELECT @d10, v.id, 5000.00, 'FINANCING', v.sold_on, NULL, COALESCE(v.sold_by, 'arjun.rahman'),
        TIMESTAMP(v.sold_on, '15:45:00')
 FROM vehicle v WHERE v.dealer_id = @d10 AND v.vin = 'JN8BT3AB0RW443555' AND v.status = 'SOLD'
   AND NOT EXISTS (SELECT 1 FROM vehicle_payment p WHERE p.vehicle_id = v.id);
-UPDATE vehicle SET sold_title_status = COALESCE(sold_title_status, 'SALVAGE'), sold_hst_rate = 0.12000, sold_condition_code = COALESCE(sold_condition_code, 'CERTIFIED'), sold_hst = ROUND((sold_price - COALESCE(sold_discount, 0)) * 0.12000, 2) WHERE dealer_id = @d11 AND vin = '1FTFW1E57LKF56334' AND status = 'SOLD' AND sold_hst_rate IS NULL;
+UPDATE vehicle SET sold_title_status = COALESCE(sold_title_status, 'SALVAGE'), sold_hst_rate = 0.12000, sold_condition_code = COALESCE(sold_condition_code, 'CERTIFIED'), sold_hst = ROUND((sold_price - COALESCE(sold_discount, 0)) * 0.12000, 2), sold_tax_lines = COALESCE(sold_tax_lines, JSON_ARRAY(JSON_OBJECT('name', 'GST', 'rate', 0.05000, 'amount', ROUND((sold_price - COALESCE(sold_discount, 0)) * 0.05000, 2)), JSON_OBJECT('name', 'PST', 'rate', 0.07000, 'amount', ROUND((sold_price - COALESCE(sold_discount, 0)) * 0.07000, 2)))) WHERE dealer_id = @d11 AND vin = '1FTFW1E57LKF56334' AND status = 'SOLD' AND sold_hst_rate IS NULL;
 INSERT INTO vehicle_sale_fee (dealer_id, vehicle_id, name, amount, line_no, created_at)
 SELECT @d12, v.id, 'Office fee', 299.00, 0, TIMESTAMP(v.sold_on, '15:30:00')
 FROM vehicle v WHERE v.dealer_id = @d12 AND v.vin = '1N4BL4CW2RN406679' AND v.status = 'SOLD'
@@ -290,7 +290,7 @@ INSERT INTO vehicle_sale_fee (dealer_id, vehicle_id, name, amount, line_no, crea
 SELECT @d13, v.id, 'Winter tires', 850.00, 1, TIMESTAMP(v.sold_on, '15:30:00')
 FROM vehicle v WHERE v.dealer_id = @d13 AND v.vin = '3VWSM7BUXNM031523' AND v.status = 'SOLD'
   AND NOT EXISTS (SELECT 1 FROM vehicle_sale_fee f WHERE f.vehicle_id = v.id AND f.name = 'Winter tires');
-UPDATE vehicle SET sold_office_fee = 1349.00, sold_discount = COALESCE(sold_discount, 500.00), sold_title_status = COALESCE(sold_title_status, 'SALVAGE'), sold_hst_rate = 0.13000, sold_condition_code = COALESCE(sold_condition_code, 'CERTIFIED'), sold_hst = ROUND((sold_price + 1349.00 - COALESCE(sold_discount, 500.00)) * 0.13000, 2) WHERE dealer_id = @d13 AND vin = '3VWSM7BUXNM031523' AND status = 'SOLD' AND sold_hst_rate IS NULL;
+UPDATE vehicle SET sold_office_fee = 1349.00, sold_discount = COALESCE(sold_discount, 500.00), sold_title_status = COALESCE(sold_title_status, 'SALVAGE'), sold_hst_rate = 0.13000, sold_condition_code = COALESCE(sold_condition_code, 'CERTIFIED'), sold_hst = ROUND((sold_price + 1349.00 - COALESCE(sold_discount, 500.00)) * 0.13000, 2), sold_tax_lines = COALESCE(sold_tax_lines, JSON_ARRAY(JSON_OBJECT('name', 'HST', 'rate', 0.13000, 'amount', ROUND((sold_price + 1349.00 - COALESCE(sold_discount, 500.00)) * 0.13000, 2)))) WHERE dealer_id = @d13 AND vin = '3VWSM7BUXNM031523' AND status = 'SOLD' AND sold_hst_rate IS NULL;
 INSERT INTO vehicle_payment (dealer_id, vehicle_id, amount, method, paid_on, note, recorded_by, created_at)
 SELECT @d13, v.id, 2000.00, 'DEBIT', v.sold_on, NULL, COALESCE(v.sold_by, 'lucas.smith'),
        TIMESTAMP(v.sold_on, '15:45:00')
@@ -300,7 +300,7 @@ INSERT INTO vehicle_sale_fee (dealer_id, vehicle_id, name, amount, line_no, crea
 SELECT @d13, v.id, 'Safety certification', 129.95, 0, TIMESTAMP(v.sold_on, '15:30:00')
 FROM vehicle v WHERE v.dealer_id = @d13 AND v.vin = '2T1BURHE7FC453774' AND v.status = 'SOLD'
   AND NOT EXISTS (SELECT 1 FROM vehicle_sale_fee f WHERE f.vehicle_id = v.id);
-UPDATE vehicle SET sold_office_fee = 129.95, sold_title_status = COALESCE(sold_title_status, 'CLEAN'), sold_hst_rate = 0.05000, sold_condition_code = COALESCE(sold_condition_code, 'AS_IS'), sold_hst = ROUND((sold_price + 129.95 - COALESCE(sold_discount, 0)) * 0.05000, 2) WHERE dealer_id = @d13 AND vin = '2T1BURHE7FC453774' AND status = 'SOLD' AND sold_hst_rate IS NULL;
+UPDATE vehicle SET sold_office_fee = 129.95, sold_title_status = COALESCE(sold_title_status, 'CLEAN'), sold_hst_rate = 0.05000, sold_condition_code = COALESCE(sold_condition_code, 'AS_IS'), sold_hst = ROUND((sold_price + 129.95 - COALESCE(sold_discount, 0)) * 0.05000, 2), sold_tax_lines = COALESCE(sold_tax_lines, JSON_ARRAY(JSON_OBJECT('name', 'GST', 'rate', 0.05000, 'amount', ROUND((sold_price + 129.95 - COALESCE(sold_discount, 0)) * 0.05000, 2)))) WHERE dealer_id = @d13 AND vin = '2T1BURHE7FC453774' AND status = 'SOLD' AND sold_hst_rate IS NULL;
 INSERT INTO vehicle_sale_fee (dealer_id, vehicle_id, name, amount, line_no, created_at)
 SELECT @d14, v.id, 'Admin fee', 299.00, 0, TIMESTAMP(v.sold_on, '15:30:00')
 FROM vehicle v WHERE v.dealer_id = @d14 AND v.vin = 'JM3KFBDL6H0207454' AND v.status = 'SOLD'
@@ -313,13 +313,13 @@ INSERT INTO vehicle_sale_fee (dealer_id, vehicle_id, name, amount, line_no, crea
 SELECT @d14, v.id, 'Extended warranty', 1299.00, 2, TIMESTAMP(v.sold_on, '15:30:00')
 FROM vehicle v WHERE v.dealer_id = @d14 AND v.vin = 'JM3KFBDL6H0207454' AND v.status = 'SOLD'
   AND NOT EXISTS (SELECT 1 FROM vehicle_sale_fee f WHERE f.vehicle_id = v.id AND f.name = 'Extended warranty');
-UPDATE vehicle SET sold_office_fee = 1747.00, sold_discount = COALESCE(sold_discount, 250.00), sold_title_status = COALESCE(sold_title_status, 'REBUILT'), sold_hst_rate = 0.14975, sold_condition_code = COALESCE(sold_condition_code, 'CERTIFIED'), sold_hst = ROUND((sold_price + 1747.00 - COALESCE(sold_discount, 250.00)) * 0.14975, 2) WHERE dealer_id = @d14 AND vin = 'JM3KFBDL6H0207454' AND status = 'SOLD' AND sold_hst_rate IS NULL;
+UPDATE vehicle SET sold_office_fee = 1747.00, sold_discount = COALESCE(sold_discount, 250.00), sold_title_status = COALESCE(sold_title_status, 'REBUILT'), sold_hst_rate = 0.14975, sold_condition_code = COALESCE(sold_condition_code, 'CERTIFIED'), sold_hst = ROUND((sold_price + 1747.00 - COALESCE(sold_discount, 250.00)) * 0.14975, 2), sold_tax_lines = COALESCE(sold_tax_lines, JSON_ARRAY(JSON_OBJECT('name', 'GST', 'rate', 0.05000, 'amount', ROUND((sold_price + 1747.00 - COALESCE(sold_discount, 250.00)) * 0.05000, 2)), JSON_OBJECT('name', 'QST', 'rate', 0.09975, 'amount', ROUND((sold_price + 1747.00 - COALESCE(sold_discount, 250.00)) * 0.09975, 2)))) WHERE dealer_id = @d14 AND vin = 'JM3KFBDL6H0207454' AND status = 'SOLD' AND sold_hst_rate IS NULL;
 INSERT INTO vehicle_payment (dealer_id, vehicle_id, amount, method, paid_on, note, recorded_by, created_at)
 SELECT @d14, v.id, 5000.00, 'FINANCING', v.sold_on, NULL, COALESCE(v.sold_by, 'arjun.silva'),
        TIMESTAMP(v.sold_on, '15:45:00')
 FROM vehicle v WHERE v.dealer_id = @d14 AND v.vin = 'JM3KFBDL6H0207454' AND v.status = 'SOLD'
   AND NOT EXISTS (SELECT 1 FROM vehicle_payment p WHERE p.vehicle_id = v.id);
-UPDATE vehicle SET sold_title_status = COALESCE(sold_title_status, 'CLEAN'), sold_hst_rate = 0.12000, sold_condition_code = COALESCE(sold_condition_code, 'CERTIFIED'), sold_hst = ROUND((sold_price - COALESCE(sold_discount, 0)) * 0.12000, 2) WHERE dealer_id = @d14 AND vin = '3VV2B7AX7LM006064' AND status = 'SOLD' AND sold_hst_rate IS NULL;
+UPDATE vehicle SET sold_title_status = COALESCE(sold_title_status, 'CLEAN'), sold_hst_rate = 0.12000, sold_condition_code = COALESCE(sold_condition_code, 'CERTIFIED'), sold_hst = ROUND((sold_price - COALESCE(sold_discount, 0)) * 0.12000, 2), sold_tax_lines = COALESCE(sold_tax_lines, JSON_ARRAY(JSON_OBJECT('name', 'GST', 'rate', 0.05000, 'amount', ROUND((sold_price - COALESCE(sold_discount, 0)) * 0.05000, 2)), JSON_OBJECT('name', 'PST', 'rate', 0.07000, 'amount', ROUND((sold_price - COALESCE(sold_discount, 0)) * 0.07000, 2)))) WHERE dealer_id = @d14 AND vin = '3VV2B7AX7LM006064' AND status = 'SOLD' AND sold_hst_rate IS NULL;
 INSERT INTO vehicle_sale_fee (dealer_id, vehicle_id, name, amount, line_no, created_at)
 SELECT @d15, v.id, 'Office fee', 299.00, 0, TIMESTAMP(v.sold_on, '15:30:00')
 FROM vehicle v WHERE v.dealer_id = @d15 AND v.vin = '1C4RJHAG6RC112196' AND v.status = 'SOLD'
@@ -333,7 +333,7 @@ INSERT INTO vehicle_sale_fee (dealer_id, vehicle_id, name, amount, line_no, crea
 SELECT @d15, v.id, 'Winter tires', 850.00, 1, TIMESTAMP(v.sold_on, '15:30:00')
 FROM vehicle v WHERE v.dealer_id = @d15 AND v.vin = '1C4HJXDG1PW643254' AND v.status = 'SOLD'
   AND NOT EXISTS (SELECT 1 FROM vehicle_sale_fee f WHERE f.vehicle_id = v.id AND f.name = 'Winter tires');
-UPDATE vehicle SET sold_office_fee = 1349.00, sold_discount = COALESCE(sold_discount, 500.00), sold_title_status = COALESCE(sold_title_status, 'CLEAN'), sold_hst_rate = 0.13000, sold_condition_code = COALESCE(sold_condition_code, 'CERTIFIED'), sold_hst = ROUND((sold_price + 1349.00 - COALESCE(sold_discount, 500.00)) * 0.13000, 2) WHERE dealer_id = @d15 AND vin = '1C4HJXDG1PW643254' AND status = 'SOLD' AND sold_hst_rate IS NULL;
+UPDATE vehicle SET sold_office_fee = 1349.00, sold_discount = COALESCE(sold_discount, 500.00), sold_title_status = COALESCE(sold_title_status, 'CLEAN'), sold_hst_rate = 0.13000, sold_condition_code = COALESCE(sold_condition_code, 'CERTIFIED'), sold_hst = ROUND((sold_price + 1349.00 - COALESCE(sold_discount, 500.00)) * 0.13000, 2), sold_tax_lines = COALESCE(sold_tax_lines, JSON_ARRAY(JSON_OBJECT('name', 'HST', 'rate', 0.13000, 'amount', ROUND((sold_price + 1349.00 - COALESCE(sold_discount, 500.00)) * 0.13000, 2)))) WHERE dealer_id = @d15 AND vin = '1C4HJXDG1PW643254' AND status = 'SOLD' AND sold_hst_rate IS NULL;
 INSERT INTO vehicle_payment (dealer_id, vehicle_id, amount, method, paid_on, note, recorded_by, created_at)
 SELECT @d15, v.id, 2000.00, 'DEBIT', v.sold_on, NULL, COALESCE(v.sold_by, 'lucas.ivanov'),
        TIMESTAMP(v.sold_on, '15:45:00')
@@ -343,7 +343,7 @@ INSERT INTO vehicle_sale_fee (dealer_id, vehicle_id, name, amount, line_no, crea
 SELECT @d15, v.id, 'Safety certification', 129.95, 0, TIMESTAMP(v.sold_on, '15:30:00')
 FROM vehicle v WHERE v.dealer_id = @d15 AND v.vin = '1C6SRFVT0NN277933' AND v.status = 'SOLD'
   AND NOT EXISTS (SELECT 1 FROM vehicle_sale_fee f WHERE f.vehicle_id = v.id);
-UPDATE vehicle SET sold_office_fee = 129.95, sold_title_status = COALESCE(sold_title_status, 'REBUILT'), sold_hst_rate = 0.05000, sold_condition_code = COALESCE(sold_condition_code, 'AS_IS'), sold_hst = ROUND((sold_price + 129.95 - COALESCE(sold_discount, 0)) * 0.05000, 2) WHERE dealer_id = @d15 AND vin = '1C6SRFVT0NN277933' AND status = 'SOLD' AND sold_hst_rate IS NULL;
+UPDATE vehicle SET sold_office_fee = 129.95, sold_title_status = COALESCE(sold_title_status, 'REBUILT'), sold_hst_rate = 0.05000, sold_condition_code = COALESCE(sold_condition_code, 'AS_IS'), sold_hst = ROUND((sold_price + 129.95 - COALESCE(sold_discount, 0)) * 0.05000, 2), sold_tax_lines = COALESCE(sold_tax_lines, JSON_ARRAY(JSON_OBJECT('name', 'GST', 'rate', 0.05000, 'amount', ROUND((sold_price + 129.95 - COALESCE(sold_discount, 0)) * 0.05000, 2)))) WHERE dealer_id = @d15 AND vin = '1C6SRFVT0NN277933' AND status = 'SOLD' AND sold_hst_rate IS NULL;
 INSERT INTO vehicle_sale_fee (dealer_id, vehicle_id, name, amount, line_no, created_at)
 SELECT @d16, v.id, 'Admin fee', 299.00, 0, TIMESTAMP(v.sold_on, '15:30:00')
 FROM vehicle v WHERE v.dealer_id = @d16 AND v.vin = '1C4AJWAG6GL224317' AND v.status = 'SOLD'
@@ -356,13 +356,13 @@ INSERT INTO vehicle_sale_fee (dealer_id, vehicle_id, name, amount, line_no, crea
 SELECT @d16, v.id, 'Extended warranty', 1299.00, 2, TIMESTAMP(v.sold_on, '15:30:00')
 FROM vehicle v WHERE v.dealer_id = @d16 AND v.vin = '1C4AJWAG6GL224317' AND v.status = 'SOLD'
   AND NOT EXISTS (SELECT 1 FROM vehicle_sale_fee f WHERE f.vehicle_id = v.id AND f.name = 'Extended warranty');
-UPDATE vehicle SET sold_office_fee = 1747.00, sold_discount = COALESCE(sold_discount, 250.00), sold_title_status = COALESCE(sold_title_status, 'CLEAN'), sold_hst_rate = 0.14975, sold_condition_code = COALESCE(sold_condition_code, 'CERTIFIED'), sold_hst = ROUND((sold_price + 1747.00 - COALESCE(sold_discount, 250.00)) * 0.14975, 2) WHERE dealer_id = @d16 AND vin = '1C4AJWAG6GL224317' AND status = 'SOLD' AND sold_hst_rate IS NULL;
+UPDATE vehicle SET sold_office_fee = 1747.00, sold_discount = COALESCE(sold_discount, 250.00), sold_title_status = COALESCE(sold_title_status, 'CLEAN'), sold_hst_rate = 0.14975, sold_condition_code = COALESCE(sold_condition_code, 'CERTIFIED'), sold_hst = ROUND((sold_price + 1747.00 - COALESCE(sold_discount, 250.00)) * 0.14975, 2), sold_tax_lines = COALESCE(sold_tax_lines, JSON_ARRAY(JSON_OBJECT('name', 'GST', 'rate', 0.05000, 'amount', ROUND((sold_price + 1747.00 - COALESCE(sold_discount, 250.00)) * 0.05000, 2)), JSON_OBJECT('name', 'QST', 'rate', 0.09975, 'amount', ROUND((sold_price + 1747.00 - COALESCE(sold_discount, 250.00)) * 0.09975, 2)))) WHERE dealer_id = @d16 AND vin = '1C4AJWAG6GL224317' AND status = 'SOLD' AND sold_hst_rate IS NULL;
 INSERT INTO vehicle_payment (dealer_id, vehicle_id, amount, method, paid_on, note, recorded_by, created_at)
 SELECT @d16, v.id, 5000.00, 'FINANCING', v.sold_on, NULL, COALESCE(v.sold_by, 'chloe.roy'),
        TIMESTAMP(v.sold_on, '15:45:00')
 FROM vehicle v WHERE v.dealer_id = @d16 AND v.vin = '1C4AJWAG6GL224317' AND v.status = 'SOLD'
   AND NOT EXISTS (SELECT 1 FROM vehicle_payment p WHERE p.vehicle_id = v.id);
-UPDATE vehicle SET sold_title_status = COALESCE(sold_title_status, 'CLEAN'), sold_hst_rate = 0.12000, sold_condition_code = COALESCE(sold_condition_code, 'CERTIFIED'), sold_hst = ROUND((sold_price - COALESCE(sold_discount, 0)) * 0.12000, 2) WHERE dealer_id = @d16 AND vin = '2T2BZMCA6JC137831' AND status = 'SOLD' AND sold_hst_rate IS NULL;
+UPDATE vehicle SET sold_title_status = COALESCE(sold_title_status, 'CLEAN'), sold_hst_rate = 0.12000, sold_condition_code = COALESCE(sold_condition_code, 'CERTIFIED'), sold_hst = ROUND((sold_price - COALESCE(sold_discount, 0)) * 0.12000, 2), sold_tax_lines = COALESCE(sold_tax_lines, JSON_ARRAY(JSON_OBJECT('name', 'GST', 'rate', 0.05000, 'amount', ROUND((sold_price - COALESCE(sold_discount, 0)) * 0.05000, 2)), JSON_OBJECT('name', 'PST', 'rate', 0.07000, 'amount', ROUND((sold_price - COALESCE(sold_discount, 0)) * 0.07000, 2)))) WHERE dealer_id = @d16 AND vin = '2T2BZMCA6JC137831' AND status = 'SOLD' AND sold_hst_rate IS NULL;
 INSERT INTO vehicle_sale_fee (dealer_id, vehicle_id, name, amount, line_no, created_at)
 SELECT @d17, v.id, 'Office fee', 299.00, 0, TIMESTAMP(v.sold_on, '15:30:00')
 FROM vehicle v WHERE v.dealer_id = @d17 AND v.vin = '2GNALBEK7H1564513' AND v.status = 'SOLD'
@@ -376,7 +376,7 @@ INSERT INTO vehicle_sale_fee (dealer_id, vehicle_id, name, amount, line_no, crea
 SELECT @d17, v.id, 'Winter tires', 850.00, 1, TIMESTAMP(v.sold_on, '15:30:00')
 FROM vehicle v WHERE v.dealer_id = @d17 AND v.vin = '3KPF54ADXLE214168' AND v.status = 'SOLD'
   AND NOT EXISTS (SELECT 1 FROM vehicle_sale_fee f WHERE f.vehicle_id = v.id AND f.name = 'Winter tires');
-UPDATE vehicle SET sold_office_fee = 1349.00, sold_discount = COALESCE(sold_discount, 500.00), sold_title_status = COALESCE(sold_title_status, 'CLEAN'), sold_hst_rate = 0.13000, sold_condition_code = COALESCE(sold_condition_code, 'CERTIFIED'), sold_hst = ROUND((sold_price + 1349.00 - COALESCE(sold_discount, 500.00)) * 0.13000, 2) WHERE dealer_id = @d17 AND vin = '3KPF54ADXLE214168' AND status = 'SOLD' AND sold_hst_rate IS NULL;
+UPDATE vehicle SET sold_office_fee = 1349.00, sold_discount = COALESCE(sold_discount, 500.00), sold_title_status = COALESCE(sold_title_status, 'CLEAN'), sold_hst_rate = 0.13000, sold_condition_code = COALESCE(sold_condition_code, 'CERTIFIED'), sold_hst = ROUND((sold_price + 1349.00 - COALESCE(sold_discount, 500.00)) * 0.13000, 2), sold_tax_lines = COALESCE(sold_tax_lines, JSON_ARRAY(JSON_OBJECT('name', 'HST', 'rate', 0.13000, 'amount', ROUND((sold_price + 1349.00 - COALESCE(sold_discount, 500.00)) * 0.13000, 2)))) WHERE dealer_id = @d17 AND vin = '3KPF54ADXLE214168' AND status = 'SOLD' AND sold_hst_rate IS NULL;
 INSERT INTO vehicle_payment (dealer_id, vehicle_id, amount, method, paid_on, note, recorded_by, created_at)
 SELECT @d17, v.id, 2000.00, 'DEBIT', v.sold_on, NULL, COALESCE(v.sold_by, 'patrick.morrison'),
        TIMESTAMP(v.sold_on, '15:45:00')
@@ -386,7 +386,7 @@ INSERT INTO vehicle_sale_fee (dealer_id, vehicle_id, name, amount, line_no, crea
 SELECT @d18, v.id, 'Safety certification', 129.95, 0, TIMESTAMP(v.sold_on, '15:30:00')
 FROM vehicle v WHERE v.dealer_id = @d18 AND v.vin = '1FMCU0G93FUB53006' AND v.status = 'SOLD'
   AND NOT EXISTS (SELECT 1 FROM vehicle_sale_fee f WHERE f.vehicle_id = v.id);
-UPDATE vehicle SET sold_office_fee = 129.95, sold_title_status = COALESCE(sold_title_status, 'CLEAN'), sold_hst_rate = 0.05000, sold_condition_code = COALESCE(sold_condition_code, 'AS_IS'), sold_hst = ROUND((sold_price + 129.95 - COALESCE(sold_discount, 0)) * 0.05000, 2) WHERE dealer_id = @d18 AND vin = '1FMCU0G93FUB53006' AND status = 'SOLD' AND sold_hst_rate IS NULL;
+UPDATE vehicle SET sold_office_fee = 129.95, sold_title_status = COALESCE(sold_title_status, 'CLEAN'), sold_hst_rate = 0.05000, sold_condition_code = COALESCE(sold_condition_code, 'AS_IS'), sold_hst = ROUND((sold_price + 129.95 - COALESCE(sold_discount, 0)) * 0.05000, 2), sold_tax_lines = COALESCE(sold_tax_lines, JSON_ARRAY(JSON_OBJECT('name', 'GST', 'rate', 0.05000, 'amount', ROUND((sold_price + 129.95 - COALESCE(sold_discount, 0)) * 0.05000, 2)))) WHERE dealer_id = @d18 AND vin = '1FMCU0G93FUB53006' AND status = 'SOLD' AND sold_hst_rate IS NULL;
 INSERT INTO vehicle_sale_fee (dealer_id, vehicle_id, name, amount, line_no, created_at)
 SELECT @d18, v.id, 'Admin fee', 299.00, 0, TIMESTAMP(v.sold_on, '15:30:00')
 FROM vehicle v WHERE v.dealer_id = @d18 AND v.vin = '1HGCV1F37KA801674' AND v.status = 'SOLD'
@@ -399,13 +399,13 @@ INSERT INTO vehicle_sale_fee (dealer_id, vehicle_id, name, amount, line_no, crea
 SELECT @d18, v.id, 'Extended warranty', 1299.00, 2, TIMESTAMP(v.sold_on, '15:30:00')
 FROM vehicle v WHERE v.dealer_id = @d18 AND v.vin = '1HGCV1F37KA801674' AND v.status = 'SOLD'
   AND NOT EXISTS (SELECT 1 FROM vehicle_sale_fee f WHERE f.vehicle_id = v.id AND f.name = 'Extended warranty');
-UPDATE vehicle SET sold_office_fee = 1747.00, sold_discount = COALESCE(sold_discount, 250.00), sold_title_status = COALESCE(sold_title_status, 'CLEAN'), sold_hst_rate = 0.14975, sold_condition_code = COALESCE(sold_condition_code, 'CERTIFIED'), sold_hst = ROUND((sold_price + 1747.00 - COALESCE(sold_discount, 250.00)) * 0.14975, 2) WHERE dealer_id = @d18 AND vin = '1HGCV1F37KA801674' AND status = 'SOLD' AND sold_hst_rate IS NULL;
+UPDATE vehicle SET sold_office_fee = 1747.00, sold_discount = COALESCE(sold_discount, 250.00), sold_title_status = COALESCE(sold_title_status, 'CLEAN'), sold_hst_rate = 0.14975, sold_condition_code = COALESCE(sold_condition_code, 'CERTIFIED'), sold_hst = ROUND((sold_price + 1747.00 - COALESCE(sold_discount, 250.00)) * 0.14975, 2), sold_tax_lines = COALESCE(sold_tax_lines, JSON_ARRAY(JSON_OBJECT('name', 'GST', 'rate', 0.05000, 'amount', ROUND((sold_price + 1747.00 - COALESCE(sold_discount, 250.00)) * 0.05000, 2)), JSON_OBJECT('name', 'QST', 'rate', 0.09975, 'amount', ROUND((sold_price + 1747.00 - COALESCE(sold_discount, 250.00)) * 0.09975, 2)))) WHERE dealer_id = @d18 AND vin = '1HGCV1F37KA801674' AND status = 'SOLD' AND sold_hst_rate IS NULL;
 INSERT INTO vehicle_payment (dealer_id, vehicle_id, amount, method, paid_on, note, recorded_by, created_at)
 SELECT @d18, v.id, 5000.00, 'FINANCING', v.sold_on, NULL, COALESCE(v.sold_by, 'daniel.ali'),
        TIMESTAMP(v.sold_on, '15:45:00')
 FROM vehicle v WHERE v.dealer_id = @d18 AND v.vin = '1HGCV1F37KA801674' AND v.status = 'SOLD'
   AND NOT EXISTS (SELECT 1 FROM vehicle_payment p WHERE p.vehicle_id = v.id);
-UPDATE vehicle SET sold_title_status = COALESCE(sold_title_status, 'CLEAN'), sold_hst_rate = 0.12000, sold_condition_code = COALESCE(sold_condition_code, 'CERTIFIED'), sold_hst = ROUND((sold_price - COALESCE(sold_discount, 0)) * 0.12000, 2) WHERE dealer_id = @d18 AND vin = '5NMP4DGL7SH126188' AND status = 'SOLD' AND sold_hst_rate IS NULL;
+UPDATE vehicle SET sold_title_status = COALESCE(sold_title_status, 'CLEAN'), sold_hst_rate = 0.12000, sold_condition_code = COALESCE(sold_condition_code, 'CERTIFIED'), sold_hst = ROUND((sold_price - COALESCE(sold_discount, 0)) * 0.12000, 2), sold_tax_lines = COALESCE(sold_tax_lines, JSON_ARRAY(JSON_OBJECT('name', 'GST', 'rate', 0.05000, 'amount', ROUND((sold_price - COALESCE(sold_discount, 0)) * 0.05000, 2)), JSON_OBJECT('name', 'PST', 'rate', 0.07000, 'amount', ROUND((sold_price - COALESCE(sold_discount, 0)) * 0.07000, 2)))) WHERE dealer_id = @d18 AND vin = '5NMP4DGL7SH126188' AND status = 'SOLD' AND sold_hst_rate IS NULL;
 INSERT INTO vehicle_sale_fee (dealer_id, vehicle_id, name, amount, line_no, created_at)
 SELECT @d21, v.id, 'Office fee', 299.00, 0, TIMESTAMP(v.sold_on, '15:30:00')
 FROM vehicle v WHERE v.dealer_id = @d21 AND v.vin = '1G1ZG5ST1PF161528' AND v.status = 'SOLD'
@@ -419,7 +419,7 @@ INSERT INTO vehicle_sale_fee (dealer_id, vehicle_id, name, amount, line_no, crea
 SELECT @d21, v.id, 'Winter tires', 850.00, 1, TIMESTAMP(v.sold_on, '15:30:00')
 FROM vehicle v WHERE v.dealer_id = @d21 AND v.vin = '3TYLB5JN0ST093184' AND v.status = 'SOLD'
   AND NOT EXISTS (SELECT 1 FROM vehicle_sale_fee f WHERE f.vehicle_id = v.id AND f.name = 'Winter tires');
-UPDATE vehicle SET sold_office_fee = 1349.00, sold_discount = COALESCE(sold_discount, 500.00), sold_title_status = COALESCE(sold_title_status, 'SALVAGE'), sold_hst_rate = 0.13000, sold_condition_code = COALESCE(sold_condition_code, 'CERTIFIED'), sold_hst = ROUND((sold_price + 1349.00 - COALESCE(sold_discount, 500.00)) * 0.13000, 2) WHERE dealer_id = @d21 AND vin = '3TYLB5JN0ST093184' AND status = 'SOLD' AND sold_hst_rate IS NULL;
+UPDATE vehicle SET sold_office_fee = 1349.00, sold_discount = COALESCE(sold_discount, 500.00), sold_title_status = COALESCE(sold_title_status, 'SALVAGE'), sold_hst_rate = 0.13000, sold_condition_code = COALESCE(sold_condition_code, 'CERTIFIED'), sold_hst = ROUND((sold_price + 1349.00 - COALESCE(sold_discount, 500.00)) * 0.13000, 2), sold_tax_lines = COALESCE(sold_tax_lines, JSON_ARRAY(JSON_OBJECT('name', 'HST', 'rate', 0.13000, 'amount', ROUND((sold_price + 1349.00 - COALESCE(sold_discount, 500.00)) * 0.13000, 2)))) WHERE dealer_id = @d21 AND vin = '3TYLB5JN0ST093184' AND status = 'SOLD' AND sold_hst_rate IS NULL;
 INSERT INTO vehicle_payment (dealer_id, vehicle_id, amount, method, paid_on, note, recorded_by, created_at)
 SELECT @d21, v.id, 2000.00, 'DEBIT', v.sold_on, NULL, COALESCE(v.sold_by, 'noah.obrien'),
        TIMESTAMP(v.sold_on, '15:45:00')
@@ -429,7 +429,7 @@ INSERT INTO vehicle_sale_fee (dealer_id, vehicle_id, name, amount, line_no, crea
 SELECT @d23, v.id, 'Safety certification', 129.95, 0, TIMESTAMP(v.sold_on, '15:30:00')
 FROM vehicle v WHERE v.dealer_id = @d23 AND v.vin = 'WMWWH9C54H3A78158' AND v.status = 'SOLD'
   AND NOT EXISTS (SELECT 1 FROM vehicle_sale_fee f WHERE f.vehicle_id = v.id);
-UPDATE vehicle SET sold_office_fee = 129.95, sold_title_status = COALESCE(sold_title_status, 'CLEAN'), sold_hst_rate = 0.05000, sold_condition_code = COALESCE(sold_condition_code, 'AS_IS'), sold_hst = ROUND((sold_price + 129.95 - COALESCE(sold_discount, 0)) * 0.05000, 2) WHERE dealer_id = @d23 AND vin = 'WMWWH9C54H3A78158' AND status = 'SOLD' AND sold_hst_rate IS NULL;
+UPDATE vehicle SET sold_office_fee = 129.95, sold_title_status = COALESCE(sold_title_status, 'CLEAN'), sold_hst_rate = 0.05000, sold_condition_code = COALESCE(sold_condition_code, 'AS_IS'), sold_hst = ROUND((sold_price + 129.95 - COALESCE(sold_discount, 0)) * 0.05000, 2), sold_tax_lines = COALESCE(sold_tax_lines, JSON_ARRAY(JSON_OBJECT('name', 'GST', 'rate', 0.05000, 'amount', ROUND((sold_price + 129.95 - COALESCE(sold_discount, 0)) * 0.05000, 2)))) WHERE dealer_id = @d23 AND vin = 'WMWWH9C54H3A78158' AND status = 'SOLD' AND sold_hst_rate IS NULL;
 INSERT INTO vehicle_sale_fee (dealer_id, vehicle_id, name, amount, line_no, created_at)
 SELECT @d23, v.id, 'Admin fee', 299.00, 0, TIMESTAMP(v.sold_on, '15:30:00')
 FROM vehicle v WHERE v.dealer_id = @d23 AND v.vin = '5YFBPRBE7LP050387' AND v.status = 'SOLD'
@@ -442,13 +442,13 @@ INSERT INTO vehicle_sale_fee (dealer_id, vehicle_id, name, amount, line_no, crea
 SELECT @d23, v.id, 'Extended warranty', 1299.00, 2, TIMESTAMP(v.sold_on, '15:30:00')
 FROM vehicle v WHERE v.dealer_id = @d23 AND v.vin = '5YFBPRBE7LP050387' AND v.status = 'SOLD'
   AND NOT EXISTS (SELECT 1 FROM vehicle_sale_fee f WHERE f.vehicle_id = v.id AND f.name = 'Extended warranty');
-UPDATE vehicle SET sold_office_fee = 1747.00, sold_discount = COALESCE(sold_discount, 250.00), sold_title_status = COALESCE(sold_title_status, 'CLEAN'), sold_hst_rate = 0.14975, sold_condition_code = COALESCE(sold_condition_code, 'CERTIFIED'), sold_hst = ROUND((sold_price + 1747.00 - COALESCE(sold_discount, 250.00)) * 0.14975, 2) WHERE dealer_id = @d23 AND vin = '5YFBPRBE7LP050387' AND status = 'SOLD' AND sold_hst_rate IS NULL;
+UPDATE vehicle SET sold_office_fee = 1747.00, sold_discount = COALESCE(sold_discount, 250.00), sold_title_status = COALESCE(sold_title_status, 'CLEAN'), sold_hst_rate = 0.14975, sold_condition_code = COALESCE(sold_condition_code, 'CERTIFIED'), sold_hst = ROUND((sold_price + 1747.00 - COALESCE(sold_discount, 250.00)) * 0.14975, 2), sold_tax_lines = COALESCE(sold_tax_lines, JSON_ARRAY(JSON_OBJECT('name', 'GST', 'rate', 0.05000, 'amount', ROUND((sold_price + 1747.00 - COALESCE(sold_discount, 250.00)) * 0.05000, 2)), JSON_OBJECT('name', 'QST', 'rate', 0.09975, 'amount', ROUND((sold_price + 1747.00 - COALESCE(sold_discount, 250.00)) * 0.09975, 2)))) WHERE dealer_id = @d23 AND vin = '5YFBPRBE7LP050387' AND status = 'SOLD' AND sold_hst_rate IS NULL;
 INSERT INTO vehicle_payment (dealer_id, vehicle_id, amount, method, paid_on, note, recorded_by, created_at)
 SELECT @d23, v.id, 5000.00, 'FINANCING', v.sold_on, NULL, COALESCE(v.sold_by, 'isabella.sandhu'),
        TIMESTAMP(v.sold_on, '15:45:00')
 FROM vehicle v WHERE v.dealer_id = @d23 AND v.vin = '5YFBPRBE7LP050387' AND v.status = 'SOLD'
   AND NOT EXISTS (SELECT 1 FROM vehicle_payment p WHERE p.vehicle_id = v.id);
-UPDATE vehicle SET sold_title_status = COALESCE(sold_title_status, 'SALVAGE'), sold_hst_rate = 0.12000, sold_condition_code = COALESCE(sold_condition_code, 'CERTIFIED'), sold_hst = ROUND((sold_price - COALESCE(sold_discount, 0)) * 0.12000, 2) WHERE dealer_id = @d23 AND vin = '4T1B21HK1JU500446' AND status = 'SOLD' AND sold_hst_rate IS NULL;
+UPDATE vehicle SET sold_title_status = COALESCE(sold_title_status, 'SALVAGE'), sold_hst_rate = 0.12000, sold_condition_code = COALESCE(sold_condition_code, 'CERTIFIED'), sold_hst = ROUND((sold_price - COALESCE(sold_discount, 0)) * 0.12000, 2), sold_tax_lines = COALESCE(sold_tax_lines, JSON_ARRAY(JSON_OBJECT('name', 'GST', 'rate', 0.05000, 'amount', ROUND((sold_price - COALESCE(sold_discount, 0)) * 0.05000, 2)), JSON_OBJECT('name', 'PST', 'rate', 0.07000, 'amount', ROUND((sold_price - COALESCE(sold_discount, 0)) * 0.07000, 2)))) WHERE dealer_id = @d23 AND vin = '4T1B21HK1JU500446' AND status = 'SOLD' AND sold_hst_rate IS NULL;
 INSERT INTO vehicle_sale_fee (dealer_id, vehicle_id, name, amount, line_no, created_at)
 SELECT @d24, v.id, 'Office fee', 299.00, 0, TIMESTAMP(v.sold_on, '15:30:00')
 FROM vehicle v WHERE v.dealer_id = @d24 AND v.vin = '3VW2K7AJ6FM419489' AND v.status = 'SOLD'
@@ -462,7 +462,7 @@ INSERT INTO vehicle_sale_fee (dealer_id, vehicle_id, name, amount, line_no, crea
 SELECT @d24, v.id, 'Winter tires', 850.00, 1, TIMESTAMP(v.sold_on, '15:30:00')
 FROM vehicle v WHERE v.dealer_id = @d24 AND v.vin = 'JM1BPBMY5P1618290' AND v.status = 'SOLD'
   AND NOT EXISTS (SELECT 1 FROM vehicle_sale_fee f WHERE f.vehicle_id = v.id AND f.name = 'Winter tires');
-UPDATE vehicle SET sold_office_fee = 1349.00, sold_discount = COALESCE(sold_discount, 500.00), sold_title_status = COALESCE(sold_title_status, 'CLEAN'), sold_hst_rate = 0.13000, sold_condition_code = COALESCE(sold_condition_code, 'CERTIFIED'), sold_hst = ROUND((sold_price + 1349.00 - COALESCE(sold_discount, 500.00)) * 0.13000, 2) WHERE dealer_id = @d24 AND vin = 'JM1BPBMY5P1618290' AND status = 'SOLD' AND sold_hst_rate IS NULL;
+UPDATE vehicle SET sold_office_fee = 1349.00, sold_discount = COALESCE(sold_discount, 500.00), sold_title_status = COALESCE(sold_title_status, 'CLEAN'), sold_hst_rate = 0.13000, sold_condition_code = COALESCE(sold_condition_code, 'CERTIFIED'), sold_hst = ROUND((sold_price + 1349.00 - COALESCE(sold_discount, 500.00)) * 0.13000, 2), sold_tax_lines = COALESCE(sold_tax_lines, JSON_ARRAY(JSON_OBJECT('name', 'HST', 'rate', 0.13000, 'amount', ROUND((sold_price + 1349.00 - COALESCE(sold_discount, 500.00)) * 0.13000, 2)))) WHERE dealer_id = @d24 AND vin = 'JM1BPBMY5P1618290' AND status = 'SOLD' AND sold_hst_rate IS NULL;
 INSERT INTO vehicle_payment (dealer_id, vehicle_id, amount, method, paid_on, note, recorded_by, created_at)
 SELECT @d24, v.id, 2000.00, 'DEBIT', v.sold_on, NULL, COALESCE(v.sold_by, 'patrick.mensah'),
        TIMESTAMP(v.sold_on, '15:45:00')
@@ -472,7 +472,7 @@ INSERT INTO vehicle_sale_fee (dealer_id, vehicle_id, name, amount, line_no, crea
 SELECT @d24, v.id, 'Safety certification', 129.95, 0, TIMESTAMP(v.sold_on, '15:30:00')
 FROM vehicle v WHERE v.dealer_id = @d24 AND v.vin = 'NM0LS7F79H1299043' AND v.status = 'SOLD'
   AND NOT EXISTS (SELECT 1 FROM vehicle_sale_fee f WHERE f.vehicle_id = v.id);
-UPDATE vehicle SET sold_office_fee = 129.95, sold_title_status = COALESCE(sold_title_status, 'CLEAN'), sold_hst_rate = 0.05000, sold_condition_code = COALESCE(sold_condition_code, 'AS_IS'), sold_hst = ROUND((sold_price + 129.95 - COALESCE(sold_discount, 0)) * 0.05000, 2) WHERE dealer_id = @d24 AND vin = 'NM0LS7F79H1299043' AND status = 'SOLD' AND sold_hst_rate IS NULL;
+UPDATE vehicle SET sold_office_fee = 129.95, sold_title_status = COALESCE(sold_title_status, 'CLEAN'), sold_hst_rate = 0.05000, sold_condition_code = COALESCE(sold_condition_code, 'AS_IS'), sold_hst = ROUND((sold_price + 129.95 - COALESCE(sold_discount, 0)) * 0.05000, 2), sold_tax_lines = COALESCE(sold_tax_lines, JSON_ARRAY(JSON_OBJECT('name', 'GST', 'rate', 0.05000, 'amount', ROUND((sold_price + 129.95 - COALESCE(sold_discount, 0)) * 0.05000, 2)))) WHERE dealer_id = @d24 AND vin = 'NM0LS7F79H1299043' AND status = 'SOLD' AND sold_hst_rate IS NULL;
 INSERT INTO vehicle_sale_fee (dealer_id, vehicle_id, name, amount, line_no, created_at)
 SELECT @d25, v.id, 'Admin fee', 299.00, 0, TIMESTAMP(v.sold_on, '15:30:00')
 FROM vehicle v WHERE v.dealer_id = @d25 AND v.vin = '55SWF4KB8GU125403' AND v.status = 'SOLD'
@@ -485,13 +485,13 @@ INSERT INTO vehicle_sale_fee (dealer_id, vehicle_id, name, amount, line_no, crea
 SELECT @d25, v.id, 'Extended warranty', 1299.00, 2, TIMESTAMP(v.sold_on, '15:30:00')
 FROM vehicle v WHERE v.dealer_id = @d25 AND v.vin = '55SWF4KB8GU125403' AND v.status = 'SOLD'
   AND NOT EXISTS (SELECT 1 FROM vehicle_sale_fee f WHERE f.vehicle_id = v.id AND f.name = 'Extended warranty');
-UPDATE vehicle SET sold_office_fee = 1747.00, sold_discount = COALESCE(sold_discount, 250.00), sold_title_status = COALESCE(sold_title_status, 'CLEAN'), sold_hst_rate = 0.14975, sold_condition_code = COALESCE(sold_condition_code, 'CERTIFIED'), sold_hst = ROUND((sold_price + 1747.00 - COALESCE(sold_discount, 250.00)) * 0.14975, 2) WHERE dealer_id = @d25 AND vin = '55SWF4KB8GU125403' AND status = 'SOLD' AND sold_hst_rate IS NULL;
+UPDATE vehicle SET sold_office_fee = 1747.00, sold_discount = COALESCE(sold_discount, 250.00), sold_title_status = COALESCE(sold_title_status, 'CLEAN'), sold_hst_rate = 0.14975, sold_condition_code = COALESCE(sold_condition_code, 'CERTIFIED'), sold_hst = ROUND((sold_price + 1747.00 - COALESCE(sold_discount, 250.00)) * 0.14975, 2), sold_tax_lines = COALESCE(sold_tax_lines, JSON_ARRAY(JSON_OBJECT('name', 'GST', 'rate', 0.05000, 'amount', ROUND((sold_price + 1747.00 - COALESCE(sold_discount, 250.00)) * 0.05000, 2)), JSON_OBJECT('name', 'QST', 'rate', 0.09975, 'amount', ROUND((sold_price + 1747.00 - COALESCE(sold_discount, 250.00)) * 0.09975, 2)))) WHERE dealer_id = @d25 AND vin = '55SWF4KB8GU125403' AND status = 'SOLD' AND sold_hst_rate IS NULL;
 INSERT INTO vehicle_payment (dealer_id, vehicle_id, amount, method, paid_on, note, recorded_by, created_at)
 SELECT @d25, v.id, 5000.00, 'FINANCING', v.sold_on, NULL, COALESCE(v.sold_by, 'jasmine.tran'),
        TIMESTAMP(v.sold_on, '15:45:00')
 FROM vehicle v WHERE v.dealer_id = @d25 AND v.vin = '55SWF4KB8GU125403' AND v.status = 'SOLD'
   AND NOT EXISTS (SELECT 1 FROM vehicle_payment p WHERE p.vehicle_id = v.id);
-UPDATE vehicle SET sold_title_status = COALESCE(sold_title_status, 'CLEAN'), sold_hst_rate = 0.12000, sold_condition_code = COALESCE(sold_condition_code, 'CERTIFIED'), sold_hst = ROUND((sold_price - COALESCE(sold_discount, 0)) * 0.12000, 2) WHERE dealer_id = @d26 AND vin = '1HGCY1F35RA801111' AND status = 'SOLD' AND sold_hst_rate IS NULL;
+UPDATE vehicle SET sold_title_status = COALESCE(sold_title_status, 'CLEAN'), sold_hst_rate = 0.12000, sold_condition_code = COALESCE(sold_condition_code, 'CERTIFIED'), sold_hst = ROUND((sold_price - COALESCE(sold_discount, 0)) * 0.12000, 2), sold_tax_lines = COALESCE(sold_tax_lines, JSON_ARRAY(JSON_OBJECT('name', 'GST', 'rate', 0.05000, 'amount', ROUND((sold_price - COALESCE(sold_discount, 0)) * 0.05000, 2)), JSON_OBJECT('name', 'PST', 'rate', 0.07000, 'amount', ROUND((sold_price - COALESCE(sold_discount, 0)) * 0.07000, 2)))) WHERE dealer_id = @d26 AND vin = '1HGCY1F35RA801111' AND status = 'SOLD' AND sold_hst_rate IS NULL;
 INSERT INTO vehicle_sale_fee (dealer_id, vehicle_id, name, amount, line_no, created_at)
 SELECT @d26, v.id, 'Office fee', 299.00, 0, TIMESTAMP(v.sold_on, '15:30:00')
 FROM vehicle v WHERE v.dealer_id = @d26 AND v.vin = '3GCUDEED3NG505001' AND v.status = 'SOLD'
@@ -505,7 +505,7 @@ INSERT INTO vehicle_sale_fee (dealer_id, vehicle_id, name, amount, line_no, crea
 SELECT @d26, v.id, 'Winter tires', 850.00, 1, TIMESTAMP(v.sold_on, '15:30:00')
 FROM vehicle v WHERE v.dealer_id = @d26 AND v.vin = '1N4AL3AP3HN303318' AND v.status = 'SOLD'
   AND NOT EXISTS (SELECT 1 FROM vehicle_sale_fee f WHERE f.vehicle_id = v.id AND f.name = 'Winter tires');
-UPDATE vehicle SET sold_office_fee = 1349.00, sold_discount = COALESCE(sold_discount, 500.00), sold_title_status = COALESCE(sold_title_status, 'CLEAN'), sold_hst_rate = 0.13000, sold_condition_code = COALESCE(sold_condition_code, 'CERTIFIED'), sold_hst = ROUND((sold_price + 1349.00 - COALESCE(sold_discount, 500.00)) * 0.13000, 2) WHERE dealer_id = @d26 AND vin = '1N4AL3AP3HN303318' AND status = 'SOLD' AND sold_hst_rate IS NULL;
+UPDATE vehicle SET sold_office_fee = 1349.00, sold_discount = COALESCE(sold_discount, 500.00), sold_title_status = COALESCE(sold_title_status, 'CLEAN'), sold_hst_rate = 0.13000, sold_condition_code = COALESCE(sold_condition_code, 'CERTIFIED'), sold_hst = ROUND((sold_price + 1349.00 - COALESCE(sold_discount, 500.00)) * 0.13000, 2), sold_tax_lines = COALESCE(sold_tax_lines, JSON_ARRAY(JSON_OBJECT('name', 'HST', 'rate', 0.13000, 'amount', ROUND((sold_price + 1349.00 - COALESCE(sold_discount, 500.00)) * 0.13000, 2)))) WHERE dealer_id = @d26 AND vin = '1N4AL3AP3HN303318' AND status = 'SOLD' AND sold_hst_rate IS NULL;
 INSERT INTO vehicle_payment (dealer_id, vehicle_id, amount, method, paid_on, note, recorded_by, created_at)
 SELECT @d26, v.id, 2000.00, 'DEBIT', v.sold_on, NULL, COALESCE(v.sold_by, 'minh.sato'),
        TIMESTAMP(v.sold_on, '15:45:00')
@@ -515,7 +515,7 @@ INSERT INTO vehicle_sale_fee (dealer_id, vehicle_id, name, amount, line_no, crea
 SELECT @d27, v.id, 'Safety certification', 129.95, 0, TIMESTAMP(v.sold_on, '15:30:00')
 FROM vehicle v WHERE v.dealer_id = @d27 AND v.vin = 'KM8JBCAE5PU201434' AND v.status = 'SOLD'
   AND NOT EXISTS (SELECT 1 FROM vehicle_sale_fee f WHERE f.vehicle_id = v.id);
-UPDATE vehicle SET sold_office_fee = 129.95, sold_title_status = COALESCE(sold_title_status, 'SALVAGE'), sold_hst_rate = 0.05000, sold_condition_code = COALESCE(sold_condition_code, 'AS_IS'), sold_hst = ROUND((sold_price + 129.95 - COALESCE(sold_discount, 0)) * 0.05000, 2) WHERE dealer_id = @d27 AND vin = 'KM8JBCAE5PU201434' AND status = 'SOLD' AND sold_hst_rate IS NULL;
+UPDATE vehicle SET sold_office_fee = 129.95, sold_title_status = COALESCE(sold_title_status, 'SALVAGE'), sold_hst_rate = 0.05000, sold_condition_code = COALESCE(sold_condition_code, 'AS_IS'), sold_hst = ROUND((sold_price + 129.95 - COALESCE(sold_discount, 0)) * 0.05000, 2), sold_tax_lines = COALESCE(sold_tax_lines, JSON_ARRAY(JSON_OBJECT('name', 'GST', 'rate', 0.05000, 'amount', ROUND((sold_price + 129.95 - COALESCE(sold_discount, 0)) * 0.05000, 2)))) WHERE dealer_id = @d27 AND vin = 'KM8JBCAE5PU201434' AND status = 'SOLD' AND sold_hst_rate IS NULL;
 INSERT INTO vehicle_sale_fee (dealer_id, vehicle_id, name, amount, line_no, created_at)
 SELECT @d28, v.id, 'Admin fee', 299.00, 0, TIMESTAMP(v.sold_on, '15:30:00')
 FROM vehicle v WHERE v.dealer_id = @d28 AND v.vin = 'WVWVA7CD3PW187946' AND v.status = 'SOLD'
@@ -528,13 +528,13 @@ INSERT INTO vehicle_sale_fee (dealer_id, vehicle_id, name, amount, line_no, crea
 SELECT @d28, v.id, 'Extended warranty', 1299.00, 2, TIMESTAMP(v.sold_on, '15:30:00')
 FROM vehicle v WHERE v.dealer_id = @d28 AND v.vin = 'WVWVA7CD3PW187946' AND v.status = 'SOLD'
   AND NOT EXISTS (SELECT 1 FROM vehicle_sale_fee f WHERE f.vehicle_id = v.id AND f.name = 'Extended warranty');
-UPDATE vehicle SET sold_office_fee = 1747.00, sold_discount = COALESCE(sold_discount, 250.00), sold_title_status = COALESCE(sold_title_status, 'REBUILT'), sold_hst_rate = 0.14975, sold_condition_code = COALESCE(sold_condition_code, 'CERTIFIED'), sold_hst = ROUND((sold_price + 1747.00 - COALESCE(sold_discount, 250.00)) * 0.14975, 2) WHERE dealer_id = @d28 AND vin = 'WVWVA7CD3PW187946' AND status = 'SOLD' AND sold_hst_rate IS NULL;
+UPDATE vehicle SET sold_office_fee = 1747.00, sold_discount = COALESCE(sold_discount, 250.00), sold_title_status = COALESCE(sold_title_status, 'REBUILT'), sold_hst_rate = 0.14975, sold_condition_code = COALESCE(sold_condition_code, 'CERTIFIED'), sold_hst = ROUND((sold_price + 1747.00 - COALESCE(sold_discount, 250.00)) * 0.14975, 2), sold_tax_lines = COALESCE(sold_tax_lines, JSON_ARRAY(JSON_OBJECT('name', 'GST', 'rate', 0.05000, 'amount', ROUND((sold_price + 1747.00 - COALESCE(sold_discount, 250.00)) * 0.05000, 2)), JSON_OBJECT('name', 'QST', 'rate', 0.09975, 'amount', ROUND((sold_price + 1747.00 - COALESCE(sold_discount, 250.00)) * 0.09975, 2)))) WHERE dealer_id = @d28 AND vin = 'WVWVA7CD3PW187946' AND status = 'SOLD' AND sold_hst_rate IS NULL;
 INSERT INTO vehicle_payment (dealer_id, vehicle_id, amount, method, paid_on, note, recorded_by, created_at)
 SELECT @d28, v.id, 5000.00, 'FINANCING', v.sold_on, NULL, COALESCE(v.sold_by, 'priya.tanaka'),
        TIMESTAMP(v.sold_on, '15:45:00')
 FROM vehicle v WHERE v.dealer_id = @d28 AND v.vin = 'WVWVA7CD3PW187946' AND v.status = 'SOLD'
   AND NOT EXISTS (SELECT 1 FROM vehicle_payment p WHERE p.vehicle_id = v.id);
-UPDATE vehicle SET sold_title_status = COALESCE(sold_title_status, 'CLEAN'), sold_hst_rate = 0.12000, sold_condition_code = COALESCE(sold_condition_code, 'CERTIFIED'), sold_hst = ROUND((sold_price - COALESCE(sold_discount, 0)) * 0.12000, 2) WHERE dealer_id = @d28 AND vin = '5XYZUDLB6HG416804' AND status = 'SOLD' AND sold_hst_rate IS NULL;
+UPDATE vehicle SET sold_title_status = COALESCE(sold_title_status, 'CLEAN'), sold_hst_rate = 0.12000, sold_condition_code = COALESCE(sold_condition_code, 'CERTIFIED'), sold_hst = ROUND((sold_price - COALESCE(sold_discount, 0)) * 0.12000, 2), sold_tax_lines = COALESCE(sold_tax_lines, JSON_ARRAY(JSON_OBJECT('name', 'GST', 'rate', 0.05000, 'amount', ROUND((sold_price - COALESCE(sold_discount, 0)) * 0.05000, 2)), JSON_OBJECT('name', 'PST', 'rate', 0.07000, 'amount', ROUND((sold_price - COALESCE(sold_discount, 0)) * 0.07000, 2)))) WHERE dealer_id = @d28 AND vin = '5XYZUDLB6HG416804' AND status = 'SOLD' AND sold_hst_rate IS NULL;
 INSERT INTO vehicle_sale_fee (dealer_id, vehicle_id, name, amount, line_no, created_at)
 SELECT @d29, v.id, 'Office fee', 299.00, 0, TIMESTAMP(v.sold_on, '15:30:00')
 FROM vehicle v WHERE v.dealer_id = @d29 AND v.vin = 'WA1ABAFY2P2152839' AND v.status = 'SOLD'
@@ -548,7 +548,7 @@ INSERT INTO vehicle_sale_fee (dealer_id, vehicle_id, name, amount, line_no, crea
 SELECT @d29, v.id, 'Winter tires', 850.00, 1, TIMESTAMP(v.sold_on, '15:30:00')
 FROM vehicle v WHERE v.dealer_id = @d29 AND v.vin = 'JM1BPAK76P1618058' AND v.status = 'SOLD'
   AND NOT EXISTS (SELECT 1 FROM vehicle_sale_fee f WHERE f.vehicle_id = v.id AND f.name = 'Winter tires');
-UPDATE vehicle SET sold_office_fee = 1349.00, sold_discount = COALESCE(sold_discount, 500.00), sold_title_status = COALESCE(sold_title_status, 'CLEAN'), sold_hst_rate = 0.13000, sold_condition_code = COALESCE(sold_condition_code, 'CERTIFIED'), sold_hst = ROUND((sold_price + 1349.00 - COALESCE(sold_discount, 500.00)) * 0.13000, 2) WHERE dealer_id = @d29 AND vin = 'JM1BPAK76P1618058' AND status = 'SOLD' AND sold_hst_rate IS NULL;
+UPDATE vehicle SET sold_office_fee = 1349.00, sold_discount = COALESCE(sold_discount, 500.00), sold_title_status = COALESCE(sold_title_status, 'CLEAN'), sold_hst_rate = 0.13000, sold_condition_code = COALESCE(sold_condition_code, 'CERTIFIED'), sold_hst = ROUND((sold_price + 1349.00 - COALESCE(sold_discount, 500.00)) * 0.13000, 2), sold_tax_lines = COALESCE(sold_tax_lines, JSON_ARRAY(JSON_OBJECT('name', 'HST', 'rate', 0.13000, 'amount', ROUND((sold_price + 1349.00 - COALESCE(sold_discount, 500.00)) * 0.13000, 2)))) WHERE dealer_id = @d29 AND vin = 'JM1BPAK76P1618058' AND status = 'SOLD' AND sold_hst_rate IS NULL;
 INSERT INTO vehicle_payment (dealer_id, vehicle_id, amount, method, paid_on, note, recorded_by, created_at)
 SELECT @d29, v.id, 2000.00, 'DEBIT', v.sold_on, NULL, COALESCE(v.sold_by, 'connor.kelly'),
        TIMESTAMP(v.sold_on, '15:45:00')
@@ -1252,10 +1252,10 @@ UPDATE customer SET status = 'TEST_DRIVE' WHERE dealer_id = @d30 AND email = 'ty
 -- 4. DMS-25 with DMS-33: a sale that was returned to inventory. The vehicle is in stock and
 --    carries no live sale, while its archived sale keeps the fee line, the rate and the titles.
 INSERT INTO vehicle_sale_return (dealer_id, vehicle_id, reason, note, sold_on, sold_price, sold_hst,
-    sold_hst_rate, sold_fee_total, sold_fees, sold_discount, sold_title_status, sold_condition_code,
+    sold_hst_rate, sold_tax_lines, sold_fee_total, sold_fees, sold_discount, sold_title_status, sold_condition_code,
     sold_total, sold_by, buyer_customer_id, sold_to_name, returned_by, returned_at)
 SELECT @d01, v.id, 'FINANCING_NOT_APPROVED', 'Financing was not approved; the vehicle went back into inventory.', '2026-10-09',
-       22000.00, 2886.00, 0.13000, 300.00,
+       22000.00, 2886.00, 0.13000, '[{"name":"HST","rate":0.13000,"amount":2886.00}]', 300.00,
        JSON_ARRAY(JSON_OBJECT('name', 'Documentation fee', 'amount', 300.00)), 100.00,
        'CLEAN', 'CERTIFIED', 25086.00, 'wei.morrison', NULL, 'Other buyer', 'wei.morrison',
        '2026-10-16 14:05:00'
@@ -1263,10 +1263,10 @@ FROM vehicle v WHERE v.dealer_id = @d01 AND v.vin = '5YJ3E1EA0PF402327' AND v.st
   AND NOT EXISTS (SELECT 1 FROM vehicle_sale_return r WHERE r.vehicle_id = v.id
     AND r.sold_on = '2026-10-09');
 INSERT INTO vehicle_sale_return (dealer_id, vehicle_id, reason, note, sold_on, sold_price, sold_hst,
-    sold_hst_rate, sold_fee_total, sold_fees, sold_discount, sold_title_status, sold_condition_code,
+    sold_hst_rate, sold_tax_lines, sold_fee_total, sold_fees, sold_discount, sold_title_status, sold_condition_code,
     sold_total, sold_by, buyer_customer_id, sold_to_name, returned_by, returned_at)
 SELECT @d02, v.id, 'FINANCING_NOT_APPROVED', 'Financing was not approved; the vehicle went back into inventory.', '2026-10-09',
-       22000.00, 2886.00, 0.13000, 300.00,
+       22000.00, 2886.00, 0.13000, '[{"name":"HST","rate":0.13000,"amount":2886.00}]', 300.00,
        JSON_ARRAY(JSON_OBJECT('name', 'Documentation fee', 'amount', 300.00)), 100.00,
        'CLEAN', 'CERTIFIED', 25086.00, 'jasmine.martin', NULL, 'Other buyer', 'jasmine.martin',
        '2026-10-16 14:05:00'
@@ -1274,10 +1274,10 @@ FROM vehicle v WHERE v.dealer_id = @d02 AND v.vin = 'WMWXR3C0XM2N97912' AND v.st
   AND NOT EXISTS (SELECT 1 FROM vehicle_sale_return r WHERE r.vehicle_id = v.id
     AND r.sold_on = '2026-10-09');
 INSERT INTO vehicle_sale_return (dealer_id, vehicle_id, reason, note, sold_on, sold_price, sold_hst,
-    sold_hst_rate, sold_fee_total, sold_fees, sold_discount, sold_title_status, sold_condition_code,
+    sold_hst_rate, sold_tax_lines, sold_fee_total, sold_fees, sold_discount, sold_title_status, sold_condition_code,
     sold_total, sold_by, buyer_customer_id, sold_to_name, returned_by, returned_at)
 SELECT @d03, v.id, 'FINANCING_NOT_APPROVED', 'Financing was not approved; the vehicle went back into inventory.', '2026-10-09',
-       22000.00, 2886.00, 0.13000, 300.00,
+       22000.00, 2886.00, 0.13000, '[{"name":"HST","rate":0.13000,"amount":2886.00}]', 300.00,
        JSON_ARRAY(JSON_OBJECT('name', 'Documentation fee', 'amount', 300.00)), 100.00,
        'CLEAN', 'CERTIFIED', 25086.00, 'mateo.baker', NULL, 'Other buyer', 'mateo.baker',
        '2026-10-16 14:05:00'
@@ -1285,10 +1285,10 @@ FROM vehicle v WHERE v.dealer_id = @d03 AND v.vin = '3KPF34AD4PE666077' AND v.st
   AND NOT EXISTS (SELECT 1 FROM vehicle_sale_return r WHERE r.vehicle_id = v.id
     AND r.sold_on = '2026-10-09');
 INSERT INTO vehicle_sale_return (dealer_id, vehicle_id, reason, note, sold_on, sold_price, sold_hst,
-    sold_hst_rate, sold_fee_total, sold_fees, sold_discount, sold_title_status, sold_condition_code,
+    sold_hst_rate, sold_tax_lines, sold_fee_total, sold_fees, sold_discount, sold_title_status, sold_condition_code,
     sold_total, sold_by, buyer_customer_id, sold_to_name, returned_by, returned_at)
 SELECT @d04, v.id, 'FINANCING_NOT_APPROVED', 'Financing was not approved; the vehicle went back into inventory.', '2026-10-09',
-       22000.00, 2886.00, 0.13000, 300.00,
+       22000.00, 2886.00, 0.13000, '[{"name":"HST","rate":0.13000,"amount":2886.00}]', 300.00,
        JSON_ARRAY(JSON_OBJECT('name', 'Documentation fee', 'amount', 300.00)), 100.00,
        'CLEAN', 'CERTIFIED', 25086.00, 'hiroshi.martin', NULL, 'Other buyer', 'hiroshi.martin',
        '2026-10-16 14:05:00'
@@ -1296,10 +1296,10 @@ FROM vehicle v WHERE v.dealer_id = @d04 AND v.vin = '5NMP3DGL5RH001123' AND v.st
   AND NOT EXISTS (SELECT 1 FROM vehicle_sale_return r WHERE r.vehicle_id = v.id
     AND r.sold_on = '2026-10-09');
 INSERT INTO vehicle_sale_return (dealer_id, vehicle_id, reason, note, sold_on, sold_price, sold_hst,
-    sold_hst_rate, sold_fee_total, sold_fees, sold_discount, sold_title_status, sold_condition_code,
+    sold_hst_rate, sold_tax_lines, sold_fee_total, sold_fees, sold_discount, sold_title_status, sold_condition_code,
     sold_total, sold_by, buyer_customer_id, sold_to_name, returned_by, returned_at)
 SELECT @d08, v.id, 'FINANCING_NOT_APPROVED', 'Financing was not approved; the vehicle went back into inventory.', '2026-10-09',
-       22000.00, 2886.00, 0.13000, 300.00,
+       22000.00, 2886.00, 0.13000, '[{"name":"HST","rate":0.13000,"amount":2886.00}]', 300.00,
        JSON_ARRAY(JSON_OBJECT('name', 'Documentation fee', 'amount', 300.00)), 100.00,
        'CLEAN', 'CERTIFIED', 25086.00, 'emma.wang', NULL, 'Other buyer', 'emma.wang',
        '2026-10-16 14:05:00'
@@ -1307,10 +1307,10 @@ FROM vehicle v WHERE v.dealer_id = @d08 AND v.vin = '1FA6P8TH2H5311178' AND v.st
   AND NOT EXISTS (SELECT 1 FROM vehicle_sale_return r WHERE r.vehicle_id = v.id
     AND r.sold_on = '2026-10-09');
 INSERT INTO vehicle_sale_return (dealer_id, vehicle_id, reason, note, sold_on, sold_price, sold_hst,
-    sold_hst_rate, sold_fee_total, sold_fees, sold_discount, sold_title_status, sold_condition_code,
+    sold_hst_rate, sold_tax_lines, sold_fee_total, sold_fees, sold_discount, sold_title_status, sold_condition_code,
     sold_total, sold_by, buyer_customer_id, sold_to_name, returned_by, returned_at)
 SELECT @d10, v.id, 'FINANCING_NOT_APPROVED', 'Financing was not approved; the vehicle went back into inventory.', '2026-10-09',
-       22000.00, 2886.00, 0.13000, 300.00,
+       22000.00, 2886.00, 0.13000, '[{"name":"HST","rate":0.13000,"amount":2886.00}]', 300.00,
        JSON_ARRAY(JSON_OBJECT('name', 'Documentation fee', 'amount', 300.00)), 100.00,
        'CLEAN', 'CERTIFIED', 25086.00, 'victoria.murphy', NULL, 'Other buyer', 'victoria.murphy',
        '2026-10-16 14:05:00'
@@ -1318,10 +1318,10 @@ FROM vehicle v WHERE v.dealer_id = @d10 AND v.vin = '1FA6P8TH3R5103652' AND v.st
   AND NOT EXISTS (SELECT 1 FROM vehicle_sale_return r WHERE r.vehicle_id = v.id
     AND r.sold_on = '2026-10-09');
 INSERT INTO vehicle_sale_return (dealer_id, vehicle_id, reason, note, sold_on, sold_price, sold_hst,
-    sold_hst_rate, sold_fee_total, sold_fees, sold_discount, sold_title_status, sold_condition_code,
+    sold_hst_rate, sold_tax_lines, sold_fee_total, sold_fees, sold_discount, sold_title_status, sold_condition_code,
     sold_total, sold_by, buyer_customer_id, sold_to_name, returned_by, returned_at)
 SELECT @d19, v.id, 'FINANCING_NOT_APPROVED', 'Financing was not approved; the vehicle went back into inventory.', '2026-10-09',
-       22000.00, 2886.00, 0.13000, 300.00,
+       22000.00, 2886.00, 0.13000, '[{"name":"HST","rate":0.13000,"amount":2886.00}]', 300.00,
        JSON_ARRAY(JSON_OBJECT('name', 'Documentation fee', 'amount', 300.00)), 100.00,
        'CLEAN', 'CERTIFIED', 25086.00, 'andrei.fraser', NULL, 'Other buyer', 'andrei.fraser',
        '2026-10-16 14:05:00'
@@ -1329,10 +1329,10 @@ FROM vehicle v WHERE v.dealer_id = @d19 AND v.vin = 'JF1VA1A61G9812611' AND v.st
   AND NOT EXISTS (SELECT 1 FROM vehicle_sale_return r WHERE r.vehicle_id = v.id
     AND r.sold_on = '2026-10-09');
 INSERT INTO vehicle_sale_return (dealer_id, vehicle_id, reason, note, sold_on, sold_price, sold_hst,
-    sold_hst_rate, sold_fee_total, sold_fees, sold_discount, sold_title_status, sold_condition_code,
+    sold_hst_rate, sold_tax_lines, sold_fee_total, sold_fees, sold_discount, sold_title_status, sold_condition_code,
     sold_total, sold_by, buyer_customer_id, sold_to_name, returned_by, returned_at)
 SELECT @d20, v.id, 'FINANCING_NOT_APPROVED', 'Financing was not approved; the vehicle went back into inventory.', '2026-10-09',
-       22000.00, 2886.00, 0.13000, 300.00,
+       22000.00, 2886.00, 0.13000, '[{"name":"HST","rate":0.13000,"amount":2886.00}]', 300.00,
        JSON_ARRAY(JSON_OBJECT('name', 'Documentation fee', 'amount', 300.00)), 100.00,
        'CLEAN', 'CERTIFIED', 25086.00, 'isabella.baker', NULL, 'Other buyer', 'isabella.baker',
        '2026-10-16 14:05:00'
@@ -1340,10 +1340,10 @@ FROM vehicle v WHERE v.dealer_id = @d20 AND v.vin = 'NM0LS7S26M1499303' AND v.st
   AND NOT EXISTS (SELECT 1 FROM vehicle_sale_return r WHERE r.vehicle_id = v.id
     AND r.sold_on = '2026-10-09');
 INSERT INTO vehicle_sale_return (dealer_id, vehicle_id, reason, note, sold_on, sold_price, sold_hst,
-    sold_hst_rate, sold_fee_total, sold_fees, sold_discount, sold_title_status, sold_condition_code,
+    sold_hst_rate, sold_tax_lines, sold_fee_total, sold_fees, sold_discount, sold_title_status, sold_condition_code,
     sold_total, sold_by, buyer_customer_id, sold_to_name, returned_by, returned_at)
 SELECT @d22, v.id, 'FINANCING_NOT_APPROVED', 'Financing was not approved; the vehicle went back into inventory.', '2026-10-09',
-       22000.00, 2886.00, 0.13000, 300.00,
+       22000.00, 2886.00, 0.13000, '[{"name":"HST","rate":0.13000,"amount":2886.00}]', 300.00,
        JSON_ARRAY(JSON_OBJECT('name', 'Documentation fee', 'amount', 300.00)), 100.00,
        'CLEAN', 'CERTIFIED', 25086.00, 'priya.gill', NULL, 'Other buyer', 'priya.gill',
        '2026-10-16 14:05:00'
@@ -1351,10 +1351,10 @@ FROM vehicle v WHERE v.dealer_id = @d22 AND v.vin = '1C4RJFAG0JC161743' AND v.st
   AND NOT EXISTS (SELECT 1 FROM vehicle_sale_return r WHERE r.vehicle_id = v.id
     AND r.sold_on = '2026-10-09');
 INSERT INTO vehicle_sale_return (dealer_id, vehicle_id, reason, note, sold_on, sold_price, sold_hst,
-    sold_hst_rate, sold_fee_total, sold_fees, sold_discount, sold_title_status, sold_condition_code,
+    sold_hst_rate, sold_tax_lines, sold_fee_total, sold_fees, sold_discount, sold_title_status, sold_condition_code,
     sold_total, sold_by, buyer_customer_id, sold_to_name, returned_by, returned_at)
 SELECT @d25, v.id, 'FINANCING_NOT_APPROVED', 'Financing was not approved; the vehicle went back into inventory.', '2026-10-09',
-       22000.00, 2886.00, 0.13000, 300.00,
+       22000.00, 2886.00, 0.13000, '[{"name":"HST","rate":0.13000,"amount":2886.00}]', 300.00,
        JSON_ARRAY(JSON_OBJECT('name', 'Documentation fee', 'amount', 300.00)), 100.00,
        'CLEAN', 'CERTIFIED', 25086.00, 'hiroshi.osei', NULL, 'Other buyer', 'hiroshi.osei',
        '2026-10-16 14:05:00'
@@ -1362,10 +1362,10 @@ FROM vehicle v WHERE v.dealer_id = @d25 AND v.vin = '4T1BF1FK1EU819066' AND v.st
   AND NOT EXISTS (SELECT 1 FROM vehicle_sale_return r WHERE r.vehicle_id = v.id
     AND r.sold_on = '2026-10-09');
 INSERT INTO vehicle_sale_return (dealer_id, vehicle_id, reason, note, sold_on, sold_price, sold_hst,
-    sold_hst_rate, sold_fee_total, sold_fees, sold_discount, sold_title_status, sold_condition_code,
+    sold_hst_rate, sold_tax_lines, sold_fee_total, sold_fees, sold_discount, sold_title_status, sold_condition_code,
     sold_total, sold_by, buyer_customer_id, sold_to_name, returned_by, returned_at)
 SELECT @d27, v.id, 'FINANCING_NOT_APPROVED', 'Financing was not approved; the vehicle went back into inventory.', '2026-10-09',
-       22000.00, 2886.00, 0.13000, 300.00,
+       22000.00, 2886.00, 0.13000, '[{"name":"HST","rate":0.13000,"amount":2886.00}]', 300.00,
        JSON_ARRAY(JSON_OBJECT('name', 'Documentation fee', 'amount', 300.00)), 100.00,
        'CLEAN', 'CERTIFIED', 25086.00, 'mei.cohen', NULL, 'Other buyer', 'mei.cohen',
        '2026-10-16 14:05:00'
@@ -1373,10 +1373,10 @@ FROM vehicle v WHERE v.dealer_id = @d27 AND v.vin = '4S4BTDEC1N3133460' AND v.st
   AND NOT EXISTS (SELECT 1 FROM vehicle_sale_return r WHERE r.vehicle_id = v.id
     AND r.sold_on = '2026-10-09');
 INSERT INTO vehicle_sale_return (dealer_id, vehicle_id, reason, note, sold_on, sold_price, sold_hst,
-    sold_hst_rate, sold_fee_total, sold_fees, sold_discount, sold_title_status, sold_condition_code,
+    sold_hst_rate, sold_tax_lines, sold_fee_total, sold_fees, sold_discount, sold_title_status, sold_condition_code,
     sold_total, sold_by, buyer_customer_id, sold_to_name, returned_by, returned_at)
 SELECT @d30, v.id, 'FINANCING_NOT_APPROVED', 'Financing was not approved; the vehicle went back into inventory.', '2026-10-09',
-       22000.00, 2886.00, 0.13000, 300.00,
+       22000.00, 2886.00, 0.13000, '[{"name":"HST","rate":0.13000,"amount":2886.00}]', 300.00,
        JSON_ARRAY(JSON_OBJECT('name', 'Documentation fee', 'amount', 300.00)), 100.00,
        'CLEAN', 'CERTIFIED', 25086.00, 'olivia.tran', NULL, 'Other buyer', 'olivia.tran',
        '2026-10-16 14:05:00'
