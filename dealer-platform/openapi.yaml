@@ -1756,8 +1756,8 @@ paths:
         configured default) and `soldHst` = (`soldPrice` + the fees − `discount`) × that rate, rounded to the
         cent half away from zero. DMS-33: `fees` are the dealer's own named lines, at most 20, stored as
         `vehicle_sale_fee` rows with their total in `soldFeeTotal`. A discount above `soldPrice` plus the fees →
-        **400** `VALIDATION` on `discount`; an `hstRate` outside 0 to `maxRate` → **400** `VALIDATION` on
-        `hstRate`. DMS-34: `amountReceived` is recorded on the sale's payment ledger in the same transaction,
+        **400** `VALIDATION` on `discount`; an `hstRate` that is not one of `GET /vehicles/sales-tax`
+        `rates` → **400** `VALIDATION` on `hstRate`. DMS-34: `amountReceived` is recorded on the sale's payment ledger in the same transaction,
         dated the sold date, and needs `amountReceivedMethod`. A buyer CRM customer's `status` becomes
         `PURCHASED` (CRM-19).
       parameters:
@@ -1802,7 +1802,7 @@ paths:
       tags: [Vehicles]
       operationId: getSalesTax
       summary: The sales tax a sale offers (DMS-24, DMS-32)
-      description: Any dealership member. `rate` comes from Core configuration `Sales:HstRate` (default 0.13) and is the rate the sell dialog starts on; `maxRate` is the highest a sale may carry. The dealer may charge another rate per sale, and the stored amount is always computed by the sell endpoint.
+      description: Any dealership member. `rate` comes from Core configuration `Sales:HstRate` (default 0.13) and is the rate the sell dialog starts on; `rates` (`Sales:TaxRates`, default the Canadian provincial rates) are the only rates a sale may carry, picked from a list so a mistyped rate cannot be charged. The stored amount is always computed by the sell endpoint.
       responses:
         "200":
           description: Tax name and rate
@@ -5273,11 +5273,19 @@ components:
 
     SalesTax:
       type: object
-      required: [name, rate, maxRate]
+      required: [name, rate, rates]
       properties:
         name: { type: string, example: HST }
-        rate: { type: number, example: 0.13, description: "The dealership's configured default rate" }
-        maxRate: { type: number, example: 0.5, description: "The highest rate a sale may carry (DMS-32)" }
+        rate: { type: number, example: 0.13, description: "The dealership's configured default rate; always one of rates" }
+        rates:
+          type: array
+          description: The rates a sale may be taxed at (DMS-32), from Core configuration `Sales:TaxRates`; the Sell pop-up offers them as a list
+          items:
+            type: object
+            required: [label, rate]
+            properties:
+              label: { type: string, example: ON — HST }
+              rate: { type: number, example: 0.13, description: "As a fraction: 0.13 is 13%" }
 
     TestDrive:
       type: object
@@ -5568,10 +5576,8 @@ components:
           description: Optional discount in cents precision (DMS-30), at most soldPrice plus the fees; 0 or omitted is stored as none
         hstRate:
           type: number
-          minimum: 0
-          maximum: 0.5
           nullable: true
-          description: The rate charged on this sale as a fraction with at most 5 decimals (DMS-32); omitted uses the dealership's configured rate
+          description: The rate charged on this sale as a fraction, one of `GET /vehicles/sales-tax` `rates` (DMS-32); omitted uses the dealership's configured rate
         amountReceived:
           type: number
           minimum: 0

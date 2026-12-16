@@ -21,6 +21,7 @@ required_tables=(
   dealer app_user membership vehicle customer customer_vehicle
   listing compliance_check sales_lead sales_lead_note work_order
   vehicle_photo audit_event notification
+  vehicle_sale_fee vehicle_test_drive
 )
 
 check_seed_files() {

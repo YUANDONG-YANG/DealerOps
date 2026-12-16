@@ -49,7 +49,7 @@ Taken as asked, with no question needed:
 
 3. **Unfit** is removed from the Condition choices on add and edit only. A record already saved with it keeps reading back and the Condition **filter** still lists it, so those rows stay findable rather than disappearing from the dealer's own inventory.
 4. The **title** is required on every vehicle added from now on; existing records have none and stay editable. It is locked once the vehicle is sold, like the other purchase fields.
-5. The **tax rate** is per sale, 0% to 50% with at most 3 decimals, starting from the dealership's configured rate. The rate charged is stored with the sale, so an older sale keeps the rate it was taxed at. A stored per-dealership or per-province rate is deferred; the default stays configuration.
+5. The **tax rate** is per sale, starting from the dealership's configured rate. ~~0% to 50% with at most 3 decimals, typed by the dealer.~~ Changed on 2026-12-16 by decision 16. The rate charged is stored with the sale, so an older sale keeps the rate it was taxed at. A stored per-dealership or per-province rate is deferred; the default stays configuration.
 6. **Fee lines** replace the office fee: the dealer names each line, at most 20 per sale, names at most 60 characters. The lines are taxed with the sold price and become invoice lines of their own. An older sale's office fee becomes one line named "Office fee" so the invoice still lists what it charges.
 7. The **amount received** at the sale is recorded on the sale's existing payment ledger rather than a second place, so the Sell pop-up, the invoice, the payment panel and the bill of sale all read one balance due.
 8. A **new customer** created from the Sell pop-up takes the four fields the CRM requires and is created in the same transaction as the sale.
@@ -82,6 +82,10 @@ A second review of `9198dd2` followed. Robin narrowed it to three defects and de
 15. **Deferred, with the review's agreement:** clamping the page after a correction empties it, showing the sell condition on the View pop-up, sale-return history and bill of sale as well as the drawer and the Deal page, a request-sequence guard in the test-drive panel, and any change to the office-fee migration, which stays a single run.
 
 The review's other four findings were fixed without a decision being needed: the tax rate is now sent by moving the typed percentage's decimal point instead of dividing by 100, which kept `14.3` from arriving as `0.14300000000000002`; the browser computes HST, the total and the balance in whole cents, so it no longer differs from the server by a cent (10,240.90 at 5% is 512.05 on both sides); a return to inventory archives the whole sale, fee lines included, before clearing it; and `/deals` was added to the sign-in redirect allowlist.
+
+## 3b. Decision after use (2026-12-16)
+
+16. **The tax rate is picked from a list, never typed.** Robin pointed out that a typed rate can be mistyped and charged. The Sell pop-up's **Tax rate** is now a select of the combined sales tax of each province and territory — 0% (exempt), 5% GST (AB, NT, NU, YT), 11% (SK), 12% (BC, MB), 13% HST (ON), 14% HST (NS), 14.975% (QC), 15% HST (NB, NL, PE) — starting at the dealership's 13%. The list is Core configuration (`Sales:TaxRates`), so a rate change needs no release, and the server refuses any rate not on it. This replaces the typed-percentage handling in §3a. Splitting a GST + PST rate into its federal and provincial parts on the invoice is an open question for the dealer. (DMS-32 / TAX-01–TAX-05)
 
 ## 4. Scope
 
