@@ -16,6 +16,9 @@ function vehicleWriteBody(b: any) {
     purchaseCost: b.purchaseCost === '' || b.purchaseCost == null ? b.purchaseCost : Number(b.purchaseCost),
     addedOn: b.addedOn,
     conditionCode: b.conditionCode,
+    // Blank is only ever a record saved before the title was tracked (DMS-31); the server keeps
+    // the stored value on a patch and refuses a create without one.
+    titleStatus: b.titleStatus === '' || b.titleStatus == null ? null : b.titleStatus,
     repairCost: b.repairCost === '' || b.repairCost == null ? null : Number(b.repairCost),
     carfaxUrl: b.carfaxUrl === '' ? null : b.carfaxUrl,
     mileageKm: b.mileageKm === '' || b.mileageKm == null ? null : Number(b.mileageKm),
@@ -40,7 +43,14 @@ export interface SaleReturn {
   returnedBy: string; returnedAt: string;
 }
 
-/** HST on a pre-tax price, rounded to the cent like the server (DMS-24). */
+/** The title a vehicle carries, on purchase and on sale (DMS-31). */
+export type VehicleTitleStatus = 'CLEAN' | 'SALVAGE' | 'REBUILT' | 'AS_IS';
+export const VEHICLE_TITLES: VehicleTitleStatus[] = ['CLEAN', 'SALVAGE', 'REBUILT', 'AS_IS'];
+
+/** One fee the dealer charges on a sale: their own name for it and the amount (DMS-30). */
+export interface SaleFeeLine { name: string; amount: number }
+
+/** Sales tax on a pre-tax amount, rounded to the cent like the server (DMS-24). */
 export function hstOn(price: number, rate: number): number {
   return Math.round(price * rate * 100 + Number.EPSILON) / 100;
 }
@@ -57,6 +67,7 @@ export const vehiclesApi = {
     if (p.q) params.q = p.q;
     if (p.status) params.status = p.status;
     if (p.condition) params.condition = p.condition;
+    if (p.soldTitle) params.soldTitle = p.soldTitle;
     if (p.bodyType) params.bodyType = p.bodyType;
     if (p.source) params.source = p.source;
     if (p.sourceOther) params.sourceOther = p.sourceOther;
@@ -79,26 +90,44 @@ export const vehiclesApi = {
   create: (b: object) => http.post('/api/v1/vehicles', vehicleWriteBody(b)),
   update: (id: number, b: object & { version?: number }) =>
     http.patch(`/api/v1/vehicles/${id}`, { ...vehicleWriteBody(b), version: b.version }),
-  /** Records the sale, links the CRM buyer and closes the vehicle's open leads in one call; the response carries soldBy and soldToName. */
+  /**
+   * Records the sale, links or creates the CRM buyer and closes the vehicle's open leads in one
+   * call; the response carries soldBy and soldToName. A buyer who is not in the CRM is created
+   * there when newCustomer is given, so the sale links a real customer record.
+   */
   sell: (
     id: number,
     b: {
-      soldOn: string; soldPrice: unknown; version: number; buyerCustomerId?: number | null; buyerName?: string | null;
-      /** Optional office fee and discount (DMS-30); empty means none. */
-      officeFee?: unknown; discount?: unknown;
+      soldOn: string; soldPrice: unknown; version: number; titleStatus: string;
+      buyerCustomerId?: number | null; buyerName?: string | null;
+      newCustomer?: { name: string; email: string; phone: string; homeAddress: string } | null;
+      /** The dealer's own fee lines and the discount (DMS-30); no lines means no fee. */
+      fees?: SaleFeeLine[]; discount?: unknown;
+      /** The rate charged on this sale as a fraction, e.g. 0.13 (DMS-24). */
+      hstRate?: unknown;
+      /** Money taken at the till; the rest becomes the balance due. */
+      amountReceived?: unknown; amountReceivedMethod?: string | null;
     },
   ) =>
     http.post(`/api/v1/vehicles/${id}/sell`, {
       soldOn: b.soldOn,
       soldPrice: b.soldPrice === '' || b.soldPrice == null ? b.soldPrice : Number(b.soldPrice),
       version: b.version,
+      titleStatus: b.titleStatus,
       buyerCustomerId: b.buyerCustomerId ?? null,
       buyerName: b.buyerName ?? null,
-      officeFee: optionalAmount(b.officeFee),
+      newCustomer: b.newCustomer ?? null,
+      fees: (b.fees ?? []).map(f => ({ name: f.name, amount: Number(f.amount) })),
       discount: optionalAmount(b.discount),
+      hstRate: optionalAmount(b.hstRate),
+      amountReceived: optionalAmount(b.amountReceived),
+      amountReceivedMethod: b.amountReceivedMethod ?? null,
     }),
-  /** The HST a sale adds (DMS-24), for the sell dialog's preview; the server computes the stored amount. */
-  salesTax: () => http.get<{ name: string; rate: number }>('/api/v1/vehicles/sales-tax'),
+  /** The sales tax the sell dialog offers (DMS-24): the dealership's default rate and the highest allowed. */
+  salesTax: () => http.get<{ name: string; rate: number; maxRate: number }>('/api/v1/vehicles/sales-tax'),
+  /** Changes the title a sold vehicle was sold with (DMS-31); owner or manager only. */
+  updateSoldTitle: (id: number, b: { titleStatus: VehicleTitleStatus; version: number }) =>
+    http.patch(`/api/v1/vehicles/${id}/sold-title`, b),
   /** Returns a sold vehicle to inventory with a reason (DMS-25); owner or manager only. */
   returnToInventory: (id: number, b: { reason: SaleReturnReason; note: string | null; version: number }) =>
     http.post(`/api/v1/vehicles/${id}/return-to-inventory`, b),

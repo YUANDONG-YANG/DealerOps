@@ -39,6 +39,7 @@ public class AppDbContext : DbContext
     public DbSet<WorkOrderEntity> WorkOrders => Set<WorkOrderEntity>();
     public DbSet<VehiclePaymentEntity> VehiclePayments => Set<VehiclePaymentEntity>();
     public DbSet<VehicleSaleReturnEntity> VehicleSaleReturns => Set<VehicleSaleReturnEntity>();
+    public DbSet<VehicleSaleFeeEntity> VehicleSaleFees => Set<VehicleSaleFeeEntity>();
     public DbSet<NotificationEntity> Notifications => Set<NotificationEntity>();
     public DbSet<RuleOverrideEntity> RuleOverrides => Set<RuleOverrideEntity>();
     public DbSet<CustomRuleEntity> CustomRules => Set<CustomRuleEntity>();
@@ -58,6 +59,7 @@ public class AppDbContext : DbContext
         ConfigureLead(mb);
         ConfigureWorkOrder(mb);
         ConfigurePayment(mb);
+        ConfigureSaleFee(mb);
         ConfigurePhoto(mb);
         ConfigureDealer(mb);
         ConfigureAudit(mb);
@@ -73,6 +75,8 @@ public class AppDbContext : DbContext
             e.HasIndex(v => new { v.DealerId, v.Vin }).IsUnique().HasDatabaseName("uk_vehicle_vin");
             e.Property(v => v.Source).HasConversion(new EnumSnakeCaseConverter<VehicleSource>()).HasMaxLength(32);
             e.Property(v => v.ConditionCode).HasConversion(new EnumSnakeCaseConverter<ConditionCode>()).HasMaxLength(24);
+            e.Property(v => v.TitleStatus).HasConversion(new EnumSnakeCaseConverter<VehicleTitleStatus>()).HasMaxLength(16);
+            e.Property(v => v.SoldTitleStatus).HasConversion(new EnumSnakeCaseConverter<VehicleTitleStatus>()).HasMaxLength(16);
             e.Property(v => v.BodyType).HasConversion(new EnumSnakeCaseConverter<VehicleBodyType>()).HasMaxLength(16);
             e.Property(v => v.FuelType).HasConversion(new EnumSnakeCaseConverter<FuelType>()).HasMaxLength(16);
             e.Property(v => v.Status).HasConversion(new EnumSnakeCaseConverter<VehicleStatus>()).HasMaxLength(16);
@@ -155,6 +159,19 @@ public class AppDbContext : DbContext
             e.HasIndex(n => n.LeadId).HasDatabaseName("idx_lead_note_lead");
             e.HasOne<LeadEntity>().WithMany().HasForeignKey(n => n.LeadId)
                 .HasConstraintName("fk_lead_note_lead").OnDelete(DeleteBehavior.Restrict);
+        });
+    }
+
+    private static void ConfigureSaleFee(ModelBuilder mb)
+    {
+        mb.Entity<VehicleSaleFeeEntity>(e =>
+        {
+            e.Property(f => f.DealerId).IsRequired();
+            e.HasIndex(f => new { f.DealerId, f.VehicleId }).HasDatabaseName("idx_vehicle_sale_fee_vehicle");
+            e.HasOne<DealerEntity>().WithMany().HasForeignKey(f => f.DealerId)
+                .HasConstraintName("fk_vehicle_sale_fee_dealer").OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<VehicleEntity>().WithMany().HasForeignKey(f => f.VehicleId)
+                .HasConstraintName("fk_vehicle_sale_fee_vehicle").OnDelete(DeleteBehavior.Cascade);
         });
     }
 
@@ -257,6 +274,7 @@ public class AppDbContext : DbContext
         mb.Entity<VehiclePhotoEntity>().HasQueryFilter(e => _tenantDealerId != null && e.DealerId == _tenantDealerId && e.DeletedAt == null);
         mb.Entity<VehicleSaleReturnEntity>().HasQueryFilter(e => _tenantDealerId != null && e.DealerId == _tenantDealerId);
         mb.Entity<VehiclePaymentEntity>().HasQueryFilter(e => _tenantDealerId != null && e.DealerId == _tenantDealerId && e.DeletedAt == null);
+        mb.Entity<VehicleSaleFeeEntity>().HasQueryFilter(e => _tenantDealerId != null && e.DealerId == _tenantDealerId);
     }
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)

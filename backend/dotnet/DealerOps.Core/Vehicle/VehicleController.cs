@@ -40,12 +40,14 @@ public class VehicleController : ControllerBase
         [FromQuery] bool openWorkOrdersOnly = false,
         [FromQuery] VehicleSource? source = null,
         [FromQuery] string? sourceOther = null,
+        [FromQuery] VehicleTitleStatus? soldTitle = null,
         [FromQuery] int page = 0,
         [FromQuery] int size = 10)
     {
         return _vehicleService.List(
             new VehicleFilter(q, status, condition, bodyType, make, model, modelYear, unlinkedOnly,
-                adKind, medium, checkStatus, buyerSite, sort, openWorkOrdersOnly, source, sourceOther), page, size);
+                adKind, medium, checkStatus, buyerSite, sort, openWorkOrdersOnly, source, sourceOther,
+                soldTitle), page, size);
     }
 
     /// <summary>The custom source names this dealership has entered for OTHER-source vehicles, sorted.</summary>
@@ -71,7 +73,7 @@ public class VehicleController : ControllerBase
 
     /// <summary>The sales tax a sale adds, for the sell dialog's preview (DMS-24).</summary>
     [HttpGet("sales-tax")]
-    public SalesTaxResponse SalesTax() => _vehicleService.SalesTax();
+    public SalesTaxResponse SalesTax() => _vehicleService.SalesTaxInfo();
 
     /// <summary>Returns one vehicle.</summary>
     [HttpGet("{id}")]
@@ -92,6 +94,13 @@ public class VehicleController : ControllerBase
     public VehicleResponse Sell(long id, [FromBody] SellVehicleRequest body)
     {
         return _vehicleService.Sell(id, body);
+    }
+
+    /// <summary>Changes the title a sold vehicle was sold with (DMS-31); owner or manager.</summary>
+    [HttpPatch("{id}/sold-title")]
+    public VehicleResponse PatchSoldTitle(long id, [FromBody] PatchSoldTitleRequest body)
+    {
+        return _vehicleService.PatchSoldTitle(id, body);
     }
 
     /// <summary>Returns a sold vehicle to inventory with a reason (DMS-25); owner or manager; 204.</summary>

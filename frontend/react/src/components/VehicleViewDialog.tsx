@@ -13,10 +13,13 @@ import SaleReturnHistory from './SaleReturnHistory';
 interface OwnVehicle {
   id: number; vin: string; make: string; model: string; modelYear: number;
   source: string; sourceOther: string | null; acquiredFromName: string | null; acquiredFromAddress: string | null;
-  purchaseCost: number; addedOn: string; conditionCode: string; bodyType: string; repairCost: number | null;
+  purchaseCost: number; addedOn: string; conditionCode: string; titleStatus: string | null;
+  bodyType: string; repairCost: number | null;
   carfaxUrl: string | null; mileageKm: number | null; exteriorColor: string | null; fuelType: string | null;
   stockNumber: string | null; listPrice: number | null; soldOn: string | null; soldPrice: number | null;
-  soldHst: number | null; soldTotal: number | null; soldOfficeFee: number | null; soldDiscount: number | null;
+  soldHst: number | null; soldHstRate: number | null; soldTotal: number | null;
+  soldFeeTotal: number | null; soldFees: { name: string; amount: number }[]; soldDiscount: number | null;
+  soldTitleStatus: string | null;
   soldBy: string | null; soldToName: string | null; status: string;
   linkedCustomer: { id: number; name: string } | null; openWorkOrders: number; leadCount: number;
 }
@@ -63,15 +66,22 @@ function ownFields(v: OwnVehicle): [string, ReactNode][] {
     ['Source', v.sourceOther ? `${enumLabel(v.source)}: ${v.sourceOther}` : enumLabel(v.source)],
     ['Acquired from', text(v.acquiredFromName)],
     ['Acquired from address', text(v.acquiredFromAddress)],
+    ['Title', v.titleStatus ? enumLabel(v.titleStatus) : notSet],
     ['Purchase cost', cad(v.purchaseCost)],
     ['Repair cost', v.repairCost != null ? cad(v.repairCost) : notSet],
     ['Sold price', v.soldPrice != null ? cad(v.soldPrice) : notSet],
-    ['Office fee', v.soldPrice != null ? cad(v.soldOfficeFee ?? 0) : notSet],
+    ['Sold with title', v.soldTitleStatus ? enumLabel(v.soldTitleStatus) : notSet],
+    ['Fees', v.soldFees?.length
+      ? v.soldFees.map(line => `${line.name} ${cad(line.amount)}`).join(' · ')
+      : v.soldPrice != null ? cad(0) : notSet],
     ['Discount', v.soldPrice != null ? cad(v.soldDiscount ?? 0) : notSet],
-    ['HST', v.soldHst != null ? cad(v.soldHst) : notSet],
+    ['HST', v.soldHst != null
+      ? `${cad(v.soldHst)}${v.soldHstRate != null ? ` (${+(v.soldHstRate * 100).toFixed(3)}%)` : ''}`
+      : notSet],
     ['Total paid by customer', v.soldTotal != null ? cad(v.soldTotal) : notSet],
     ['Sold by', text(v.soldBy)],
-    ['Sold to', text(v.linkedCustomer?.name || v.soldToName)],
+    // A customer linked to an in-stock vehicle is a test drive or a hold, not a buyer (CRM-07).
+    ['Sold to', text(v.status === 'SOLD' ? (v.linkedCustomer?.name || v.soldToName) : null)],
     ['Open work orders', v.openWorkOrders ?? 0],
     ['Leads', v.leadCount ?? 0],
   ];

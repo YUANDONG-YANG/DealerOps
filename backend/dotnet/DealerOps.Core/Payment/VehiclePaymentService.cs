@@ -49,7 +49,9 @@ public class VehiclePaymentService
         var user = TenantGuard.RequireDealerUser();
         var tenant = user.TenantDealerId!.Value;
         var actor = TenantContext.ActorUsername();
-        using var tx = _db.Database.BeginTransaction();
+        // Recording the sale takes the money received at the till through this method (DMS-30),
+        // so a transaction may already be open; begin one only when none is, and commit only that one.
+        using var tx = _db.Database.CurrentTransaction is null ? _db.Database.BeginTransaction() : null;
         // Lock the vehicle row first, so two payments recorded at the same time cannot both pass
         // the balance check. It must be the transaction's first read: MySQL takes the snapshot for
         // the reads below only after the lock is granted.
@@ -108,7 +110,7 @@ public class VehiclePaymentService
                 ["paidOn"] = paidOnText
             });
         _db.SaveChanges();
-        tx.Commit();
+        tx?.Commit();
         _logger.LogInformation("Payment recorded paymentId={PaymentId} vehicleId={VehicleId} dealerId={DealerId} amount={Amount} method={Method} paidOn={PaidOn} by {Actor}",
             payment.Id, vehicle.Id, tenant, amount, method, paidOnText, actor);
         if (user.DealerRole is DealerRole.Owner or DealerRole.Manager)

@@ -18,8 +18,9 @@ import VehicleThumb from '../components/VehicleThumb';
 import VehicleViewDialog from '../components/VehicleViewDialog';
 import SharedInventoryView from '../components/SharedInventoryView';
 import SaleReturnHistory from '../components/SaleReturnHistory';
-import { hstOn, SALE_RETURN_REASONS, vehiclesApi, type SaleReturnReason } from '../api/vehicles';
+import { hstOn, SALE_RETURN_REASONS, VEHICLE_TITLES, vehiclesApi, type SaleFeeLine, type SaleReturnReason } from '../api/vehicles';
 import { customersApi } from '../api/customers';
+import { PAYMENT_METHODS } from '../api/payments';
 import { cad, dateTimeLocal, enumLabel, MONEY_PATTERN } from '../format';
 import { catalogApi, vinDecodeError } from '../api/catalog';
 import { listingsApi, checkStatusLabel } from '../api/listings';
@@ -31,14 +32,17 @@ import SearchSuggest, { SUGGEST_LIMIT } from '../components/SearchSuggest';
 import { groupMakes, isCarfaxUrl, modelYearsFor, vinYearError } from '../vehicleRules';
 
 const SOURCES = ['TRADE_IN', 'AUCTION', 'PRIVATE_PURCHASE', 'OTHER'] as const;
-const CONDITIONS = ['CERTIFIED', 'AS_IS', 'UNFIT', 'IRREPARABLE'] as const;
+// Unfit is no longer offered when a vehicle is added or edited; a record saved with it keeps
+// reading back, and the Condition filter still lists it so those rows stay findable (DMS-31).
+const CONDITIONS = ['CERTIFIED', 'AS_IS', 'IRREPARABLE'] as const;
+const CONDITION_FILTERS = ['CERTIFIED', 'AS_IS', 'UNFIT', 'IRREPARABLE'] as const;
 const BODY_TYPES = ['SEDAN', 'SUV', 'TRUCK', 'MOTORCYCLE', 'COUPE', 'HATCHBACK', 'VAN', 'OTHER'] as const;
 const FUEL_TYPES = ['GASOLINE', 'DIESEL', 'HYBRID', 'PLUGIN_HYBRID', 'ELECTRIC', 'OTHER'] as const;
 
-// Gross profit on the pre-tax sale amount: sold price + office fee − discount (DMS-30).
-function profit(v: { soldPrice?: unknown; soldOfficeFee?: unknown; soldDiscount?: unknown; purchaseCost?: unknown; repairCost?: unknown }) {
+// Gross profit on the pre-tax sale amount: sold price + fees − discount (DMS-30).
+function profit(v: { soldPrice?: unknown; soldFeeTotal?: unknown; soldDiscount?: unknown; purchaseCost?: unknown; repairCost?: unknown }) {
   if (v.soldPrice == null || v.soldPrice === '' || v.purchaseCost == null || v.purchaseCost === '') return null;
-  return Number(v.soldPrice) + Number(v.soldOfficeFee || 0) - Number(v.soldDiscount || 0)
+  return Number(v.soldPrice) + Number(v.soldFeeTotal || 0) - Number(v.soldDiscount || 0)
     - Number(v.purchaseCost) - Number(v.repairCost || 0);
 }
 
@@ -50,6 +54,8 @@ function todayIso() {
 const VIN_PATTERN = /^[A-HJ-NPR-Z0-9]{17}$/;
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const MILEAGE_PATTERN = /^\d{1,7}$/;
+// A tax rate typed as a percentage, e.g. 13 or 12.875 (DMS-24).
+const RATE_PATTERN = /^\d{1,2}(\.\d{1,3})?$/;
 
 type Validation = Record<string, string>;
 
@@ -57,13 +63,17 @@ type Validation = Record<string, string>;
 // changed, as on the server, so a record saved before those rules can still be edited.
 function validateForm(
   form: VehicleForm, isSold: boolean,
-  stored?: { vin?: string; modelYear?: number; carfaxUrl?: string | null; source?: string; sourceOther?: string | null },
+  stored?: { vin?: string; modelYear?: number; carfaxUrl?: string | null; source?: string; sourceOther?: string | null;
+    titleStatus?: string | null; id?: number },
 ): Validation {
   const e: Validation = {};
   if (isSold) {
     if (!form.conditionCode) e.conditionCode = 'Required';
     return e;
   }
+  // DMS-31: the title is required on every vehicle added. A record saved before the title existed
+  // keeps editing without one, as an Other vehicle saved before its custom source does.
+  if (!form.titleStatus && !(stored?.id != null && !stored.titleStatus)) e.titleStatus = 'Required';
   if (form.mileageKm && (!MILEAGE_PATTERN.test(form.mileageKm) || Number(form.mileageKm) > 2_000_000)) {
     e.mileageKm = 'Mileage must be a whole number from 0 to 2,000,000 km';
   }
@@ -107,7 +117,7 @@ interface VehicleForm {
   make: string; model: string; modelYear: string; vin: string;
   source: string; sourceOther: string; acquiredFromName: string; acquiredFromAddress: string;
   purchaseCost: string; addedOn: string;
-  conditionCode: string; bodyType: string; repairCost: string; carfaxUrl: string;
+  conditionCode: string; titleStatus: string; bodyType: string; repairCost: string; carfaxUrl: string;
   stockNumber: string; mileageKm: string; exteriorColor: string; fuelType: string; listPrice: string;
 }
 
@@ -137,7 +147,7 @@ function draftsPending(drafts: TextFilters, filters: Filters) {
 const ALL_TOUCHED: Record<string, boolean> = {
   make: true, model: true, modelYear: true, vin: true, source: true, sourceOther: true,
   acquiredFromName: true, acquiredFromAddress: true,
-  purchaseCost: true, addedOn: true, conditionCode: true, bodyType: true, repairCost: true, carfaxUrl: true,
+  purchaseCost: true, addedOn: true, conditionCode: true, titleStatus: true, bodyType: true, repairCost: true, carfaxUrl: true,
   stockNumber: true, mileageKm: true, exteriorColor: true, fuelType: true, listPrice: true,
 };
 
@@ -147,7 +157,7 @@ const FILTER_DEBOUNCE_MS = 350;
 function blankForm(): VehicleForm {
   return {
     make: '', model: '', modelYear: '', vin: '', source: '', sourceOther: '', acquiredFromName: '', acquiredFromAddress: '',
-    purchaseCost: '', addedOn: '', conditionCode: '', bodyType: '', repairCost: '', carfaxUrl: '',
+    purchaseCost: '', addedOn: '', conditionCode: '', titleStatus: '', bodyType: '', repairCost: '', carfaxUrl: '',
     stockNumber: '', mileageKm: '', exteriorColor: '', fuelType: '', listPrice: '',
   };
 }
@@ -158,7 +168,8 @@ function vehicleToForm(data: any): VehicleForm {
     vin: data.vin ?? '', source: data.source ?? '', sourceOther: data.sourceOther ?? '',
     acquiredFromName: data.acquiredFromName ?? '', acquiredFromAddress: data.acquiredFromAddress ?? '',
     purchaseCost: data.purchaseCost != null ? String(data.purchaseCost) : '',
-    addedOn: data.addedOn ?? '', conditionCode: data.conditionCode ?? '', bodyType: data.bodyType ?? 'OTHER',
+    addedOn: data.addedOn ?? '', conditionCode: data.conditionCode ?? '', titleStatus: data.titleStatus ?? '',
+    bodyType: data.bodyType ?? 'OTHER',
     repairCost: data.repairCost != null ? String(data.repairCost) : '', carfaxUrl: data.carfaxUrl ?? '',
     stockNumber: data.stockNumber ?? '', mileageKm: data.mileageKm != null ? String(data.mileageKm) : '',
     exteriorColor: data.exteriorColor ?? '', fuelType: data.fuelType ?? '',
@@ -187,6 +198,30 @@ function mapReturn(e: unknown) {
 
 /** Sell-dialog buyer choice for a buyer who is not a CRM customer. */
 const OTHER_BUYER = 'OTHER';
+/** Sell-dialog buyer choice that adds the buyer to the CRM with the sale (CRM-13). */
+const NEW_BUYER = 'NEW';
+
+/** A fee line while the dealer is typing it: the amount is still text. */
+interface FeeDraft { name: string; amount: string }
+
+/** The sell dialog's form; fees are the dealer's own named lines (DMS-30). */
+interface SellForm {
+  soldOn: string; soldPrice: string; discount: string; hstRate: string;
+  titleStatus: string; buyerId: string; buyerName: string;
+  amountReceived: string; amountReceivedMethod: string;
+  fees: FeeDraft[];
+  newCustomer: { name: string; email: string; phone: string; homeAddress: string };
+}
+
+function blankSellForm(linkedId?: number | null): SellForm {
+  return {
+    soldOn: '', soldPrice: '', discount: '', hstRate: '',
+    titleStatus: '', buyerId: linkedId != null ? String(linkedId) : '', buyerName: '',
+    amountReceived: '', amountReceivedMethod: 'CASH',
+    fees: [],
+    newCustomer: { name: '', email: '', phone: '', homeAddress: '' },
+  };
+}
 
 const yearOptions = Array.from({ length: new Date().getFullYear() + 2 - 1900 }, (_, i) => new Date().getFullYear() + 1 - i);
 
@@ -246,12 +281,13 @@ export default function DmsPage() {
   const [sellOpen, setSellOpen] = useState(false);
   const [shareId, setShareId] = useState<number | null>(null);
   const closeShare = useCallback(() => setShareId(null), []);
-  // buyerId is a CRM customer id, or OTHER_BUYER with a typed buyerName (D-10).
-  const [sellForm, setSellForm] = useState({ soldOn: '', soldPrice: '', officeFee: '', discount: '', buyerId: '', buyerName: '' });
+  // buyerId is a CRM customer id, NEW_BUYER to add one with the sale, or OTHER_BUYER with a
+  // typed buyerName (D-10).
+  const [sellForm, setSellForm] = useState<SellForm>(blankSellForm());
   const [buyers, setBuyers] = useState<any[]>([]);
   const [sellError, setSellError] = useState('');
-  // HST rate for the sell dialog's preview (DMS-24); null until loaded.
-  const [hstRate, setHstRate] = useState<number | null>(null);
+  // The dealership's default tax rate and the highest a sale may carry (DMS-24); null until loaded.
+  const [salesTax, setSalesTax] = useState<{ rate: number; maxRate: number } | null>(null);
   // Return-to-inventory dialog (DMS-25).
   const [returnOpen, setReturnOpen] = useState(false);
   const [returnForm, setReturnForm] = useState<{ reason: SaleReturnReason | ''; note: string }>({ reason: '', note: '' });
@@ -504,13 +540,23 @@ export default function DmsPage() {
 
   function beginSell(vehicle: any = edit) {
     setSellError('');
-    // A vehicle already linked in CRM is sold to that customer.
-    const linkedId = vehicle?.linkedCustomer?.id;
-    setSellForm({ soldOn: '', soldPrice: '', officeFee: '', discount: '', buyerId: linkedId != null ? String(linkedId) : '', buyerName: '' });
+    // A vehicle already linked in CRM is the buyer the dialog starts on; the dealer may pick
+    // another, and the server says so if that customer's link has to be removed first.
+    setSellForm(blankSellForm(vehicle?.linkedCustomer?.id));
     setSellOpen(true);
     collectAllPages<any>((p) => customersApi.list({ page: p, size: 100 }))
       .then(setBuyers).catch(() => setBuyers([]));
-    if (hstRate == null) vehiclesApi.salesTax().then(r => setHstRate(r.data.rate)).catch(() => setHstRate(null));
+    if (salesTax == null) {
+      vehiclesApi.salesTax()
+        .then(r => {
+          setSalesTax({ rate: r.data.rate, maxRate: r.data.maxRate });
+          // The dealership's own rate is what the dialog starts on; the dealer may change it.
+          setSellForm(f => ({ ...f, hstRate: String(+(r.data.rate * 100).toFixed(3)) }));
+        })
+        .catch(() => setSalesTax(null));
+    } else {
+      setSellForm(f => ({ ...f, hstRate: String(+(salesTax.rate * 100).toFixed(3)) }));
+    }
   }
 
   async function openSell(id: number) {
@@ -530,6 +576,13 @@ export default function DmsPage() {
     }
   }
 
+  // Fee-line editing: the dealer names each line and the sale carries as many as they need (DMS-30).
+  const addFee = () => setSellForm(f => ({ ...f, fees: [...f.fees, { name: '', amount: '' }] }));
+  const removeFee = (index: number) =>
+    setSellForm(f => ({ ...f, fees: f.fees.filter((_, i) => i !== index) }));
+  const updateFee = (index: number, patch: Partial<FeeDraft>) =>
+    setSellForm(f => ({ ...f, fees: f.fees.map((line, i) => i === index ? { ...line, ...patch } : line) }));
+
   async function sell() {
     setSellError('');
     const soldOn = sellForm.soldOn.trim();
@@ -537,33 +590,79 @@ export default function DmsPage() {
     const price = Number(priceText);
     if (!soldOn || !priceText) { setSellError('Sold date and price are required together'); return; }
     if (!MONEY_PATTERN.test(priceText) || price <= 0) { setSellError('Sold price must be more than 0 with at most 2 decimals'); return; }
-    const officeFeeText = sellForm.officeFee.trim();
+    if (!sellForm.titleStatus) { setSellError('Choose the title the vehicle is sold with'); return; }
+
+    // Every fee line needs a name and an amount of 0 or more.
+    const fees: SaleFeeLine[] = [];
+    for (const line of sellForm.fees) {
+      const name = line.name.trim();
+      const amountText = line.amount.trim();
+      if (!name) { setSellError('Name each fee, or remove the empty line'); return; }
+      if (!MONEY_PATTERN.test(amountText)) { setSellError(`Fee "${name}" must be 0 or more with at most 2 decimals`); return; }
+      fees.push({ name, amount: Number(amountText) });
+    }
+    const feeTotal = fees.reduce((sum, line) => sum + line.amount, 0);
+
     const discountText = sellForm.discount.trim();
-    if ((officeFeeText && !MONEY_PATTERN.test(officeFeeText)) || (discountText && !MONEY_PATTERN.test(discountText))) {
-      setSellError('Office fee and discount must be 0 or more with at most 2 decimals'); return;
+    if (discountText && !MONEY_PATTERN.test(discountText)) {
+      setSellError('Discount must be 0 or more with at most 2 decimals'); return;
     }
-    if (Number(discountText || 0) > price + Number(officeFeeText || 0)) {
-      setSellError('Discount cannot be more than the sold price plus the office fee'); return;
+    if (Number(discountText || 0) > price + feeTotal) {
+      setSellError('Discount cannot be more than the sold price plus the fees'); return;
     }
+
+    const ratePercent = sellForm.hstRate.trim();
+    if (ratePercent === '' || !RATE_PATTERN.test(ratePercent)) {
+      setSellError('Tax rate must be a percentage with at most 3 decimals'); return;
+    }
+    const maxPercent = (salesTax?.maxRate ?? 0.5) * 100;
+    if (Number(ratePercent) > maxPercent) { setSellError(`Tax rate cannot be more than ${+maxPercent.toFixed(2)}%`); return; }
+
     if (!DATE_PATTERN.test(soldOn) || Number.isNaN(Date.parse(soldOn))) { setSellError('Use the format YYYY-MM-DD'); return; }
     if (soldOn > todayIso()) { setSellError('Date cannot be in the future'); return; }
     if (edit?.addedOn && soldOn < String(edit.addedOn)) { setSellError('Sold date cannot be before the date added'); return; }
+
     const otherBuyer = sellForm.buyerId === OTHER_BUYER;
+    const newBuyer = sellForm.buyerId === NEW_BUYER;
     const buyerName = sellForm.buyerName.trim();
-    if (!sellForm.buyerId) { setSellError('Choose the buyer: a CRM customer or Other'); return; }
+    const created = {
+      name: sellForm.newCustomer.name.trim(),
+      email: sellForm.newCustomer.email.trim(),
+      phone: sellForm.newCustomer.phone.trim(),
+      homeAddress: sellForm.newCustomer.homeAddress.trim(),
+    };
+    if (!sellForm.buyerId) { setSellError('Choose the buyer: a CRM customer, a new customer, or Other'); return; }
     if (otherBuyer && !buyerName) { setSellError('Enter the buyer name'); return; }
+    if (newBuyer && (!created.name || !created.email || !created.phone || !created.homeAddress)) {
+      setSellError('A new customer needs a name, email, phone and home address'); return;
+    }
+
+    // Money taken at the till cannot be more than the buyer owes in all.
+    const receivedText = sellForm.amountReceived.trim();
+    if (receivedText && !MONEY_PATTERN.test(receivedText)) {
+      setSellError('Amount received must be 0 or more with at most 2 decimals'); return;
+    }
+    const saleNet = price + feeTotal - Number(discountText || 0);
+    const total = saleNet + hstOn(saleNet, Number(ratePercent) / 100);
+    if (Number(receivedText || 0) > total) { setSellError('Amount received cannot be more than the total'); return; }
 
     const seq = detailSeqRef.current;
     try {
-      // The backend links the CRM buyer and closes the vehicle's open leads in the same sale.
+      // The backend links or creates the CRM buyer, records any money taken, and closes the
+      // vehicle's open leads in the same sale.
       await vehiclesApi.sell(edit.id, {
         soldOn,
         soldPrice: price,
-        officeFee: officeFeeText,
+        fees,
         discount: discountText,
+        hstRate: Number(ratePercent) / 100,
+        titleStatus: sellForm.titleStatus,
         version: edit.version,
-        buyerCustomerId: otherBuyer ? null : Number(sellForm.buyerId),
+        buyerCustomerId: otherBuyer || newBuyer ? null : Number(sellForm.buyerId),
         buyerName: otherBuyer ? buyerName : null,
+        newCustomer: newBuyer ? created : null,
+        amountReceived: receivedText,
+        amountReceivedMethod: receivedText && Number(receivedText) > 0 ? sellForm.amountReceivedMethod : null,
       });
       if (seq === detailSeqRef.current) { setSellOpen(false); setDrawer(false); }
       await load();
@@ -656,16 +755,23 @@ export default function DmsPage() {
   const sellTitle = edit
     ? `Sell ${edit.modelYear} ${edit.make} ${edit.model} · VIN ${edit.vin}`
     : 'Sell vehicle';
-  // Live HST preview (DMS-24) on price + office fee − discount (DMS-30) once the amounts are valid;
-  // an empty fee or discount counts as 0. The server stores its own figure.
+  // Live tax preview (DMS-24) on price + fees − discount (DMS-30) once the amounts are valid; an
+  // empty fee or discount counts as 0. The server stores its own figure.
   const previewAmount = (text: string) => (text.trim() === '' ? 0 : MONEY_PATTERN.test(text.trim()) ? Number(text.trim()) : null);
   const previewSoldPrice = MONEY_PATTERN.test(sellForm.soldPrice.trim()) ? Number(sellForm.soldPrice.trim()) : null;
-  const previewFee = previewAmount(sellForm.officeFee);
+  // A line still being typed makes the whole preview wait, rather than showing a wrong total.
+  const previewFee = sellForm.fees.reduce<number | null>((sum, line) => {
+    const amount = previewAmount(line.amount);
+    return sum == null || amount == null ? null : sum + amount;
+  }, 0);
   const previewDiscount = previewAmount(sellForm.discount);
   const previewPrice = previewSoldPrice != null && previewSoldPrice > 0 && previewFee != null && previewDiscount != null
     && previewDiscount <= previewSoldPrice + previewFee ? previewSoldPrice + previewFee - previewDiscount : null;
-  const previewHst = previewPrice != null && hstRate != null ? hstOn(previewPrice, hstRate) : null;
-  const hstLabel = hstRate != null ? `HST (${+(hstRate * 100).toFixed(2)}%)` : 'HST';
+  const previewRate = RATE_PATTERN.test(sellForm.hstRate.trim()) ? Number(sellForm.hstRate.trim()) / 100 : null;
+  const previewHst = previewPrice != null && previewRate != null ? hstOn(previewPrice, previewRate) : null;
+  const previewTotal = previewHst != null && previewPrice != null ? previewPrice + previewHst : null;
+  const previewReceived = previewAmount(sellForm.amountReceived);
+  const previewDue = previewTotal != null && previewReceived != null ? previewTotal - previewReceived : null;
 
   const columns = [
     {
@@ -690,7 +796,9 @@ export default function DmsPage() {
     { key: 'openWorkOrders', label: 'Open WOs', sortable: true, render: (row: any) => row.openWorkOrders ?? 0 },
     { key: 'leadCount', label: 'Leads', sortable: true, render: (row: any) => row.leadCount ?? 0 },
     { key: 'soldBy', label: 'Sold by', sortable: true, render: (row: any) => row.soldBy || <span className="muted">—</span> },
-    { key: 'soldToName', label: 'Sold to', sortable: true, render: (row: any) => row.linkedCustomer?.name || row.soldToName || <span className="muted">—</span> },
+    // A customer linked to an in-stock vehicle is a test drive or a hold, not a buyer, so the
+    // buyer is shown only once the sale is recorded (CRM-07).
+    { key: 'soldToName', label: 'Sold to', sortable: true, render: (row: any) => (row.status === 'SOLD' ? row.linkedCustomer?.name || row.soldToName : null) || <span className="muted">—</span> },
     { key: 'soldOn', label: 'Date sold', sortable: true, render: (row: any) => row.soldOn || <span className="muted">—</span> },
     { key: 'status', label: 'Status', sortable: true, render: (row: any) => <StatusTag status={row.status}>{enumLabel(row.status)}</StatusTag> },
   ];
@@ -767,7 +875,7 @@ export default function DmsPage() {
           </select>
           <select className="select" aria-label="Condition" value={filters.condition} onChange={e => changeFilter({ condition: e.target.value })}>
             <option value="">Condition</option>
-            {CONDITIONS.map(c => <option key={c} value={c}>{enumLabel(c)}</option>)}
+            {CONDITION_FILTERS.map(c => <option key={c} value={c}>{enumLabel(c)}</option>)}
           </select>
           <select className="select" aria-label="Body type" value={filters.bodyType} onChange={e => changeFilter({ bodyType: e.target.value })}>
             <option value="">Body type</option>
@@ -940,6 +1048,18 @@ export default function DmsPage() {
             {(validationErrors.conditionCode || serverErrors.conditionCode) && <div className="form-error">{validationErrors.conditionCode || serverErrors.conditionCode}</div>}
           </div>
 
+          {/* The title the vehicle was purchased with (DMS-31). A vehicle can be bought AS_IS and
+              sold CLEAN, so the sell title lives on the deal, not here. */}
+          <div className="form-item">
+            <label className="form-label form-required">Title</label>
+            <select className="select" aria-label="Title" value={form.titleStatus}
+              onChange={e => updateForm('titleStatus', e.target.value, true)} disabled={isSold}>
+              {!form.titleStatus && <option value="">{edit?.id ? 'Not recorded' : 'Select title'}</option>}
+              {VEHICLE_TITLES.map(v => <option key={v} value={v}>{enumLabel(v)}</option>)}
+            </select>
+            {(validationErrors.titleStatus || serverErrors.titleStatus) && <div className="form-error">{validationErrors.titleStatus || serverErrors.titleStatus}</div>}
+          </div>
+
           <div className="form-item">
             <label className="form-label">Body type</label>
             <select className="select" value={form.bodyType} onChange={e => updateForm('bodyType', e.target.value, true)} disabled={isSold}>
@@ -983,10 +1103,24 @@ export default function DmsPage() {
             <>
               <div className="form-item"><label className="form-label">Sold date</label><span>{edit.soldOn}</span></div>
               <div className="form-item"><label className="form-label">Sold price</label><span>{cad(edit.soldPrice)}</span></div>
-              <div className="form-item"><label className="form-label">Office fee</label><span>{cad(edit.soldOfficeFee ?? 0)}</span></div>
+              <div className="form-item">
+                <label className="form-label">Sold with title</label>
+                {edit.soldTitleStatus ? <span>{enumLabel(edit.soldTitleStatus)}</span> : <span className="muted">Not recorded</span>}
+              </div>
+              <div className="form-item">
+                <label className="form-label">Fees</label>
+                {edit.soldFees?.length
+                  ? (
+                    <span>
+                      {edit.soldFees.map((line: SaleFeeLine) => `${line.name} ${cad(line.amount)}`).join(' · ')}
+                      {' · '}<strong>{cad(edit.soldFeeTotal ?? 0)}</strong>
+                    </span>
+                  )
+                  : <span className="muted">None</span>}
+              </div>
               <div className="form-item"><label className="form-label">Discount</label><span>{cad(edit.soldDiscount ?? 0)}</span></div>
               <div className="form-item">
-                <label className="form-label">HST</label>
+                <label className="form-label">HST{edit.soldHstRate != null ? ` (${+(edit.soldHstRate * 100).toFixed(3)}%)` : ''}</label>
                 {edit.soldHst != null ? <span>{cad(edit.soldHst)}</span> : <span className="muted">Not recorded (sold before HST was tracked)</span>}
               </div>
               <div className="form-item"><label className="form-label">Total paid by customer</label><span>{cad(edit.soldTotal)}</span></div>
@@ -1014,7 +1148,7 @@ export default function DmsPage() {
 
           {edit?.id && (
             <div className="form-item">
-              <label className="form-label">Linked customer</label>
+              <label className="form-label">{isSold ? 'Buyer' : 'Linked customer (test drive or hold)'}</label>
               {edit.linkedCustomer ? (
                 <Link to={`/crm?customerId=${edit.linkedCustomer.id}`}>{edit.linkedCustomer.name}</Link>
               ) : <span className="muted">None</span>}
@@ -1078,35 +1212,104 @@ export default function DmsPage() {
           <input className="input" aria-label="Sold price" value={sellForm.soldPrice} onChange={e => setSellForm(f => ({ ...f, soldPrice: e.target.value }))} />
         </div>
         <div className="form-item">
-          <label className="form-label">Office fee</label>
-          <input className="input" aria-label="Office fee" placeholder="0.00" value={sellForm.officeFee} onChange={e => setSellForm(f => ({ ...f, officeFee: e.target.value }))} />
+          <label className="form-label form-required">Sold with title</label>
+          <select className="select" aria-label="Sold with title" value={sellForm.titleStatus}
+            onChange={e => setSellForm(f => ({ ...f, titleStatus: e.target.value }))}>
+            <option value="">Choose a title</option>
+            {VEHICLE_TITLES.map(t => <option key={t} value={t}>{enumLabel(t)}</option>)}
+          </select>
+        </div>
+        {/* The dealer names each fee themselves, so extended warranty, winter tires and anything
+            else they sell go on the invoice without the form guessing the list (DMS-30). */}
+        <div className="form-item">
+          <label className="form-label">Fees</label>
+          <div className="fee-lines">
+            {sellForm.fees.map((line, i) => (
+              <div className="fee-line" key={i}>
+                <input className="input" aria-label={`Fee ${i + 1} name`} placeholder="Fee name, e.g. Extended warranty"
+                  maxLength={60} value={line.name} onChange={e => updateFee(i, { name: e.target.value })} />
+                <input className="input" aria-label={`Fee ${i + 1} amount`} placeholder="0.00"
+                  value={line.amount} onChange={e => updateFee(i, { amount: e.target.value })} />
+                <button type="button" className="btn-link" onClick={() => removeFee(i)}
+                  aria-label={`Remove fee ${i + 1}`}>Remove</button>
+              </div>
+            ))}
+            <button type="button" className="btn" onClick={addFee}>Add fee</button>
+          </div>
         </div>
         <div className="form-item">
           <label className="form-label">Discount</label>
           <input className="input" aria-label="Discount" placeholder="0.00" value={sellForm.discount} onChange={e => setSellForm(f => ({ ...f, discount: e.target.value }))} />
         </div>
         <div className="form-item">
-          <label className="form-label">{hstLabel}</label>
-          {previewHst != null ? <span aria-label="HST amount">{cad(previewHst)}</span> : <span className="muted">Enter the sold price</span>}
+          <label className="form-label form-required">HST rate %</label>
+          <input className="input" aria-label="HST rate percent" inputMode="decimal" placeholder="13"
+            value={sellForm.hstRate} onChange={e => setSellForm(f => ({ ...f, hstRate: e.target.value }))} />
+        </div>
+        <div className="form-item">
+          <label className="form-label">HST</label>
+          {previewHst != null ? <span aria-label="HST amount">{cad(previewHst)}</span> : <span className="muted">Enter the sold price and rate</span>}
         </div>
         <div className="form-item">
           <label className="form-label">Total cost for customer</label>
-          {previewHst != null && previewPrice != null
-            ? <strong aria-label="Total cost for customer">{cad(previewPrice + previewHst)}</strong>
-            : <span className="muted">Enter the sold price</span>}
+          {previewTotal != null
+            ? <strong aria-label="Total cost for customer">{cad(previewTotal)}</strong>
+            : <span className="muted">Enter the sold price and rate</span>}
+        </div>
+        <div className="form-item">
+          <label className="form-label">Amount received</label>
+          <input className="input" aria-label="Amount received" placeholder="0.00"
+            value={sellForm.amountReceived} onChange={e => setSellForm(f => ({ ...f, amountReceived: e.target.value }))} />
+        </div>
+        {previewReceived != null && previewReceived > 0 && (
+          <div className="form-item">
+            <label className="form-label form-required">Received by</label>
+            <select className="select" aria-label="Received by" value={sellForm.amountReceivedMethod}
+              onChange={e => setSellForm(f => ({ ...f, amountReceivedMethod: e.target.value }))}>
+              {PAYMENT_METHODS.map(m => <option key={m} value={m}>{enumLabel(m)}</option>)}
+            </select>
+          </div>
+        )}
+        <div className="form-item">
+          <label className="form-label">Due balance</label>
+          {previewDue != null
+            ? <strong aria-label="Due balance" className={previewDue === 0 ? '' : 'warning-text'}>{cad(previewDue)}</strong>
+            : <span className="muted">Enter the sold price and rate</span>}
         </div>
         <div className="form-item">
           <label className="form-label form-required">Buyer</label>
-          {edit?.linkedCustomer ? (
-            <span>{edit.linkedCustomer.name}</span>
-          ) : (
-            <select className="select" aria-label="Buyer" value={sellForm.buyerId} onChange={e => setSellForm(f => ({ ...f, buyerId: e.target.value }))}>
-              <option value="">Choose a buyer</option>
-              {buyers.map(c => <option key={c.id} value={String(c.id)}>{c.name} · {c.phone}</option>)}
-              <option value={OTHER_BUYER}>Other (not in CRM)</option>
-            </select>
-          )}
+          <select className="select" aria-label="Buyer" value={sellForm.buyerId} onChange={e => setSellForm(f => ({ ...f, buyerId: e.target.value }))}>
+            <option value="">Choose a buyer</option>
+            {buyers.map(c => <option key={c.id} value={String(c.id)}>{c.name} · {c.phone}</option>)}
+            <option value={NEW_BUYER}>Add a new customer</option>
+            <option value={OTHER_BUYER}>Other (not in CRM)</option>
+          </select>
         </div>
+        {sellForm.buyerId === NEW_BUYER && (
+          <>
+            {/* The buyer is created in the CRM with the sale, so the deal links a real record. */}
+            <div className="form-item">
+              <label className="form-label form-required">New customer name</label>
+              <input className="input" aria-label="New customer name" maxLength={100} value={sellForm.newCustomer.name}
+                onChange={e => setSellForm(f => ({ ...f, newCustomer: { ...f.newCustomer, name: e.target.value } }))} />
+            </div>
+            <div className="form-item">
+              <label className="form-label form-required">New customer email</label>
+              <input className="input" type="email" aria-label="New customer email" maxLength={254} value={sellForm.newCustomer.email}
+                onChange={e => setSellForm(f => ({ ...f, newCustomer: { ...f.newCustomer, email: e.target.value } }))} />
+            </div>
+            <div className="form-item">
+              <label className="form-label form-required">New customer phone</label>
+              <input className="input" aria-label="New customer phone" maxLength={40} value={sellForm.newCustomer.phone}
+                onChange={e => setSellForm(f => ({ ...f, newCustomer: { ...f.newCustomer, phone: e.target.value } }))} />
+            </div>
+            <div className="form-item">
+              <label className="form-label form-required">New customer home address</label>
+              <input className="input" aria-label="New customer home address" maxLength={300} value={sellForm.newCustomer.homeAddress}
+                onChange={e => setSellForm(f => ({ ...f, newCustomer: { ...f.newCustomer, homeAddress: e.target.value } }))} />
+            </div>
+          </>
+        )}
         {sellForm.buyerId === OTHER_BUYER && (
           <div className="form-item">
             <label className="form-label form-required">Buyer name</label>

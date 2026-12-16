@@ -26,16 +26,22 @@ public class VehicleService
     private readonly DealerOps.Core.BuyerSite.BuyerSiteService _buyerSite;
     private readonly DealerOps.Core.Photo.VehiclePhotoService _photos;
     private readonly SalesTax _salesTax;
+    private readonly DealerOps.Core.Customer.CustomerService _customers;
+    private readonly DealerOps.Core.Payment.VehiclePaymentService _payments;
 
     public VehicleService(AppDbContext db, IAuditService audit, ILogger<VehicleService> logger,
         DealerOps.Core.Notifications.NotificationService notifications,
         DealerOps.Core.Catalog.VehicleCatalogService catalog,
         DealerOps.Core.BuyerSite.BuyerSiteService buyerSite,
         DealerOps.Core.Photo.VehiclePhotoService photos,
-        SalesTax salesTax)
+        SalesTax salesTax,
+        DealerOps.Core.Customer.CustomerService customers,
+        DealerOps.Core.Payment.VehiclePaymentService payments)
     {
         _photos = photos;
         _salesTax = salesTax;
+        _customers = customers;
+        _payments = payments;
         _db = db;
         _audit = audit;
         _logger = logger;
@@ -102,13 +108,15 @@ public class VehicleService
     }
 
     /// <summary>
-    /// Fields the DMS list sorts by (C7): VehicleResponse wire names. <c>soldToName</c> orders by the
-    /// linked customer's name or, without one, the typed buyer name.
+    /// Fields the DMS and Deal lists sort by (C7): VehicleResponse wire names. <c>soldToName</c> orders
+    /// by the linked customer's name or, without one, the typed buyer name. <c>soldTotal</c> is not
+    /// here: it is computed from the stored amounts and cannot be ordered in SQL.
     /// </summary>
     private static readonly string[] SortFields =
     [
         "stockNumber", "bodyType", "source", "conditionCode", "purchaseCost", "listPrice", "addedOn",
         "openWorkOrders", "leadCount", "status", "soldOn", "soldBy", "soldToName",
+        "titleStatus", "soldTitleStatus", "soldPrice",
     ];
 
     // The requested order, then newest first so equal keys keep a stable page order.
@@ -134,6 +142,9 @@ public class VehicleService
             "status" => query.OrderByDirection(v => v.Status, desc),
             "soldOn" => query.OrderByDirectionBlanksLast(v => v.SoldOn, desc),
             "soldBy" => query.OrderByDirectionBlanksLast(v => v.SoldBy, desc),
+            "titleStatus" => query.OrderByDirectionBlanksLast(v => v.TitleStatus, desc),
+            "soldTitleStatus" => query.OrderByDirectionBlanksLast(v => v.SoldTitleStatus, desc),
+            "soldPrice" => query.OrderByDirectionBlanksLast(v => v.SoldPrice, desc),
             // The linked customer's name, else the typed buyer name, as the DMS column shows it.
             _ => query.OrderByDirectionBlanksLast(v => (from cv in _db.CustomerVehicles
                 join c in _db.Customers on cv.CustomerId equals c.Id
@@ -163,6 +174,8 @@ public class VehicleService
             query = query.Where(v => v.Status == filter.Status.Value);
         if (filter.Condition.HasValue)
             query = query.Where(v => v.ConditionCode == filter.Condition.Value);
+        if (filter.SoldTitle.HasValue)
+            query = query.Where(v => v.SoldTitleStatus == filter.SoldTitle.Value);
         if (filter.BodyType.HasValue)
             query = query.Where(v => v.BodyType == filter.BodyType.Value);
         if (filter.Source.HasValue)
@@ -189,8 +202,11 @@ public class VehicleService
         // per row, which cannot share the connection with a still-open result set.
         var vehicles = Sorted(query, filter.Sort).Skip(p * s).Take(s).ToList();
         // DMS-23: every row's cover photo in one query for the page.
-        var covers = _photos.CoverPhotoIds(vehicles.Select(v => v.Id).ToList());
-        var items = vehicles.Select(v => ToResponse(v, covers)).ToList();
+        var ids = vehicles.Select(v => v.Id).ToList();
+        var covers = _photos.CoverPhotoIds(ids);
+        // DMS-33: every row's fee lines in one query too, because a page may hold 100 rows.
+        var fees = SaleFeesFor(ids);
+        var items = vehicles.Select(v => ToResponse(v, covers, fees)).ToList();
 
         return new PageResponse<VehicleResponse>(items, p, s, total);
     }
@@ -262,6 +278,7 @@ public class VehicleService
             PurchaseCost = body.PurchaseCost!.Value,
             AddedOn = addedOn,
             ConditionCode = body.ConditionCode!.Value,
+            TitleStatus = body.TitleStatus!.Value,
             BodyType = body.BodyType ?? VehicleBodyType.Other,
             RepairCost = body.RepairCost,
             CarfaxUrl = body.CarfaxUrl,
@@ -299,13 +316,13 @@ public class VehicleService
         var range = SalesRange(tenant, period, from, to);
         var vehicles = _db.Vehicles.AsNoTracking()
             .Where(v => v.DealerId == tenant)
-            .Select(v => new { v.Status, v.PurchaseCost, v.RepairCost, v.AddedOn, v.SoldOn, v.SoldPrice, v.SoldOfficeFee, v.SoldDiscount, v.SoldBy })
+            .Select(v => new { v.Status, v.PurchaseCost, v.RepairCost, v.AddedOn, v.SoldOn, v.SoldPrice, v.SoldFeeTotal, v.SoldDiscount, v.SoldBy })
             .ToList();
         var sold = vehicles
             .Where(v => v.Status == VehicleStatus.Sold && v.SoldOn != null && v.SoldPrice != null)
-            // Revenue and gross profit use the pre-tax sale amount: price + office fee − discount (DMS-30).
-            .Select(v => (SoldOn: v.SoldOn!.Value, Price: VehicleEntity.SaleNet(v.SoldPrice!.Value, v.SoldOfficeFee, v.SoldDiscount),
-                Profit: VehicleEntity.SaleNet(v.SoldPrice!.Value, v.SoldOfficeFee, v.SoldDiscount) - v.PurchaseCost - (v.RepairCost ?? 0),
+            // Revenue and gross profit use the pre-tax sale amount: price + fees − discount (DMS-30).
+            .Select(v => (SoldOn: v.SoldOn!.Value, Price: VehicleEntity.SaleNet(v.SoldPrice!.Value, v.SoldFeeTotal, v.SoldDiscount),
+                Profit: VehicleEntity.SaleNet(v.SoldPrice!.Value, v.SoldFeeTotal, v.SoldDiscount) - v.PurchaseCost - (v.RepairCost ?? 0),
                 Days: v.SoldOn!.Value.DayNumber - v.AddedOn.DayNumber, v.SoldBy))
             .ToList();
 
@@ -425,10 +442,10 @@ public class VehicleService
     }
 
     /// <summary>The sales tax a sale adds (DMS-24), for the sell dialog's preview.</summary>
-    public SalesTaxResponse SalesTax()
+    public SalesTaxResponse SalesTaxInfo()
     {
         TenantGuard.RequireDealerUser();
-        return new SalesTaxResponse("HST", _salesTax.Rate);
+        return new SalesTaxResponse("HST", _salesTax.Rate, SalesTax.MaxRate);
     }
 
     /// <summary>Returns one vehicle of this dealer, or NOT_FOUND.</summary>
@@ -471,6 +488,7 @@ public class VehicleService
             body.PurchaseCost ?? vehicle.PurchaseCost,
             body.AddedOn ?? vehicle.AddedOn,
             body.ConditionCode ?? vehicle.ConditionCode,
+            body.TitleStatus ?? vehicle.TitleStatus,
             body.BodyType ?? vehicle.BodyType,
             body.RepairCost,
             body.CarfaxUrl,
@@ -525,6 +543,7 @@ public class VehicleService
         vehicle.PurchaseCost = next.PurchaseCost;
         vehicle.AddedOn = next.AddedOn;
         vehicle.ConditionCode = next.ConditionCode;
+        vehicle.TitleStatus = next.TitleStatus;
         vehicle.BodyType = next.BodyType;
         vehicle.RepairCost = next.RepairCost;
         vehicle.CarfaxUrl = next.CarfaxUrl;
@@ -569,9 +588,12 @@ public class VehicleService
     }
 
     /// <summary>
-    /// Marks an in-stock vehicle SOLD with its sold date, price, optional office fee and discount
-    /// (DMS-30) and the HST on price + fee − discount (DMS-24);
-    /// open work orders must be settled first. A CRM buyer's status becomes PURCHASED (CRM-19).
+    /// Marks an in-stock vehicle SOLD with its sold date, price, sell title, the dealer's own fee
+    /// lines and discount (DMS-30) and the tax on price + fees − discount at the rate the dealer
+    /// charges (DMS-24); open work orders must be settled first. The buyer is a CRM customer, a
+    /// customer created with the sale, or a typed name. A CRM buyer's status becomes PURCHASED
+    /// (CRM-19). Money taken at the till is recorded as the sale's first payment, so the rest
+    /// shows as the balance due.
     /// </summary>
     public VehicleResponse Sell(long id, SellVehicleRequest body)
     {
@@ -581,18 +603,28 @@ public class VehicleService
             throw new ApiException(ErrorCode.SoldPairRequired,
                 "Sold date and a sold price greater than 0 are both required.");
         MoneyRules.RequireCents("soldPrice", body.SoldPrice);
-        MoneyRules.RequireCents("officeFee", body.OfficeFee);
         MoneyRules.RequireCents("discount", body.Discount);
+        MoneyRules.RequireCents("amountReceived", body.AmountReceived);
+        if (body.AmountReceived is > 0 && body.AmountReceivedMethod == null)
+        {
+            const string message = "Choose how the money was received.";
+            throw new ApiException(ErrorCode.Validation, message,
+                new Dictionary<string, string> { ["amountReceivedMethod"] = message });
+        }
+
+        var fees = NormalizeFees(body.Fees);
+        var feeTotal = fees.Count == 0 ? (decimal?)null : fees.Sum(f => f.Amount);
+        var hstRate = RequireHstRate(body.HstRate);
 
         var vehicle = LoadThisDealer(id);
 
         // DMS-30: the discount cannot exceed what is charged before tax.
-        if (body.Discount > body.SoldPrice.Value + (body.OfficeFee ?? 0))
+        if (body.Discount > body.SoldPrice.Value + (feeTotal ?? 0))
         {
             _logger.LogWarning(
-                "Vehicle sale rejected because the discount exceeds the sold price plus office fee vehicleId={VehicleId} dealerId={DealerId} by {Actor}",
+                "Vehicle sale rejected because the discount exceeds the sold price plus fees vehicleId={VehicleId} dealerId={DealerId} by {Actor}",
                 vehicle.Id, tenant, TenantContext.ActorUsername());
-            const string message = "Discount must not exceed the sold price plus the office fee.";
+            const string message = "Discount must not exceed the sold price plus the fees.";
             throw new ApiException(ErrorCode.Validation, message,
                 new Dictionary<string, string> { ["discount"] = message });
         }
@@ -631,16 +663,23 @@ public class VehicleService
                 new Dictionary<string, string> { ["soldOn"] = message });
         }
 
-        // The buyer is a CRM customer of this dealership, or "Other" with a typed name (D-10).
+        // The buyer is a CRM customer of this dealership, a customer created with the sale, or
+        // "Other" with a typed name (D-10). Exactly one of the three.
         var buyerName = TrimToNull(body.BuyerName);
+        if (body.BuyerCustomerId != null && body.NewCustomer != null)
+        {
+            const string message = "Choose an existing customer or add a new one, not both.";
+            throw new ApiException(ErrorCode.Validation, message,
+                new Dictionary<string, string> { ["newCustomer"] = message });
+        }
         var buyer = body.BuyerCustomerId is { } buyerId
             ? _db.Customers.FirstOrDefault(c => c.Id == buyerId && c.DealerId == tenant)
               ?? throw new ApiException(ErrorCode.Validation, "Customer not found.",
                   new Dictionary<string, string> { ["buyerCustomerId"] = "Customer not found." })
             : null;
-        if (buyer == null && buyerName == null)
+        if (buyer == null && body.NewCustomer == null && buyerName == null)
         {
-            const string message = "Choose a customer, or Other with the buyer's name.";
+            const string message = "Choose a customer, add a new one, or Other with the buyer's name.";
             throw new ApiException(ErrorCode.Validation, message,
                 new Dictionary<string, string> { ["buyerName"] = message });
         }
@@ -658,34 +697,52 @@ public class VehicleService
 
         var actor = TenantContext.ActorUsername();
         var (changed, previous) = ChangedSellFields(vehicle, body);
-        // A zero office fee or discount is stored as none, like a sale recorded before DMS-30.
-        var officeFee = body.OfficeFee is > 0 ? body.OfficeFee : null;
+        // A zero discount is stored as none, like a sale recorded before DMS-30.
         var discount = body.Discount is > 0 ? body.Discount : null;
-        var hst = _salesTax.On(VehicleEntity.SaleNet(body.SoldPrice.Value, officeFee, discount));
+        var saleNet = VehicleEntity.SaleNet(body.SoldPrice.Value, feeTotal, discount);
+        var hst = SalesTax.At(saleNet, hstRate);
         changed["soldHst"] = hst;
         previous["soldHst"] = (object?)vehicle.SoldHst ?? "";
-        changed["soldOfficeFee"] = (object?)officeFee ?? "";
-        previous["soldOfficeFee"] = (object?)vehicle.SoldOfficeFee ?? "";
+        changed["soldHstRate"] = hstRate;
+        previous["soldHstRate"] = (object?)vehicle.SoldHstRate ?? "";
+        changed["soldFeeTotal"] = (object?)feeTotal ?? "";
+        previous["soldFeeTotal"] = (object?)vehicle.SoldFeeTotal ?? "";
+        // The fee names are the dealer's own wording, so the audit records how many lines there are.
+        changed["soldFeeLines"] = fees.Count;
         changed["soldDiscount"] = (object?)discount ?? "";
         previous["soldDiscount"] = (object?)vehicle.SoldDiscount ?? "";
+        changed["soldTitleStatus"] = EnumWireName.Of(body.TitleStatus!.Value);
+        previous["soldTitleStatus"] = (object?)TitleWireName(vehicle.SoldTitleStatus) ?? "";
         changed["soldBy"] = actor;
         previous["soldBy"] = vehicle.SoldBy ?? "";
+
+        using var tx = _db.Database.CurrentTransaction is null ? _db.Database.BeginTransaction() : null;
+
+        // A buyer who is not in the CRM yet is created there first, so the sale links a real
+        // customer record rather than a loose name (CRM-13).
+        if (body.NewCustomer != null)
+        {
+            var created = _customers.Create(body.NewCustomer);
+            buyer = _db.Customers.First(c => c.Id == created.Id);
+        }
+
         if (buyer != null)
             changed["buyerCustomerId"] = buyer.Id;
         else
             changed["soldToName"] = true; // free text is never copied into the audit
 
-        using var tx = _db.Database.CurrentTransaction is null ? _db.Database.BeginTransaction() : null;
-
         vehicle.Status = VehicleStatus.Sold;
         vehicle.SoldOn = body.SoldOn;
         vehicle.SoldPrice = body.SoldPrice;
         vehicle.SoldHst = hst;
-        vehicle.SoldOfficeFee = officeFee;
+        vehicle.SoldHstRate = hstRate;
+        vehicle.SoldFeeTotal = feeTotal;
         vehicle.SoldDiscount = discount;
+        vehicle.SoldTitleStatus = body.TitleStatus;
         vehicle.SoldBy = actor;
         vehicle.SoldToName = buyer == null ? buyerName : null;
         vehicle.UpdatedAt = DateTime.UtcNow;
+        ReplaceSaleFees(vehicle, tenant, fees);
 
         _audit.Record("VEHICLE", vehicle.Id, "SELL", tenant, actor, changed, previous);
 
@@ -723,6 +780,13 @@ public class VehicleService
 
         var closedLeads = CloseLeadsForSale(vehicle.Id, buyer?.Id, tenant, actor);
         _db.SaveChanges();
+
+        // Money taken when the sale is recorded goes on the sale's own ledger, so the balance due
+        // is the one figure the invoice and the payment panel both read (PAY-05).
+        if (body.AmountReceived is > 0)
+            _payments.Create(vehicle.Id, new DealerOps.Core.Payment.Dto.CreatePaymentRequest(
+                body.AmountReceived, body.AmountReceivedMethod!.Value, body.SoldOn, null));
+
         tx?.Commit();
 
         foreach (var leadId in closedLeads)
@@ -732,6 +796,45 @@ public class VehicleService
         _logger.LogInformation(
             "Vehicle sold vehicleId={VehicleId} stockNumber={StockNumber} buyerCustomerId={BuyerCustomerId} closedLeads={ClosedLeads} dealerId={DealerId} by {Actor}",
             vehicle.Id, vehicle.StockNumber, buyer?.Id, closedLeads.Count, tenant, actor);
+
+        return ToResponse(vehicle);
+    }
+
+    /// <summary>
+    /// Changes the title a sold vehicle was sold with (DMS-31), under optimistic locking. Owner and
+    /// manager only, and only while the vehicle is sold: the purchase title stays on the DMS record.
+    /// </summary>
+    public VehicleResponse PatchSoldTitle(long id, PatchSoldTitleRequest body)
+    {
+        var tenant = TenantGuard.RequireTenantId();
+        var vehicle = LoadThisDealer(id);
+        TenantGuard.RequireTeamAccess();
+
+        if (body.Version != vehicle.Version)
+            throw new ApiException(ErrorCode.VersionConflict, "Version conflict.");
+
+        if (vehicle.Status != VehicleStatus.Sold)
+        {
+            const string message = "Record the sale before setting the sell title.";
+            throw new ApiException(ErrorCode.Validation, message,
+                new Dictionary<string, string> { ["titleStatus"] = message });
+        }
+
+        var next = body.TitleStatus!.Value;
+        if (vehicle.SoldTitleStatus == next)
+            return ToResponse(vehicle);
+
+        var actor = TenantContext.ActorUsername();
+        using var tx = _db.Database.CurrentTransaction is null ? _db.Database.BeginTransaction() : null;
+        _audit.Record("VEHICLE", vehicle.Id, "UPDATE", tenant, actor,
+            new Dictionary<string, object> { ["soldTitleStatus"] = EnumWireName.Of(next) },
+            new Dictionary<string, object?> { ["soldTitleStatus"] = TitleWireName(vehicle.SoldTitleStatus) });
+        vehicle.SoldTitleStatus = next;
+        vehicle.UpdatedAt = DateTime.UtcNow;
+        _db.SaveChanges();
+        tx?.Commit();
+        _logger.LogInformation("Sell title updated vehicleId={VehicleId} titleStatus={TitleStatus} dealerId={DealerId} by {Actor}",
+            vehicle.Id, EnumWireName.Of(next), tenant, actor);
 
         return ToResponse(vehicle);
     }
@@ -851,16 +954,20 @@ public class VehicleService
     }
 
     private VehicleResponse ToResponse(VehicleEntity vehicle) =>
-        ToResponse(vehicle, _photos.CoverPhotoIds([vehicle.Id]));
+        ToResponse(vehicle, _photos.CoverPhotoIds([vehicle.Id]), SaleFeesFor([vehicle.Id]));
 
     // covers maps vehicle ids to their cover photo ids (DMS-23); a vehicle without photos is absent.
-    private VehicleResponse ToResponse(VehicleEntity vehicle, IReadOnlyDictionary<long, long> covers)
+    // fees maps them to their sale's fee lines in the dealer's order (DMS-33); a sale without fees
+    // is absent, as is every unsold vehicle.
+    private VehicleResponse ToResponse(VehicleEntity vehicle, IReadOnlyDictionary<long, long> covers,
+        IReadOnlyDictionary<long, List<SaleFeeLine>> fees)
     {
         var dealerId = vehicle.DealerId;
         var linked = (from cv in _db.CustomerVehicles
                       join c in _db.Customers on cv.CustomerId equals c.Id
                       where cv.VehicleId == vehicle.Id && c.DealerId == dealerId
                       select new LinkedCustomerBrief(c.Id, c.Name)).FirstOrDefault();
+        IReadOnlyList<SaleFeeLine> saleFees = fees.TryGetValue(vehicle.Id, out var lines) ? lines : [];
 
         return new VehicleResponse(
             vehicle.Id,
@@ -875,6 +982,7 @@ public class VehicleService
             vehicle.PurchaseCost,
             vehicle.AddedOn,
             vehicle.ConditionCode,
+            vehicle.TitleStatus,
             vehicle.BodyType,
             vehicle.RepairCost,
             vehicle.CarfaxUrl,
@@ -886,9 +994,12 @@ public class VehicleService
             vehicle.SoldOn,
             vehicle.SoldPrice,
             vehicle.SoldHst,
-            vehicle.SoldOfficeFee,
+            vehicle.SoldHstRate,
+            vehicle.SoldFeeTotal,
+            saleFees,
             vehicle.SoldDiscount,
             vehicle.SoldTotal,
+            vehicle.SoldTitleStatus,
             vehicle.SoldBy,
             vehicle.SoldToName,
             vehicle.Status,
@@ -914,6 +1025,7 @@ public class VehicleService
         decimal PurchaseCost,
         DateOnly AddedOn,
         ConditionCode ConditionCode,
+        VehicleTitleStatus? TitleStatus,
         VehicleBodyType BodyType,
         decimal? RepairCost,
         string? CarfaxUrl,
@@ -933,6 +1045,7 @@ public class VehicleService
             ["addedOn"] = vehicle.AddedOn.ToString("yyyy-MM-dd"),
             ["conditionCode"] = vehicle.ConditionCode.ToString(),
             ["bodyType"] = vehicle.BodyType.ToString(),
+            ["titleStatus"] = EnumWireName.Of(vehicle.TitleStatus!.Value),
             ["status"] = "IN_STOCK"
         };
         if (vehicle.SourceOther != null) fields["sourceOther"] = vehicle.SourceOther;
@@ -976,6 +1089,8 @@ public class VehicleService
             Add("addedOn", vehicle.AddedOn.ToString("yyyy-MM-dd"), next.AddedOn.ToString("yyyy-MM-dd"));
         if (vehicle.ConditionCode != next.ConditionCode)
             Add("conditionCode", vehicle.ConditionCode.ToString(), next.ConditionCode.ToString());
+        if (vehicle.TitleStatus != next.TitleStatus)
+            Add("titleStatus", TitleWireName(vehicle.TitleStatus), TitleWireName(next.TitleStatus));
         if (vehicle.BodyType != next.BodyType) Add("bodyType", vehicle.BodyType.ToString(), next.BodyType.ToString());
         if (MoneyChanged(vehicle.RepairCost, next.RepairCost)) Add("repairCost", vehicle.RepairCost, next.RepairCost);
         if (vehicle.CarfaxUrl != next.CarfaxUrl) Add("carfaxUrl", vehicle.CarfaxUrl, next.CarfaxUrl);
@@ -989,6 +1104,106 @@ public class VehicleService
 
     private static string? FuelWireName(FuelType? fuelType) =>
         fuelType == null ? null : EnumWireName.Of(fuelType.Value);
+
+    private static string? TitleWireName(VehicleTitleStatus? title) =>
+        title == null ? null : EnumWireName.Of(title.Value);
+
+    /// <summary>
+    /// Trims and checks the dealer's fee lines: each needs a name and an amount of 0 or more with
+    /// at most 2 decimals, and a sale carries at most <see cref="SaleFeeRules.MaxLines"/> of them.
+    /// </summary>
+    private static List<SaleFeeLine> NormalizeFees(IReadOnlyList<SaleFeeLine>? fees)
+    {
+        if (fees == null) return [];
+        if (fees.Count > SaleFeeRules.MaxLines)
+        {
+            var message = $"A sale carries at most {SaleFeeRules.MaxLines} fees.";
+            throw new ApiException(ErrorCode.Validation, message,
+                new Dictionary<string, string> { ["fees"] = message });
+        }
+        var normalized = new List<SaleFeeLine>(fees.Count);
+        for (var i = 0; i < fees.Count; i++)
+        {
+            var name = fees[i].Name?.Trim();
+            if (string.IsNullOrEmpty(name))
+            {
+                const string message = "Name each fee.";
+                throw new ApiException(ErrorCode.Validation, message,
+                    new Dictionary<string, string> { [$"fees[{i}].name"] = message });
+            }
+            if (name.Length > SaleFeeRules.MaxNameLength)
+            {
+                var message = $"At most {SaleFeeRules.MaxNameLength} characters.";
+                throw new ApiException(ErrorCode.Validation, message,
+                    new Dictionary<string, string> { [$"fees[{i}].name"] = message });
+            }
+            if (fees[i].Amount is not { } amount || amount < 0)
+            {
+                const string message = "Enter an amount of 0 or more.";
+                throw new ApiException(ErrorCode.Validation, message,
+                    new Dictionary<string, string> { [$"fees[{i}].amount"] = message });
+            }
+            MoneyRules.RequireCents($"fees[{i}].amount", amount);
+            normalized.Add(new SaleFeeLine(name, amount));
+        }
+        return normalized;
+    }
+
+    /// <summary>
+    /// The tax rate the sale charges (DMS-24): the dealer's own rate, or the configured default
+    /// when they leave it as it is. A rate outside 0 to <see cref="SalesTax.MaxRate"/> is rejected.
+    /// </summary>
+    private decimal RequireHstRate(decimal? rate)
+    {
+        if (rate == null) return _salesTax.Rate;
+        if (rate < 0 || rate > SalesTax.MaxRate)
+        {
+            var message = $"Tax rate must be between 0% and {SalesTax.MaxRate * 100:0.##}%.";
+            throw new ApiException(ErrorCode.Validation, message,
+                new Dictionary<string, string> { ["hstRate"] = message });
+        }
+        // Five decimals is 0.001% of a percent, enough for any published rate.
+        if (decimal.Round(rate.Value, 5) != rate.Value)
+        {
+            const string message = "Use at most 5 decimals.";
+            throw new ApiException(ErrorCode.Validation, message,
+                new Dictionary<string, string> { ["hstRate"] = message });
+        }
+        return rate.Value;
+    }
+
+    /// <summary>Replaces a vehicle's fee lines with the ones given, keeping the dealer's order.</summary>
+    private void ReplaceSaleFees(VehicleEntity vehicle, long tenant, IReadOnlyList<SaleFeeLine> fees)
+    {
+        var existing = _db.VehicleSaleFees.Where(f => f.VehicleId == vehicle.Id && f.DealerId == tenant).ToList();
+        if (existing.Count > 0) _db.VehicleSaleFees.RemoveRange(existing);
+        for (var i = 0; i < fees.Count; i++)
+            _db.VehicleSaleFees.Add(new VehicleSaleFeeEntity
+            {
+                DealerId = tenant,
+                VehicleId = vehicle.Id,
+                Name = fees[i].Name,
+                Amount = fees[i].Amount!.Value,
+                LineNo = i,
+                CreatedAt = DateTime.UtcNow
+            });
+    }
+
+    /// <summary>
+    /// The fee lines of each of the given vehicles, in the order the dealer entered them, in one
+    /// query for the whole page. A vehicle without fees is absent from the result.
+    /// </summary>
+    private Dictionary<long, List<SaleFeeLine>> SaleFeesFor(IReadOnlyCollection<long> vehicleIds)
+    {
+        if (vehicleIds.Count == 0) return [];
+        return _db.VehicleSaleFees.AsNoTracking()
+            .Where(f => vehicleIds.Contains(f.VehicleId))
+            .OrderBy(f => f.LineNo).ThenBy(f => f.Id)
+            .Select(f => new { f.VehicleId, f.Name, f.Amount })
+            .ToList()
+            .GroupBy(f => f.VehicleId)
+            .ToDictionary(g => g.Key, g => g.Select(f => new SaleFeeLine(f.Name, f.Amount)).ToList());
+    }
 
     private static (Dictionary<string, object> Changed, Dictionary<string, object?> Previous) ChangedSellFields(
         VehicleEntity vehicle, SellVehicleRequest body)
@@ -1020,6 +1235,7 @@ public class VehicleService
         changed.ContainsKey("acquiredFromName") || changed.ContainsKey("acquiredFromAddress") ||
         changed.ContainsKey("purchaseCost") ||
         changed.ContainsKey("addedOn") || changed.ContainsKey("bodyType") ||
+        changed.ContainsKey("titleStatus") ||
         changed.ContainsKey("repairCost") || changed.ContainsKey("carfaxUrl") ||
         changed.ContainsKey("mileageKm") || changed.ContainsKey("exteriorColor") ||
         changed.ContainsKey("fuelType") || changed.ContainsKey("stockNumber") ||

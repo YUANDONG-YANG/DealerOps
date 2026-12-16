@@ -90,6 +90,7 @@ export default function BillOfSalePage() {
               <Row label="Year, make, model" value={`${vehicle.modelYear} ${vehicle.make} ${vehicle.model}`} />
               <Row label="VIN" value={vehicle.vin} />
               <Row label="Condition" value={enumLabel(vehicle.conditionCode)} />
+              {vehicle.soldTitleStatus && <Row label="Sold with title" value={enumLabel(vehicle.soldTitleStatus)} />}
               <Row label="Odometer" value={km(vehicle.mileageKm)} />
               <Row label="Exterior colour" value={vehicle.exteriorColor} />
               <Row label="Body type" value={enumLabel(vehicle.bodyType)} />
@@ -98,7 +99,9 @@ export default function BillOfSalePage() {
             <h2>Price and payments</h2>
             <table className="table"><tbody>
               <Row label="Sale price" value={cad(vehicle.soldPrice)} />
-              {vehicle.soldOfficeFee != null && <Row label="Office fee" value={cad(vehicle.soldOfficeFee)} />}
+              {vehicle.soldFees?.map((line: { name: string; amount: number }, i: number) => (
+                <Row key={`fee-${i}`} label={line.name} value={cad(line.amount)} />
+              ))}
               {vehicle.soldDiscount != null && <Row label="Discount" value={cad(vehicle.soldDiscount)} />}
               {vehicle.soldHst != null && <Row label="HST" value={cad(vehicle.soldHst)} />}
               <Row label="Total price" value={cad(vehicle.soldTotal)} />

@@ -60,6 +60,13 @@ public class VehicleEntity : ITenantOwned
     [Column("condition_code")]
     public ConditionCode ConditionCode { get; set; }
 
+    /// <summary>
+    /// The title the vehicle was purchased with. Required on every vehicle added from now on;
+    /// null on a record saved before the title was tracked.
+    /// </summary>
+    [Column("title_status")]
+    public VehicleTitleStatus? TitleStatus { get; set; }
+
     [Column("body_type")]
     public VehicleBodyType BodyType { get; set; } = VehicleBodyType.Other;
 
@@ -97,24 +104,44 @@ public class VehicleEntity : ITenantOwned
     [Column("sold_hst", TypeName = "decimal(12,2)")]
     public decimal? SoldHst { get; set; }
 
-    /// <summary>Office fee charged with the sale (DMS-30); null when none (older sales too).</summary>
+    /// <summary>
+    /// The fee lines charged with the sale added up (DMS-30); null when the sale carries no fee.
+    /// The lines themselves are <see cref="VehicleSaleFeeEntity"/> rows. The column keeps its
+    /// original name so a sale recorded when the only fee was a fixed office fee still reads back.
+    /// </summary>
     [Column("sold_office_fee", TypeName = "decimal(12,2)")]
-    public decimal? SoldOfficeFee { get; set; }
+    public decimal? SoldFeeTotal { get; set; }
 
     /// <summary>Discount given on the sale (DMS-30); null when none (older sales too).</summary>
     [Column("sold_discount", TypeName = "decimal(12,2)")]
     public decimal? SoldDiscount { get; set; }
 
     /// <summary>
-    /// The taxable sale amount (DMS-30): sold price plus office fee minus discount. HST, the
+    /// The tax rate the seller applied, as a fraction (0.13 is 13%). The dealer sets it on each
+    /// sale; null on a sale recorded before the rate was user-defined, which used the configured
+    /// default.
+    /// </summary>
+    [Column("sold_hst_rate", TypeName = "decimal(6,5)")]
+    public decimal? SoldHstRate { get; set; }
+
+    /// <summary>
+    /// The title the vehicle is sold with. It is recorded separately from
+    /// <see cref="TitleStatus"/> because a vehicle bought AS_IS can be sold CLEAN; null while the
+    /// vehicle is unsold.
+    /// </summary>
+    [Column("sold_title_status")]
+    public VehicleTitleStatus? SoldTitleStatus { get; set; }
+
+    /// <summary>
+    /// The taxable sale amount (DMS-30): sold price plus the sale's fees minus discount. HST, the
     /// invoice total, the payment ledger, revenue and gross profit all use it.
     /// </summary>
-    public static decimal SaleNet(decimal soldPrice, decimal? officeFee, decimal? discount) =>
-        soldPrice + (officeFee ?? 0) - (discount ?? 0);
+    public static decimal SaleNet(decimal soldPrice, decimal? feeTotal, decimal? discount) =>
+        soldPrice + (feeTotal ?? 0) - (discount ?? 0);
 
     /// <summary>What the buyer owes in all: the taxable amount plus HST; null while unsold.</summary>
     [NotMapped]
-    public decimal? SoldTotal => SoldPrice is { } price ? SaleNet(price, SoldOfficeFee, SoldDiscount) + (SoldHst ?? 0) : null;
+    public decimal? SoldTotal => SoldPrice is { } price ? SaleNet(price, SoldFeeTotal, SoldDiscount) + (SoldHst ?? 0) : null;
 
     /// <summary>Username of the member who recorded the sale.</summary>
     [Column("sold_by")]

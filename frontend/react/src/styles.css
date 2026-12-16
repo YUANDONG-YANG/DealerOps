@@ -593,6 +593,12 @@ textarea.input, .textarea { height: auto; padding: 10px 12px; resize: vertical; 
 
 /* Form */
 .form-item { margin-bottom: 18px; }
+/* The sell dialog's fee lines: the dealer names each one, so a line is a name, an amount and a
+   remove link, and the list grows as they add fees (DMS-30). */
+.fee-lines { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.fee-line { display: flex; gap: 8px; align-items: center; width: 100%; }
+.fee-line .input:first-child { flex: 2 1 0; min-width: 0; }
+.fee-line .input:nth-child(2) { flex: 1 1 0; min-width: 0; }
 .form-label {
   display: block;
   font-size: 13px;

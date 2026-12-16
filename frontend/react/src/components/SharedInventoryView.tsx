@@ -20,10 +20,14 @@ interface Props {
 // Typed search fires a request only after the user pauses typing (UI-20), as on My inventory.
 const SEARCH_DEBOUNCE_MS = 350;
 
+/** Rows a page of the table holds; the dealer picks one (DMS-21). */
+const PAGE_SIZES = [10, 50, 100] as const;
+
 /**
  * The Other dealerships view of the DMS page (DMS-21): the in-stock and sold vehicles of every other
- * active dealership, read only, with a Dealership column, a dealership filter, the search box and the
- * status filter. The only row action is View.
+ * active dealership, read only, with a dealership filter, the search box, the status filter and a
+ * page-size choice. The owning dealership is not a column: the filter above the table names it, and
+ * the View pop-up carries its contact card. The only row action is View.
  */
 export default function SharedInventoryView({ onView }: Props) {
   const ownDealerId = useSessionStore().dealerId;
@@ -39,6 +43,7 @@ export default function SharedInventoryView({ onView }: Props) {
   const [status, setStatus] = useState('');
   const [dealerId, setDealerId] = useState('');
   const [dealers, setDealers] = useState<PublicDealer[]>([]);
+  const [pageSize, setPageSize] = useState<number>(PAGE_SIZES[0]);
   const seqRef = useRef(0);
 
   const load = useCallback(async (p: number) => {
@@ -48,7 +53,7 @@ export default function SharedInventoryView({ onView }: Props) {
     setForbidden(false);
     try {
       const r = await sharedVehiclesApi.list({
-        q, status, dealerId: dealerId ? Number(dealerId) : null, sort: sortParam(sort), page: p, size: 10,
+        q, status, dealerId: dealerId ? Number(dealerId) : null, sort: sortParam(sort), page: p, size: pageSize,
       });
       if (seq !== seqRef.current) return;
       setRows(r.data.items || []);
@@ -61,7 +66,7 @@ export default function SharedInventoryView({ onView }: Props) {
     } finally {
       if (seq === seqRef.current) setLoading(false);
     }
-  }, [q, status, dealerId, sort]);
+  }, [q, status, dealerId, sort, pageSize]);
 
   // Any filter or sort change restarts at the first page (UI-20).
   useEffect(() => { setPage(0); void load(0); }, [load]);
@@ -98,7 +103,6 @@ export default function SharedInventoryView({ onView }: Props) {
         );
       },
     },
-    { key: 'dealerName', label: 'Dealership', sortable: true },
     { key: 'vin', label: 'VIN' },
     { key: 'stockNumber', label: 'Stock #', sortable: true, render: (row: SharedVehicle) => row.stockNumber || <span className="muted">Not set</span> },
     { key: 'bodyType', label: 'Body', sortable: true, render: (row: SharedVehicle) => enumLabel(row.bodyType) },
@@ -135,6 +139,10 @@ export default function SharedInventoryView({ onView }: Props) {
           <option value="IN_STOCK">In stock</option>
           <option value="SOLD">Sold</option>
         </select>
+        <select className="select" aria-label="Rows per page" value={String(pageSize)}
+          onChange={e => setPageSize(Number(e.target.value))}>
+          {PAGE_SIZES.map(n => <option key={n} value={String(n)}>{n} per page</option>)}
+        </select>
         <button className="btn" onClick={() => setQ(draftQ)}>Search</button>
         <button className="btn" onClick={reset}>Reset</button>
       </div>
@@ -142,7 +150,7 @@ export default function SharedInventoryView({ onView }: Props) {
         emptyText="No vehicles at other dealerships match." loadingText="Loading other dealerships' vehicles…"
         forbiddenText="Only a dealership owner or manager, or a salesperson they allow, can see other dealerships' inventory.">
         <DataTable rows={rows} total={total} page={page}
-          columns={columns} onPage={p => { setPage(p); void load(p); }}
+          columns={columns} pageSize={pageSize} onPage={p => { setPage(p); void load(p); }}
           actions={row => <button className="btn-link" onClick={() => onView(row.id)}>View</button>}
           rowClassName={row => row.status === 'SOLD' ? 'sold-row' : ''}
           sort={sort} onSort={(key, dir) => setSort({ key, dir })} />

@@ -20,6 +20,8 @@ interface BaseProps<T> {
   onPage: (page: number) => void;
   actions?: (row: T) => ReactNode;
   rowClassName?: (row: T) => string;
+  /** Rows the caller asked the server for, so the page buttons match the data; 10 by default. */
+  pageSize?: number;
 }
 
 /** Sorting is always done by the caller, which reloads the rows for the new sort. */
@@ -40,14 +42,13 @@ type Props<T = Record<string, unknown>> = SortedProps<T> | UnsortedProps<T>;
 
 /** Paged table of records with optional per-row actions and sortable columns. */
 export default function DataTable<T extends Record<string, unknown>>({
-  columns, rows, total, page, onPage, actions, rowClassName, sort, onSort,
+  columns, rows, total, page, onPage, actions, rowClassName, sort, onSort, pageSize = 10,
 }: Props<T>) {
   const cols: Column<T>[] = columns;
   function toggleSort(key: string) {
     const next = nextSort(sort, key);
     onSort?.(next.key, next.dir);
   }
-  const pageSize = 10;
   const pageCount = Math.max(1, Math.ceil(total / pageSize));
 
   function visiblePages(): (number | 'ellipsis-start' | 'ellipsis-end')[] {

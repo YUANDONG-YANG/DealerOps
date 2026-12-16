@@ -16,6 +16,7 @@ import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
 import AdminPage from './pages/AdminPage';
 import DmsPage from './pages/DmsPage';
+import DealsPage from './pages/DealsPage';
 import CrmPage from './pages/CrmPage';
 import LeadsPage from './pages/LeadsPage';
 import SalesFunnelPage from './pages/SalesFunnelPage';
@@ -152,6 +153,7 @@ export default function AppRoutes() {
         <Route element={<DealerGuard />}>
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/dms" element={<DmsPage />} />
+          <Route path="/deals" element={<DealsPage />} />
           <Route path="/dms/:vehicleId/bill-of-sale" element={<BillOfSalePage />} />
           <Route path="/dms/:vehicleId/invoice" element={<InvoicePage />} />
           <Route path="/crm" element={<CrmPage />} />

@@ -117,6 +117,18 @@ On 2026-12-14 the dealer-level feedback (`requirements/iteration-3/CR-Dealer-Lev
 
 Deferred or not built from that request: a stored invoice sequence or invoice history (the number is derived from the sold date and vehicle id), invoice e-mail or PDF generation on the server (printing uses the browser), and other invoice lines such as licensing, warranty or trade-in.
 
+On 2026-12-15 the dealer-level feedback (`requirements/iteration-3/CR-Dealer-Level-Title-Fees-Tax-Deal-2026-12-15.md`; design/21 §15) was decided by Robin, who was delegated the questions, and implemented the same day (decisions in the CR's §3):
+
+- **DMS-31**: the title a vehicle is purchased with (`CLEAN` / `SALVAGE` / `REBUILT` / `AS_IS`), required on every vehicle added, and the title it is sold with, recorded separately because a vehicle bought `AS_IS` can be sold `CLEAN`; the Owner or a Manager corrects a recorded sell title. **Unfit** is no longer offered when a vehicle is added or edited, and stays in the Condition filter so older rows remain findable.
+- **DMS-32**: the sales-tax rate is set per sale, 0% to 50%, starting from the dealership's configured rate, and is stored with the sale.
+- **DMS-33**: the fixed office fee is replaced by as many named fee lines as the dealer needs (at most 20), taxed with the sold price and listed on the invoice.
+- **DMS-34**: money received when the sale is recorded goes on the sale's payment ledger, and the Sell pop-up shows the due balance.
+- **DMS-35**: a **Deal** page of sold vehicles, in the DMS layout, with the buyer from the CRM and the sell title editable by the Owner and Managers.
+- **DMS-36**: other dealerships' inventory offers 10, 50 or 100 rows per page and drops the Dealership column.
+- **CRM-21**: a buyer who is not in the CRM is added from the Sell pop-up and created with the sale; a customer linked to an in-stock vehicle is shown as a test drive or hold, not as the buyer.
+
+Deferred or not built from that request: a stored per-dealership or per-province tax rate; editing a recorded sale's fee lines, price or buyer (only the sell title may be corrected); a test-drive record of its own, so one customer's link still blocks a second until it is removed; and invoice lines beyond the dealer's own fee names.
+
 | Role | Name | Repo focus |
 |---|---|---|
 | A | Bedgel Fadhil Ndam Woukouo | `dealer-web` (5 pages + floating assistant) |

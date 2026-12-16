@@ -93,8 +93,9 @@ public class VehicleSaleReturnService
             ["soldOn"] = vehicle.SoldOn.Value.ToString("yyyy-MM-dd"),
             ["soldPrice"] = vehicle.SoldPrice,
             ["soldHst"] = (object?)vehicle.SoldHst ?? "",
-            ["soldOfficeFee"] = (object?)vehicle.SoldOfficeFee ?? "",
+            ["soldFeeTotal"] = (object?)vehicle.SoldFeeTotal ?? "",
             ["soldDiscount"] = (object?)vehicle.SoldDiscount ?? "",
+            ["soldTitleStatus"] = vehicle.SoldTitleStatus is { } soldTitle ? EnumWireName.Of(soldTitle) : "",
             ["soldBy"] = vehicle.SoldBy ?? ""
         };
         var changed = new Dictionary<string, object>
@@ -107,10 +108,15 @@ public class VehicleSaleReturnService
         vehicle.SoldOn = null;
         vehicle.SoldPrice = null;
         vehicle.SoldHst = null;
-        vehicle.SoldOfficeFee = null;
+        vehicle.SoldHstRate = null;
+        vehicle.SoldFeeTotal = null;
         vehicle.SoldDiscount = null;
+        vehicle.SoldTitleStatus = null;
         vehicle.SoldBy = null;
         vehicle.SoldToName = null;
+        // The sale's fee lines go with it; the returned vehicle carries no sale.
+        var fees = _db.VehicleSaleFees.Where(f => f.VehicleId == vehicle.Id && f.DealerId == tenant).ToList();
+        if (fees.Count > 0) _db.VehicleSaleFees.RemoveRange(fees);
         vehicle.UpdatedAt = DateTime.UtcNow;
         _audit.Record("VEHICLE", vehicle.Id, "RETURN", tenant, actor, changed, previous);
 

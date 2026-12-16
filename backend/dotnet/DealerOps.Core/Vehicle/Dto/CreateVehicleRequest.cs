@@ -18,6 +18,8 @@ public record CreateVehicleRequest(
     [Range(0, double.MaxValue)] decimal? PurchaseCost,
     [Required(ErrorMessage = "Date added is required.")] DateOnly? AddedOn,
     [Required(ErrorMessage = "Vehicle condition is required.")] ConditionCode? ConditionCode,
+    // The title the vehicle was purchased with; required on every new vehicle.
+    [Required(ErrorMessage = "Vehicle title is required.")] VehicleTitleStatus? TitleStatus,
     // Optional: the specification's eight required fields do not change. Omitting it stores
     // VehicleBodyType.Other; the create form prefills it from the vPIC decode.
     VehicleBodyType? BodyType,

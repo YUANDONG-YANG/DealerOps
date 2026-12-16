@@ -354,6 +354,13 @@ using (var scope = app.Services.CreateScope())
         "ALTER TABLE vehicle ADD COLUMN sold_hst DECIMAL(12,2) NULL",
         "ALTER TABLE vehicle ADD COLUMN sold_office_fee DECIMAL(12,2) NULL",
         "ALTER TABLE vehicle ADD COLUMN sold_discount DECIMAL(12,2) NULL",
+        // The title a vehicle is bought with and the one it is sold with: a vehicle bought AS_IS
+        // can be sold CLEAN, so the deal keeps its own value. Both are nullable because records
+        // saved before the title was tracked have none.
+        "ALTER TABLE vehicle ADD COLUMN title_status VARCHAR(16) NULL",
+        "ALTER TABLE vehicle ADD COLUMN sold_title_status VARCHAR(16) NULL",
+        // The tax rate charged on the sale; null on a sale that used the configured default.
+        "ALTER TABLE vehicle ADD COLUMN sold_hst_rate DECIMAL(6,5) NULL",
         "ALTER TABLE customer ADD COLUMN status VARCHAR(16) NULL",
         "ALTER TABLE membership ADD COLUMN shared_inventory_access BOOLEAN NOT NULL DEFAULT FALSE",
         "ALTER TABLE customer ADD COLUMN deleted_at DATETIME(6) NULL",
@@ -373,6 +380,21 @@ using (var scope = app.Services.CreateScope())
         // 1060: the column is already there.
         catch (MySqlException ex) when (ex.Number is 1060) { }
     }
+    // Named fee lines on a sale (extended warranty, winter tires, and so on). vehicle.sold_office_fee
+    // keeps its column name and now holds what these lines add up to.
+    db.Database.ExecuteSqlRaw(@"
+        CREATE TABLE IF NOT EXISTS vehicle_sale_fee (
+            id BIGINT PRIMARY KEY AUTO_INCREMENT,
+            dealer_id BIGINT NOT NULL,
+            vehicle_id BIGINT NOT NULL,
+            name VARCHAR(60) NOT NULL,
+            amount DECIMAL(12,2) NOT NULL,
+            line_no INT NOT NULL,
+            created_at DATETIME(6) NOT NULL,
+            INDEX idx_vehicle_sale_fee_vehicle (dealer_id, vehicle_id),
+            CONSTRAINT fk_vehicle_sale_fee_dealer FOREIGN KEY (dealer_id) REFERENCES dealer (id),
+            CONSTRAINT fk_vehicle_sale_fee_vehicle FOREIGN KEY (vehicle_id) REFERENCES vehicle (id) ON DELETE CASCADE
+        )");
     // The dealership role hierarchy gained a third tier: the old STAFF role is now SALES, and each
     // dealership keeps one owner. The promotion overrides whatever role a row holds, so it runs
     // once only: an administrator who unbinds an owner to bind a replacement would otherwise see
@@ -462,6 +484,27 @@ using (var scope = app.Services.CreateScope())
                 WHERE vehicle.sold_by IS NULL AND vehicle.status = 'SOLD'");
         }
         roleTx.Commit();
+    }
+    // A sale recorded when the only fee was a fixed office fee keeps that amount in
+    // vehicle.sold_office_fee, which now holds the fee lines' total. The amount reads back either
+    // way, but the invoice lists the lines, so each such sale gets one line named "Office fee" and
+    // the totals stay as they were. The marker row keeps it to one run, like the patch above: a
+    // dealer who then deletes the line must not see it reappear on the next start.
+    using (var feeTx = db.Database.BeginTransaction())
+    {
+        var claimed = db.Database.ExecuteSqlRaw(
+            "INSERT IGNORE INTO schema_patch (patch_id, applied_at) VALUES ({0}, UTC_TIMESTAMP(6))",
+            "sale_fee_lines_2026_12_15");
+        if (claimed > 0)
+        {
+            db.Database.ExecuteSqlRaw(@"INSERT INTO vehicle_sale_fee
+                    (dealer_id, vehicle_id, name, amount, line_no, created_at)
+                SELECT v.dealer_id, v.id, 'Office fee', v.sold_office_fee, 0, UTC_TIMESTAMP(6)
+                FROM vehicle v
+                WHERE UPPER(v.status) = 'SOLD' AND v.sold_office_fee > 0 AND v.dealer_id IS NOT NULL
+                  AND NOT EXISTS (SELECT 1 FROM vehicle_sale_fee f WHERE f.vehicle_id = v.id)");
+        }
+        feeTx.Commit();
     }
     // CREATE TABLE IF NOT EXISTS is supported, so the notification table is created in the
     // same idempotent spirit as the ALTERs above. Dealer-scoped: queries filter by dealer_id

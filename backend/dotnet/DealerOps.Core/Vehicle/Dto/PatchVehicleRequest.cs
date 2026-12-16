@@ -18,6 +18,7 @@ public record PatchVehicleRequest(
     [Range(0, double.MaxValue)] decimal? PurchaseCost,
     DateOnly? AddedOn,
     ConditionCode? ConditionCode,
+    VehicleTitleStatus? TitleStatus,
     VehicleBodyType? BodyType,
     [Range(0, double.MaxValue)] decimal? RepairCost,
     [MaxLength(500)]

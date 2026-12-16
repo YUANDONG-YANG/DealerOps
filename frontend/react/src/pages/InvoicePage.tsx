@@ -49,10 +49,15 @@ export default function InvoicePage() {
     return () => { active = false; };
   }, [vehicleId, canManage]);
 
-  const officeFee = Number(vehicle?.soldOfficeFee ?? 0);
+  // The dealer's own fee lines are invoice lines of their own (DMS-30); their total is the amount
+  // the sale was taxed on with the vehicle.
+  const fees: { name: string; amount: number }[] = vehicle?.soldFees ?? [];
+  const feeTotal = Number(vehicle?.soldFeeTotal ?? 0);
   const discount = Number(vehicle?.soldDiscount ?? 0);
-  const subtotal = Number(vehicle?.soldPrice ?? 0) + officeFee;
+  const subtotal = Number(vehicle?.soldPrice ?? 0) + feeTotal;
   const hst = vehicle?.soldHst != null ? cad(vehicle.soldHst) : 'Not recorded';
+  // The rate the sale actually charged, for the tax summary (DMS-24).
+  const hstRateLabel = vehicle?.soldHstRate != null ? `HST ${+(vehicle.soldHstRate * 100).toFixed(3)}%` : 'HST';
 
   return (
     <div className="page" style={{ maxWidth: 880, margin: '0 auto' }}>
@@ -119,11 +124,13 @@ export default function InvoicePage() {
                   <td className="num">HST</td><td className="num">1</td>
                   <td className="num">{cad(vehicle.soldPrice)}</td><td className="num">{cad(vehicle.soldPrice)}</td>
                 </tr>
-                <tr>
-                  <td /><td><strong>Office Fee</strong></td><td />
-                  <td className="num">HST</td><td className="num">1</td>
-                  <td className="num">{cad(officeFee)}</td><td className="num">{cad(officeFee)}</td>
-                </tr>
+                {fees.map((line, i) => (
+                  <tr key={`fee-${i}`}>
+                    <td /><td><strong>{line.name}</strong></td><td />
+                    <td className="num">HST</td><td className="num">1</td>
+                    <td className="num">{cad(line.amount)}</td><td className="num">{cad(line.amount)}</td>
+                  </tr>
+                ))}
               </tbody>
             </table>
 
@@ -143,7 +150,7 @@ export default function InvoicePage() {
             <div className="invoice-label invoice-tax-title">TAX SUMMARY</div>
             <table className="invoice-tax" aria-label="Tax summary">
               <thead><tr><th>RATE</th><th>TAX</th><th>NET</th></tr></thead>
-              <tbody><tr><td>HST</td><td>{hst}</td><td>{cad(subtotal - discount)}</td></tr></tbody>
+              <tbody><tr><td>{hstRateLabel}</td><td>{hst}</td><td>{cad(subtotal - discount)}</td></tr></tbody>
             </table>
           </article>
         )}

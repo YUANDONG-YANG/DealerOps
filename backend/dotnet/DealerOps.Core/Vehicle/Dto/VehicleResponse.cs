@@ -13,6 +13,9 @@ public record VehicleResponse(
     decimal PurchaseCost,
     DateOnly AddedOn,
     ConditionCode ConditionCode,
+    // The purchase title (null on a record saved before it was tracked) and the sell title,
+    // which the deal carries because a vehicle bought AS_IS can be sold CLEAN.
+    VehicleTitleStatus? TitleStatus,
     VehicleBodyType BodyType,
     decimal? RepairCost,
     string? CarfaxUrl,
@@ -23,13 +26,18 @@ public record VehicleResponse(
     decimal? ListPrice,
     DateOnly? SoldOn,
     decimal? SoldPrice,
-    // DMS-24 / DMS-30: HST on the taxable amount (sold price + office fee - discount) and the
-    // price the buyer pays (that amount + HST). A sale recorded before HST was tracked has a null
-    // HST; a sale without an office fee or discount has them null.
+    // DMS-24 / DMS-30: HST on the taxable amount (sold price + fees - discount) and the price the
+    // buyer pays (that amount + HST). A sale recorded before HST was tracked has a null HST; a
+    // sale without fees or a discount has them null. SoldHstRate is the rate charged on the sale,
+    // null on a sale recorded before the rate was user-defined. SoldFees are the named fee lines
+    // that add up to SoldFeeTotal.
     decimal? SoldHst,
-    decimal? SoldOfficeFee,
+    decimal? SoldHstRate,
+    decimal? SoldFeeTotal,
+    IReadOnlyList<SaleFeeLine> SoldFees,
     decimal? SoldDiscount,
     decimal? SoldTotal,
+    VehicleTitleStatus? SoldTitleStatus,
     string? SoldBy,
     string? SoldToName,
     VehicleStatus Status,
