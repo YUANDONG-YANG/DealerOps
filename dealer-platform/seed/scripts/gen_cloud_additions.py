@@ -220,12 +220,23 @@ def main():
     since = args.since or default_since(data)
     writer = Writer(data)
     counts = {}
+    # A membership may have been created after the cutoff for an account that was created
+    # earlier. Keep the account with that membership so a clean seed can satisfy its FK-free
+    # username reference and preserve the demo sign-in.
+    required_users = {
+        row["username"].strip("'")
+        for row in data.get("membership", {}).values()
+        if is_new("membership", row, since)
+    }
     for table in TABLES:
         for row_id, row in data.get(table, {}).items():
             if table == "audit_event" and row["entity_type"].strip("'") in AUDIT_ENTITIES \
                     and row["entity_id"].strip("'") not in data[AUDIT_ENTITIES[row["entity_type"].strip("'")]]:
                 continue  # The audited row was removed, so there is nothing to point at.
-            if is_new(table, row, since):
+            include = is_new(table, row, since)
+            if table == "app_user" and row["username"].strip("'") in required_users:
+                include = True
+            if include:
                 writer.insert(table, row_id, row)
                 counts[table] = counts.get(table, 0) + 1
     for row_id, listing in data.get("listing", {}).items():
