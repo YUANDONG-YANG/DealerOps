@@ -62,6 +62,9 @@ export interface TestDrive {
 export type VehicleTitleStatus = 'CLEAN' | 'SALVAGE' | 'REBUILT' | 'AS_IS';
 export const VEHICLE_TITLES: VehicleTitleStatus[] = ['CLEAN', 'SALVAGE', 'REBUILT', 'AS_IS'];
 
+/** One sales-tax rate the Sell pop-up offers, as a fraction: 0.13 is 13% (DMS-32). */
+export interface SalesTaxRate { label: string; rate: number }
+
 /** One fee the dealer charges on a sale: their own name for it and the amount (DMS-30). */
 export interface SaleFeeLine { name: string; amount: number }
 
@@ -105,24 +108,6 @@ export function hstCentsOn(cents: number, rate: number): number {
  */
 export function hstOn(price: number, rate: number): number {
   return fromCents(hstCentsOn(toCents(price), rate));
-}
-
-/**
- * A tax rate the dealer typed as a percentage, as the fraction the API takes. Dividing by 100
- * would introduce binary error the server then rejects: 14.3 / 100 is 0.14300000000000002, which
- * carries more than the five decimals the API allows. Moving the decimal point two places left in
- * the text keeps exactly the value the dealer typed.
- */
-export function percentToRate(percent: string): number {
-  const [rawWhole, fraction = ''] = percent.trim().split('.');
-  // Leading zeros would shift the point too far: "0.5" has to read as 5 tenths of a percent.
-  const whole = rawWhole.replace(/^0+/, '');
-  const digits = `${whole}${fraction}`;
-  const point = whole.length - 2;
-  const shifted = point <= 0
-    ? `0.${'0'.repeat(-point)}${digits}`
-    : `${digits.slice(0, point)}.${digits.slice(point)}`;
-  return Number(shifted);
 }
 
 /** An optional money input: empty is none, anything else is sent as a number for the server to validate. */
@@ -196,7 +181,7 @@ export const vehiclesApi = {
       amountReceivedMethod: b.amountReceivedMethod ?? null,
     }),
   /** The sales tax the sell dialog offers (DMS-24): the dealership's default rate and the highest allowed. */
-  salesTax: () => http.get<{ name: string; rate: number; maxRate: number }>('/api/v1/vehicles/sales-tax'),
+  salesTax: () => http.get<{ name: string; rate: number; rates: SalesTaxRate[] }>('/api/v1/vehicles/sales-tax'),
   /**
    * Changes the title and condition a sold vehicle was sold with (DMS-31, DMS-37); owner or
    * manager only. An omitted field keeps its stored value.

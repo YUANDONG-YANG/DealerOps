@@ -43,13 +43,15 @@ test('DMS-24 / SALE-01: the sell pop-up shows HST and the total cost for the cus
   await row.getByRole('button', { name: 'Sell', exact: true }).click();
   const dialog = page.locator('.dialog').filter({ hasText: `Sell ${v.modelYear} ${v.make} ${v.model} · VIN ${v.vin}` });
   await expect(dialog).toBeVisible();
-  await expect(dialog.getByText('HST (13%)', { exact: true })).toBeVisible(LOAD);
+  // The dealership's 13% is the rate the pop-up starts on (DMS-32).
+  await expect(dialog.getByRole('combobox', { name: 'Tax rate' })).toHaveValue('0.13', LOAD);
 
   await dialog.getByLabel('Sold price').fill('25000');
   await expect(dialog.getByLabel('HST amount')).toHaveText('$3,250.00');
   await expect(dialog.getByLabel('Total cost for customer')).toHaveText('$28,250.00');
 
   await field(dialog, 'Sold date').locator('input').fill(today());
+  await dialog.getByLabel('Sold with title').selectOption('CLEAN');
   await dialog.getByLabel('Buyer', { exact: true }).selectOption('OTHER');
   await dialog.getByLabel('Buyer name').fill('Walk-in Buyer');
   const sold = page.waitForResponse((r) => r.url().includes(`/api/v1/vehicles/${v.id}/sell`) && r.request().method() === 'POST');
@@ -59,7 +61,7 @@ test('DMS-24 / SALE-01: the sell pop-up shows HST and the total cost for the cus
 
   await row.getByRole('button', { name: 'Edit' }).click();
   const drawer = page.getByRole('dialog', { name: 'Edit vehicle' });
-  await expect(field(drawer, 'HST')).toContainText('$3,250.00', LOAD);
+  await expect(field(drawer, 'HST (13%)')).toContainText('$3,250.00', LOAD);
   await expect(field(drawer, 'Total paid by customer')).toContainText('$28,250.00');
 });
 
@@ -103,6 +105,6 @@ test('DMS-25 / RETURN-04: a sales member has no return action', async ({ page, r
   const row = await openRow(page, v.vin);
   await row.getByRole('button', { name: 'Edit' }).click();
   const drawer = page.getByRole('dialog', { name: 'Edit vehicle' });
-  await expect(field(drawer, 'HST')).toContainText('$2,210.00', LOAD);
+  await expect(field(drawer, 'HST (13%)')).toContainText('$2,210.00', LOAD);
   await expect(drawer.getByRole('button', { name: 'Return to inventory' })).toHaveCount(0);
 });

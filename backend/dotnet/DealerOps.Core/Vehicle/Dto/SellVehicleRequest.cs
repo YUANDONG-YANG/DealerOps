@@ -10,7 +10,8 @@ namespace DealerOps.Core.Vehicle.Dto;
 // a sale that carries none of them, or more than one.
 // The fee lines and the discount (DMS-30) are optional; VehicleService rejects a discount above
 // the sold price plus the fees, and caps the fee lines at SaleFeeRules.MaxLines.
-// HstRate is the rate charged on this sale; omitted, the dealership's configured rate applies.
+// HstRate is the rate charged on this sale, one of GET /vehicles/sales-tax rates; omitted, the
+// dealership's configured rate applies.
 public record SellVehicleRequest(
     DateOnly? SoldOn,
     decimal? SoldPrice,

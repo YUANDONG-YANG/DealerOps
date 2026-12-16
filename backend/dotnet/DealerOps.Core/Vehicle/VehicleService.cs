@@ -448,7 +448,7 @@ public class VehicleService
     public SalesTaxResponse SalesTaxInfo()
     {
         TenantGuard.RequireDealerUser();
-        return new SalesTaxResponse("HST", _salesTax.Rate, SalesTax.MaxRate);
+        return new SalesTaxResponse("HST", _salesTax.Rate, _salesTax.Rates);
     }
 
     /// <summary>Returns one vehicle of this dealer, or NOT_FOUND.</summary>
@@ -617,7 +617,7 @@ public class VehicleService
 
         var fees = NormalizeFees(body.Fees);
         var feeTotal = fees.Count == 0 ? (decimal?)null : fees.Sum(f => f.Amount);
-        var hstRate = RequireHstRate(body.HstRate);
+        var hstRate = RequireHstRate(body.HstRate, tenant);
 
         var vehicle = LoadThisDealer(id);
 
@@ -1181,22 +1181,18 @@ public class VehicleService
     }
 
     /// <summary>
-    /// The tax rate the sale charges (DMS-24): the dealer's own rate, or the configured default
-    /// when they leave it as it is. A rate outside 0 to <see cref="SalesTax.MaxRate"/> is rejected.
+    /// The tax rate the sale charges (DMS-32): one of the configured rates the dealer picked, or the
+    /// default when none is sent. Any other rate is rejected, so a mistyped rate is never charged.
     /// </summary>
-    private decimal RequireHstRate(decimal? rate)
+    private decimal RequireHstRate(decimal? rate, long tenant)
     {
         if (rate == null) return _salesTax.Rate;
-        if (rate < 0 || rate > SalesTax.MaxRate)
+        if (!_salesTax.Offers(rate.Value))
         {
-            var message = $"Tax rate must be between 0% and {SalesTax.MaxRate * 100:0.##}%.";
-            throw new ApiException(ErrorCode.Validation, message,
-                new Dictionary<string, string> { ["hstRate"] = message });
-        }
-        // Five decimals is 0.001% of a percent, enough for any published rate.
-        if (decimal.Round(rate.Value, 5) != rate.Value)
-        {
-            const string message = "Use at most 5 decimals.";
+            _logger.LogWarning(
+                "Vehicle sale rejected because the tax rate is not offered rate={Rate} dealerId={DealerId} by {Actor}",
+                rate, tenant, TenantContext.ActorUsername());
+            const string message = "Choose one of the offered tax rates.";
             throw new ApiException(ErrorCode.Validation, message,
                 new Dictionary<string, string> { ["hstRate"] = message });
         }

@@ -222,9 +222,11 @@ The shared inventory ([21](21-Feature-Extensions.md) §11, DMS-21/DMS-22) is the
 |---|---|
 | POST new vehicle | force `IN_STOCK`; `sold_on`/`sold_price` must both be NULL |
 | PATCH in-stock | must not change `status` to `SOLD` (sell only via `POST .../sell`) |
-| POST sell | `{soldOn, soldPrice, version}` **missing either → 400 `SOLD_PAIR_REQUIRED`**; on success `status=SOLD` and both fields are written together |
+| POST sell | `{soldOn, soldPrice, version}` **missing either → 400 `SOLD_PAIR_REQUIRED`**; on success `status=SOLD` and both fields are written together. The same request may carry the sale's own tax rate, fee lines, discount, amount received and title/condition (§3.4), and either `buyerCustomerId` or a `newCustomer` block (CRM-21), never both |
 | Sell again after sold | **409** `SOLD_LOCKED`; do not overwrite the original sale |
-| POST return-to-inventory on a sold vehicle (DMS-25, owner or manager) | `{reason, note?, version}`; the sale is first copied to `vehicle_sale_return`, then `status=IN_STOCK` with `sold_on`, `sold_price`, `sold_hst`, `sold_office_fee`, `sold_discount` (DMS-30; their old values stay in the `RETURN` audit), `sold_by` and `sold_to_name` cleared together and the buyer link soft-deleted. Refused while payments are recorded (**409** `PAYMENTS_RECORDED`) or when the vehicle is not sold (400). This is the only way back from `SOLD` |
+| POST return-to-inventory on a sold vehicle (DMS-25, owner or manager) | `{reason, note?, version}`; the whole sale is first copied to `vehicle_sale_return` — `sold_hst_rate`, `sold_fee_total`, `sold_title_status` and `sold_condition_code` included — then `status=IN_STOCK` with `sold_on`, `sold_price`, `sold_hst`, `sold_office_fee`, `sold_discount`, `sold_hst_rate`, `sold_title_status`, `sold_condition_code` (their old values stay in the `RETURN` audit), `sold_by` and `sold_to_name` cleared together, the sale's `vehicle_sale_fee` rows deleted and the buyer link soft-deleted. Refused while payments are recorded (**409** `PAYMENTS_RECORDED`) or when the vehicle is not sold (400). This is the only way back from `SOLD` |
+| PATCH sold-title on a sold vehicle (DMS-31, DMS-37, owner or manager) | `{version, titleStatus?, conditionCode?}` corrects only `sold_title_status` and `sold_condition_code`; an in-stock vehicle → 400 `VALIDATION`, a sales member → 403, a stale version → 409 `VERSION_CONFLICT`. A changed value writes a `VEHICLE`/`UPDATE` audit row with the old and new value; an unchanged one writes none. The purchase title and condition are never written this way |
+| POST test-drive on an in-stock vehicle (CRM-22) | `{customerId, drivenOn, note?}` inserts a `vehicle_test_drive` row (§4.1); `status` and the ownership link do not change. A sold vehicle → 409 `SOLD_LOCKED` |
 
 Illegal strings (`ACTIVE`, `DRAFT`, and similar) → 400; do not silently persist them.
 
@@ -232,7 +234,9 @@ Illegal strings (`ACTIVE`, `DRAFT`, and similar) → 400; do not silently persis
 
 Sold (`status=SOLD`) **forbids PATCH** of these purchase/identity fields (handbook text + `dealer_id`):
 
-`make` `model` `modelYear` `vin` `source` `purchaseCost` `addedOn` `repairCost` `carfaxUrl` `dealerId`
+`make` `model` `modelYear` `vin` `source` `purchaseCost` `addedOn` `repairCost` `carfaxUrl` `titleStatus` `conditionCode` `dealerId`
+
+`titleStatus` and `conditionCode` are the title and condition the vehicle was **bought** with (DMS-31, DMS-37) and are locked with the rest. The sale's own title and condition live in separate columns and are the one thing a recorded sale may still be corrected on, through `PATCH /api/v1/vehicles/{id}/sold-title` (§3.1, §3.4).
 
 Allowed: none (this course has no "change asking price after sold" column). A sold vehicle's listing may still GET/PATCH so stale-check demos work, but you **cannot** change purchase cost by editing the vehicle.  
 Violation → **409** `SOLD_LOCKED` (same wording as 14; not 400).
@@ -254,6 +258,27 @@ The sale also records who sold the vehicle and to whom, through two columns Core
 
 **V2 CHECK is not recommended** (optional, not a start blocker). Entity enum + validation is enough.
 
+### 3.4 The sale's own columns: tax rate, fee lines, title and condition (DMS-31 to DMS-37, 2026-12-15)
+
+**Ruling: a sale keeps what it was charged, not what the dealership charges today.** The rate, the fee total and the sale's title and condition are stored on the sold vehicle; the fee lines are rows of their own. Core adds all of it through its idempotent startup patch list, so no V1 column changes.
+
+| Column / table | Shape | Rule |
+|---|---|---|
+| `vehicle.title_status` | `VARCHAR(16) NULL`, `CLEAN` / `SALVAGE` / `REBUILT` / `AS_IS` | The title the vehicle was **bought** with; required on every vehicle created from DMS-31 on (missing → 400 `VALIDATION` on `titleStatus`). Records saved earlier keep NULL and still save. Locked by the sold lock (§3.2) |
+| `vehicle.sold_title_status` | same enum, `NULL` while unsold | The title the vehicle is **sold** with, because a vehicle bought `AS_IS` can be sold `CLEAN`. Written by `POST .../sell`, corrected only by `PATCH .../sold-title` |
+| `vehicle.sold_condition_code` | `VARCHAR(24) NULL`, the `ConditionCode` values | The condition it is sold in (DMS-37). An unstated condition is recorded as the purchase condition. Corrected on the same endpoint; `condition_code` itself is never written there |
+| `vehicle.sold_hst_rate` | `DECIMAL(6,5) NULL` | The rate actually charged, as a fraction (`0.13` is 13%): one of the configured `Sales:TaxRates`. NULL on a sale recorded before the rate was user-defined, which used the configured default; such a sale shows its HST with no rate beside it. A rate not on that list → 400 `VALIDATION` on `hstRate` |
+| `vehicle.sold_office_fee` | `DECIMAL(12,2) NULL` | Keeps its V1 name but now holds the **total of the sale's fee lines** (`SoldFeeTotal`), so a sale recorded when the only fee was a fixed office fee still reads back |
+| `vehicle_sale_fee` | `id`, `dealer_id`, `vehicle_id`, `name VARCHAR(60)`, `amount DECIMAL(12,2)`, `line_no`, `created_at` | One row per named fee line (DMS-33): at most 20 per sale, names at most 60 characters, amounts ≥ 0 with at most 2 decimals. `line_no` keeps the order the dealer entered them in, so the invoice reads the same way every time. The rows cascade with the vehicle and are deleted when the sale is returned, after the total is archived |
+| Amount received | no new column | DMS-34 records it as an ordinary `vehicle_payment` row dated the sold date, so the Sell pop-up, the payment panel, the invoice and the bill of sale all read one balance due |
+| `vehicle_sale_return` | mirrors `sold_hst_rate`, `sold_fee_total`, `sold_title_status`, `sold_condition_code` | A return archives the whole sale before clearing it (§3.1) |
+
+The taxable amount is `sold_price + fee total − discount`; HST is charged on it and the customer total is that amount plus HST. Revenue and gross profit stay pre-tax.
+
+**One-time office-fee migration.** The startup patch inserts one `Office fee` line, with `line_no = 0`, for every sold vehicle that has `sold_office_fee > 0` and no fee rows yet, so an older invoice still lists what it charged. It runs once and is skipped for a vehicle that already has lines. Links the old CRM test-drive flow created are **not** migrated; the reasoning and the query that finds them are in `requirements/iteration-3/CR-Dealer-Level-Title-Fees-Tax-Deal-2026-12-15.md` §3a.
+
+---
+
 ---
 
 ## 4. `customer_vehicle`
@@ -274,6 +299,23 @@ The sale also records who sold the vehicle and to whom, through two columns Core
 Link/unlink audit: `entityType=CUSTOMER_VEHICLE`, `action=LINK`/`UNLINK`, `fieldSummary` **must not** write full phone/email/address.
 
 **V2 is not recommended.** The unique key is already in V1.
+
+### 4.1 `vehicle_test_drive`: a drive is not ownership (CRM-22, 2026-12-15)
+
+**Ruling: the customer-vehicle link means ownership and the sale creates it; a test drive is its own row and claims nothing.** Before CRM-22 the CRM recorded a drive by making the exclusive link, which held the car for the first customer to drive it and showed them as **Sold to**.
+
+| Column | Shape |
+|---|---|
+| `id`, `dealer_id`, `vehicle_id`, `customer_id` | ids; the vehicle and the customer must both belong to the tenant dealership (otherwise **404**) |
+| `driven_on` | `DATE`; not in the future and not before the vehicle was added → 400 `VALIDATION` on `drivenOn` |
+| `note` | optional text; the audit records `hasNote`, never the note itself |
+| `recorded_by`, `created_at` | the actor's username and the insert time |
+
+- **No unique key.** Several customers drive the same in-stock vehicle, and one customer may drive it more than once; lists read newest `driven_on` first.
+- A drive **does not** change `vehicle.status`, does not create or remove a `customer_vehicle` row, and leaves the DMS **Sold to** column at `—`.
+- A customer with no status becomes `TEST_DRIVE`; one already `PURCHASED` keeps it.
+- Recording a drive on a sold vehicle → **409** `SOLD_LOCKED`.
+- Audit: `entityType=VEHICLE`, `action=TEST_DRIVE`, with the customer id, the date and `hasNote`.
 
 ---
 

@@ -40,7 +40,7 @@ test.describe('DMS-24 sale HST', () => {
   test('DMS-24 / SALE-01: the sale stores 13% HST and the customer total', async ({ staffApi }) => {
     const tax = await staffApi.get('/api/v1/vehicles/sales-tax');
     await expectStatus(tax, 200);
-    expect(await tax.json()).toEqual({ name: 'HST', rate: 0.13 });
+    expect(await tax.json()).toMatchObject({ name: 'HST', rate: 0.13 });
 
     const v = await sold(staffApi, 18999.99);
     // 18,999.99 × 0.13 = 2,469.9987, rounded to the cent.

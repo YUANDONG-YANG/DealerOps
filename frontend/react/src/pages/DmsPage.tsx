@@ -20,8 +20,8 @@ import SharedInventoryView from '../components/SharedInventoryView';
 import SaleReturnHistory from '../components/SaleReturnHistory';
 import TestDrivePanel from '../components/TestDrivePanel';
 import {
-  fromCents, hstCentsOn, percentToRate, SALE_RETURN_REASONS, toCents, VEHICLE_TITLES, vehiclesApi,
-  type SaleFeeLine, type SaleReturnReason,
+  fromCents, hstCentsOn, SALE_RETURN_REASONS, toCents, VEHICLE_TITLES, vehiclesApi,
+  type SaleFeeLine, type SaleReturnReason, type SalesTaxRate,
 } from '../api/vehicles';
 import { customersApi } from '../api/customers';
 import { PAYMENT_METHODS } from '../api/payments';
@@ -58,8 +58,6 @@ function todayIso() {
 const VIN_PATTERN = /^[A-HJ-NPR-Z0-9]{17}$/;
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const MILEAGE_PATTERN = /^\d{1,7}$/;
-// A tax rate typed as a percentage, e.g. 13 or 12.875 (DMS-24).
-const RATE_PATTERN = /^\d{1,2}(\.\d{1,3})?$/;
 
 type Validation = Record<string, string>;
 
@@ -290,8 +288,8 @@ export default function DmsPage() {
   const [sellForm, setSellForm] = useState<SellForm>(blankSellForm());
   const [buyers, setBuyers] = useState<any[]>([]);
   const [sellError, setSellError] = useState('');
-  // The dealership's default tax rate and the highest a sale may carry (DMS-24); null until loaded.
-  const [salesTax, setSalesTax] = useState<{ rate: number; maxRate: number } | null>(null);
+  // The dealership's default tax rate and the rates a sale may carry (DMS-32); null until loaded.
+  const [salesTax, setSalesTax] = useState<{ rate: number; rates: SalesTaxRate[] } | null>(null);
   // Return-to-inventory dialog (DMS-25).
   const [returnOpen, setReturnOpen] = useState(false);
   const [returnForm, setReturnForm] = useState<{ reason: SaleReturnReason | ''; note: string }>({ reason: '', note: '' });
@@ -553,13 +551,13 @@ export default function DmsPage() {
     if (salesTax == null) {
       vehiclesApi.salesTax()
         .then(r => {
-          setSalesTax({ rate: r.data.rate, maxRate: r.data.maxRate });
-          // The dealership's own rate is what the dialog starts on; the dealer may change it.
-          setSellForm(f => ({ ...f, hstRate: String(+(r.data.rate * 100).toFixed(3)) }));
+          setSalesTax({ rate: r.data.rate, rates: r.data.rates });
+          // The dealership's own rate is what the dialog starts on; the dealer may pick another.
+          setSellForm(f => ({ ...f, hstRate: String(r.data.rate) }));
         })
         .catch(() => setSalesTax(null));
     } else {
-      setSellForm(f => ({ ...f, hstRate: String(+(salesTax.rate * 100).toFixed(3)) }));
+      setSellForm(f => ({ ...f, hstRate: String(salesTax.rate) }));
     }
   }
 
@@ -620,13 +618,8 @@ export default function DmsPage() {
       setSellError('Discount cannot be more than the sold price plus the fees'); return;
     }
 
-    const ratePercent = sellForm.hstRate.trim();
-    if (ratePercent === '' || !RATE_PATTERN.test(ratePercent)) {
-      setSellError('Tax rate must be a percentage with at most 3 decimals'); return;
-    }
-    const rate = percentToRate(ratePercent);
-    const maxRate = salesTax?.maxRate ?? 0.5;
-    if (rate > maxRate) { setSellError(`Tax rate cannot be more than ${+(maxRate * 100).toFixed(2)}%`); return; }
+    if (!sellForm.hstRate) { setSellError('Choose the tax rate'); return; }
+    const rate = Number(sellForm.hstRate);
 
     if (!DATE_PATTERN.test(soldOn) || Number.isNaN(Date.parse(soldOn))) { setSellError('Use the format YYYY-MM-DD'); return; }
     if (soldOn > todayIso()) { setSellError('Date cannot be in the future'); return; }
@@ -782,7 +775,7 @@ export default function DmsPage() {
   const discountCents = previewCents(sellForm.discount);
   const netCents = priceCents != null && priceCents > 0 && feeCents != null && discountCents != null
     && discountCents <= priceCents + feeCents ? priceCents + feeCents - discountCents : null;
-  const previewRate = RATE_PATTERN.test(sellForm.hstRate.trim()) ? percentToRate(sellForm.hstRate.trim()) : null;
+  const previewRate = sellForm.hstRate ? Number(sellForm.hstRate) : null;
   const hstCents = netCents != null && previewRate != null ? hstCentsOn(netCents, previewRate) : null;
   const totalCents = hstCents != null && netCents != null ? netCents + hstCents : null;
   const receivedCents = previewCents(sellForm.amountReceived);
@@ -1276,9 +1269,14 @@ export default function DmsPage() {
           <input className="input" aria-label="Discount" placeholder="0.00" value={sellForm.discount} onChange={e => setSellForm(f => ({ ...f, discount: e.target.value }))} />
         </div>
         <div className="form-item">
-          <label className="form-label form-required">HST rate %</label>
-          <input className="input" aria-label="HST rate percent" inputMode="decimal" placeholder="13"
-            value={sellForm.hstRate} onChange={e => setSellForm(f => ({ ...f, hstRate: e.target.value }))} />
+          <label className="form-label form-required">Tax rate</label>
+          <select className="select" aria-label="Tax rate" value={sellForm.hstRate}
+            onChange={e => setSellForm(f => ({ ...f, hstRate: e.target.value }))}>
+            {salesTax == null && <option value="">Loading…</option>}
+            {salesTax?.rates.map(r => (
+              <option key={r.rate} value={String(r.rate)}>{`${r.label} ${+(r.rate * 100).toFixed(3)}%`}</option>
+            ))}
+          </select>
         </div>
         <div className="form-item">
           <label className="form-label">HST</label>

@@ -217,8 +217,11 @@ builder.Services.AddScoped<MemberDirectoryService>();
 builder.Services.AddScoped<VehicleService>();
 builder.Services.AddScoped<VehicleSaleReturnService>();
 builder.Services.AddScoped<VehicleTestDriveService>();
-// HST on a vehicle sale (DMS-24); Ontario's 13% unless Sales:HstRate says otherwise.
-builder.Services.AddSingleton(new SalesTax(builder.Configuration.GetValue("Sales:HstRate", 0.13m)));
+// Sales tax on a vehicle sale (DMS-24, DMS-32): the rates a sale may carry and the one the Sell
+// pop-up starts on; the Canadian provincial rates and Ontario's 13% unless configured otherwise.
+builder.Services.AddSingleton(new SalesTax(
+    builder.Configuration.GetValue("Sales:HstRate", 0.13m),
+    builder.Configuration.GetSection("Sales:TaxRates").Get<List<SalesTaxRate>>() ?? [.. SalesTax.CanadianRates]));
 builder.Services.AddScoped<SharedInventoryService>();
 builder.Services.AddScoped<CustomerService>();
 builder.Services.AddScoped<CustomerAttachmentService>();

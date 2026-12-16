@@ -306,7 +306,7 @@ test('CR-D8 / DMS-10: a sale without a buyer is refused; Other with a typed name
 
   // No buyer chosen at all.
   await dialog.getByRole('button', { name: 'Confirm sale' }).click();
-  await expect(dialog.getByText('Choose the buyer: a CRM customer or Other')).toBeVisible();
+  await expect(dialog.getByText('Choose the buyer: a CRM customer, a new customer, or Other')).toBeVisible();
 
   // "Other" chosen but the name left blank.
   await dialog.getByLabel('Buyer', { exact: true }).selectOption('OTHER');
@@ -361,6 +361,36 @@ test('CR-C2 / UI-23: the sell dialog shows "Not set" when the vehicle has no lis
   const dialog = sellDialog(page, v);
   await expect(field(dialog, 'List price')).toContainText('Not set');
   await expect(field(dialog, 'Work-order spend')).toContainText('$0.00');
+});
+
+test('DMS-32 / TAX-05: the tax rate is picked from the offered rates, never typed', async ({
+  staffPage: page, staffApi,
+}) => {
+  const v = await staffApi.createVehicle();
+  const row = await openDmsRow(page, v.vin);
+  await row.getByRole('button', { name: 'Sell', exact: true }).click();
+  const dialog = sellDialog(page, v);
+  const rate = dialog.getByRole('combobox', { name: 'Tax rate' });
+  // It starts on the dealership's rate and offers each province's rate; there is no box to type in.
+  await expect(rate).toHaveValue('0.13', LOAD);
+  await expect(rate.locator('option')).toHaveText([
+    'Tax exempt 0%', 'AB, NT, NU, YT — GST 5%', 'SK — GST + PST 11%', 'BC, MB — GST + PST 12%',
+    'ON — HST 13%', 'NS — HST 14%', 'QC — GST + QST 14.975%', 'NB, NL, PE — HST 15%',
+  ]);
+  await expect(dialog.getByRole('textbox', { name: /rate/i })).toHaveCount(0);
+
+  await fillSale(dialog, SOLD_ON, '20000');
+  await rate.selectOption({ label: 'QC — GST + QST 14.975%' });
+  // 20,000 × 14.975% = 2,995.00.
+  await expect(dialog.getByLabel('HST amount')).toHaveText('$2,995.00');
+  await expect(dialog.getByLabel('Total cost for customer')).toHaveText('$22,995.00');
+
+  await chooseOtherBuyer(dialog);
+  const sold = page.waitForResponse((r) => isSellRequest(r.url(), r.request().method(), v.id));
+  await dialog.getByRole('button', { name: 'Confirm sale' }).click();
+  const res = await sold;
+  expect(res.request().postDataJSON()).toMatchObject({ hstRate: 0.14975 });
+  expect(await res.json()).toMatchObject({ soldHstRate: 0.14975, soldHst: 2995, soldTotal: 22995 });
 });
 
 test('DMS-30 / INVOICE-10: the sell pop-up previews HST and the total on price + fees − discount', async ({

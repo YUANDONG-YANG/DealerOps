@@ -1,7 +1,7 @@
 # CR — Dealer level: vehicle title, fees, tax rate, due balance, Deal page (2026-12-15)
 
 Raised: 2026-12-15 by the dealer, at dealer level, in the DMS and CRM.
-Decided and implemented: 2026-12-15. Design: [design/21-Feature-Extensions.md](../../design/21-Feature-Extensions.md) §15. Requirement IDs: DMS-31 to DMS-36, CRM-21.
+Decided and implemented: 2026-12-15. Design: [design/21-Feature-Extensions.md](../../design/21-Feature-Extensions.md) §15. Requirement IDs: DMS-31 to DMS-37, CRM-21 and CRM-22 (DMS-37 and CRM-22 were added the same day by decisions 10 and 11 below).
 
 ## 1. The request, as received
 

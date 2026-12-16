@@ -3,7 +3,7 @@ import { expectError, expectStatus, today, type Api, type Vehicle } from '../../
 
 // DMS-32, DMS-33 and DMS-34
 // (requirements/iteration-3/CR-Dealer-Level-Title-Fees-Tax-Deal-2026-12-15.md, decisions 5 to 7):
-// the tax rate is set per sale, the dealer names their own fee lines, and money taken at the till
+// the tax rate is picked per sale from the offered rates, the dealer names their own fee lines, and money taken at the till
 // goes on the sale's payment ledger so one balance is due everywhere.
 
 async function sell(api: Api, v: Vehicle, body: Record<string, unknown>) {
@@ -20,11 +20,14 @@ async function ledgerOf(api: Api, vehicleId: number) {
   return (await res.json()) as { soldTotal: number; paidTotal: number; balanceDue: number; items: unknown[] };
 }
 
-test.describe('DMS-32 user-defined tax rate', () => {
-  test('DMS-32 / TAX-01: the dealership default and the ceiling are published', async ({ staffApi }) => {
+test.describe('DMS-32 tax rate picked per sale', () => {
+  test('DMS-32 / TAX-01: the dealership default and the rates a sale may carry are published', async ({ staffApi }) => {
     const res = await staffApi.get('/api/v1/vehicles/sales-tax');
     await expectStatus(res, 200);
-    expect(await res.json()).toMatchObject({ name: 'HST', rate: 0.13, maxRate: 0.5 });
+    const tax = await res.json();
+    expect(tax).toMatchObject({ name: 'HST', rate: 0.13 });
+    expect(tax.rates.map((r: { rate: number }) => r.rate)).toEqual([0, 0.05, 0.11, 0.12, 0.13, 0.14, 0.14975, 0.15]);
+    expect(tax.rates).toContainEqual({ label: 'ON — HST', rate: 0.13 });
   });
 
   test('DMS-32 / TAX-02: the sale is taxed at the rate it carries, and keeps it', async ({ staffApi }) => {
@@ -37,29 +40,29 @@ test.describe('DMS-32 user-defined tax rate', () => {
     expect(await sell(staffApi, other, { soldPrice: 20000 })).toMatchObject({ soldHstRate: 0.13, soldHst: 2600 });
   });
 
-  test('DMS-32 / TAX-03: a rate the browser can express exactly is accepted to five decimals', async ({ staffApi }) => {
-    // 14.3% is the case that a naive percent / 100 turns into 0.14300000000000002 and the server
-    // then refuses; the browser now sends 0.143, so the sale must go through.
+  test('DMS-32 / TAX-03: every offered rate is charged exactly, rounded half away from zero', async ({ staffApi }) => {
+    // Quebec's 14.975% carries five decimals and must be stored as sent.
     const v = await staffApi.createVehicle();
-    const sold = await sell(staffApi, v, { soldPrice: 1000, hstRate: 0.143 });
-    expect(sold).toMatchObject({ soldHstRate: 0.143, soldHst: 143, soldTotal: 1143 });
+    const sold = await sell(staffApi, v, { soldPrice: 1000, hstRate: 0.14975 });
+    expect(sold).toMatchObject({ soldHstRate: 0.14975, soldHst: 149.75, soldTotal: 1149.75 });
 
     // 10,240.90 at 5% is 512.045, which rounds half away from zero to 512.05, not 512.04.
     const edge = await staffApi.createVehicle();
     expect(await sell(staffApi, edge, { soldPrice: 10240.90, hstRate: 0.05 })).toMatchObject({ soldHst: 512.05 });
 
-    const fine = await staffApi.createVehicle();
-    expect(await sell(staffApi, fine, { soldPrice: 1000, hstRate: 0.09975 })).toMatchObject({ soldHstRate: 0.09975 });
+    const exempt = await staffApi.createVehicle();
+    expect(await sell(staffApi, exempt, { soldPrice: 1000, hstRate: 0 })).toMatchObject({ soldHstRate: 0, soldHst: 0, soldTotal: 1000 });
   });
 
-  test('DMS-32 / TAX-04: a rate above the ceiling, below zero or too precise is refused', async ({ staffApi }) => {
+  test('DMS-32 / TAX-04: a rate that is not offered is refused', async ({ staffApi }) => {
     const v = await staffApi.createVehicle();
     const path = `/api/v1/vehicles/${v.id}/sell`;
     const base = {
       soldOn: today(), soldPrice: 10000, version: v.version,
       buyerName: 'E2E Fees Buyer', titleStatus: 'CLEAN',
     };
-    for (const hstRate of [0.6, -0.01, 0.123456]) {
+    // A mistyped 1.3% or 130%, a rate between two offered ones, and a negative rate.
+    for (const hstRate of [0.013, 1.3, 0.143, -0.13]) {
       const res = await staffApi.post(path, { ...base, hstRate });
       await expectError(res, 400, 'VALIDATION');
       expect((await res.json()).fieldErrors?.hstRate, String(hstRate)).toBeTruthy();
