@@ -5,6 +5,7 @@ using DealerOps.Core.Common.Tenant;
 using DealerOps.Core.Customer;
 using DealerOps.Core.Data;
 using DealerOps.Core.Vehicle.Dto;
+using Microsoft.EntityFrameworkCore;
 
 namespace DealerOps.Core.Vehicle;
 
