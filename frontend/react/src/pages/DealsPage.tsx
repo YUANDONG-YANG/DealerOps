@@ -9,6 +9,9 @@ import VehicleThumb from '../components/VehicleThumb';
 import VehicleViewDialog from '../components/VehicleViewDialog';
 import SearchSuggest, { SUGGEST_LIMIT } from '../components/SearchSuggest';
 import { VEHICLE_TITLES, vehiclesApi, type SaleFeeLine, type VehicleTitleStatus } from '../api/vehicles';
+
+// The conditions a vehicle may be sold in (DMS-37). Unfit is not offered, as on the DMS form.
+const SELL_CONDITIONS = ['CERTIFIED', 'AS_IS', 'IRREPARABLE'] as const;
 import { cad, enumLabel } from '../format';
 import { codeOf, messageOf, statusOf } from '../api/http';
 import { describeError } from '../api/errors';
@@ -51,6 +54,7 @@ export default function DealsPage() {
   const [draftQ, setDraftQ] = useState('');
   const [q, setQ] = useState('');
   const [title, setTitle] = useState('');
+  const [condition, setCondition] = useState('');
   // The row whose sell title is being saved, so only that dropdown is disabled.
   const [savingId, setSavingId] = useState<number | null>(null);
   const [saveError, setSaveError] = useState('');
@@ -64,7 +68,10 @@ export default function DealsPage() {
     setError('');
     setForbidden(false);
     try {
-      const r = await vehiclesApi.list({ q, status: 'SOLD', soldTitle: title, sort: sortParam(sort), page: p, size: pageSize });
+      const r = await vehiclesApi.list({
+        q, status: 'SOLD', soldTitle: title, soldCondition: condition,
+        sort: sortParam(sort), page: p, size: pageSize,
+      });
       if (seq !== seqRef.current) return;
       setRows(r.data.items || []);
       setTotal(r.data.totalElements || 0);
@@ -76,7 +83,7 @@ export default function DealsPage() {
     } finally {
       if (seq === seqRef.current) setLoading(false);
     }
-  }, [q, title, sort, pageSize]);
+  }, [q, title, condition, sort, pageSize]);
 
   // Any filter or sort change restarts at the first page (UI-20).
   useEffect(() => { setPage(0); void load(0); }, [load]);
@@ -92,24 +99,30 @@ export default function DealsPage() {
     setDraftQ('');
     setQ('');
     setTitle('');
+    setCondition('');
   }
 
   // The sell title is the one sale field a deal may be corrected on, so it is edited in the row
   // rather than behind a dialog; every change is written to the vehicle's history.
-  async function changeTitle(row: any, next: VehicleTitleStatus) {
+  async function changeSoldField(row: any, patch: { titleStatus?: VehicleTitleStatus; conditionCode?: string }) {
     setSaveError('');
     setSavingId(row.id);
     const seq = seqRef.current;
     try {
-      const r = await vehiclesApi.updateSoldTitle(row.id, { titleStatus: next, version: row.version });
+      const r = await vehiclesApi.updateSoldTitle(row.id, { ...patch, version: row.version });
       if (seq !== seqRef.current) return;
       const saved = r.data as any;
       setRows(current => current.map(v => (v.id === saved.id ? saved : v)));
+      // The new value may put the deal outside a filter or move it under the current sort, so
+      // the page is read again rather than left showing a row that no longer belongs.
+      if (title || condition || sort) await load(page);
     } catch (e) {
-      if (seq !== seqRef.current) return;
-      setSaveError(mapWrite(e));
+      if (seq === seqRef.current) setSaveError(mapWrite(e));
     } finally {
-      if (seq === seqRef.current) setSavingId(null);
+      // Cleared even after a reload has moved the sequence on, so the select never sticks; but
+      // only when this row is still the one saving, so a later change to another row keeps its
+      // own select disabled until that request settles.
+      setSavingId(current => (current === row.id ? null : current));
     }
   }
 
@@ -130,18 +143,35 @@ export default function DealsPage() {
     // The purchase side, for comparison with the sell title beside it.
     {
       key: 'titleStatus', label: 'Purchased as', sortable: true,
-      render: (row: any) => row.titleStatus ? enumLabel(row.titleStatus) : <span className="muted">Not recorded</span>,
+      render: (row: any) => (
+        <span>
+          {row.titleStatus ? enumLabel(row.titleStatus) : <span className="muted">No title</span>}
+          {' · '}{enumLabel(row.conditionCode)}
+        </span>
+      ),
     },
     {
       key: 'soldTitleStatus', label: 'Sold with title', sortable: true, render: (row: any) => (
         canManage ? (
           <select className="select" aria-label={`Sold with title for ${row.vin}`}
             value={row.soldTitleStatus ?? ''} disabled={savingId === row.id}
-            onChange={e => void changeTitle(row, e.target.value as VehicleTitleStatus)}>
+            onChange={e => void changeSoldField(row, { titleStatus: e.target.value as VehicleTitleStatus })}>
             {!row.soldTitleStatus && <option value="">Not recorded</option>}
             {VEHICLE_TITLES.map(t => <option key={t} value={t}>{enumLabel(t)}</option>)}
           </select>
         ) : row.soldTitleStatus ? enumLabel(row.soldTitleStatus) : <span className="muted">Not recorded</span>
+      ),
+    },
+    {
+      key: 'soldConditionCode', label: 'Sold in condition', sortable: true, render: (row: any) => (
+        canManage ? (
+          <select className="select" aria-label={`Sold in condition for ${row.vin}`}
+            value={row.soldConditionCode ?? ''} disabled={savingId === row.id}
+            onChange={e => void changeSoldField(row, { conditionCode: e.target.value })}>
+            {!row.soldConditionCode && <option value="">Not recorded</option>}
+            {SELL_CONDITIONS.map(c => <option key={c} value={c}>{enumLabel(c)}</option>)}
+          </select>
+        ) : row.soldConditionCode ? enumLabel(row.soldConditionCode) : <span className="muted">Not recorded</span>
       ),
     },
     {
@@ -195,6 +225,10 @@ export default function DealsPage() {
           <select className="select" aria-label="Sold with title" value={title} onChange={e => setTitle(e.target.value)}>
             <option value="">Any sell title</option>
             {VEHICLE_TITLES.map(t => <option key={t} value={t}>{enumLabel(t)}</option>)}
+          </select>
+          <select className="select" aria-label="Sold in condition" value={condition} onChange={e => setCondition(e.target.value)}>
+            <option value="">Any sell condition</option>
+            {SELL_CONDITIONS.map(c => <option key={c} value={c}>{enumLabel(c)}</option>)}
           </select>
           <select className="select" aria-label="Rows per page" value={String(pageSize)}
             onChange={e => setPageSize(Number(e.target.value))}>

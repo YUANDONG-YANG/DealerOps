@@ -54,7 +54,7 @@ async function patchLeadApi(api: Api, lead: Lead, overrides: Record<string, unkn
 
 /** A sale needs a buyer since the change request (D8), so `Api.sellVehicle` cannot be used. */
 async function sell(api: Api, v: Vehicle, buyerCustomerId: number | null = null) {
-  const res = await api.post(`/api/v1/vehicles/${v.id}/sell`, {
+  const res = await api.post(`/api/v1/vehicles/${v.id}/sell`, { titleStatus: 'CLEAN',
     soldOn: today(), soldPrice: 18900, version: v.version,
     buyerCustomerId, buyerName: buyerCustomerId == null ? 'Walk-in buyer' : null,
   });

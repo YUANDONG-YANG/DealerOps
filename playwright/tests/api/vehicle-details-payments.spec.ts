@@ -94,7 +94,7 @@ test.describe('DMS-18: listing details', () => {
 
 /** Sells a vehicle for 18000, naming the "Other" buyer every sale now needs (CR-D8). */
 async function sellForTest(api: Api, v: Vehicle) {
-  const res = await api.post(`/api/v1/vehicles/${v.id}/sell`, {
+  const res = await api.post(`/api/v1/vehicles/${v.id}/sell`, { titleStatus: 'CLEAN',
     soldOn: SOLD_ON, soldPrice: 18000, version: v.version, buyerName: 'E2E Walk-in Buyer',
   });
   await expectStatus(res, 200);

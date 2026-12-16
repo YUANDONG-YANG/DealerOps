@@ -21,6 +21,8 @@ public record SellVehicleRequest(
     [Range(0, double.MaxValue)] decimal? Discount = null,
     decimal? HstRate = null,
     [Required(ErrorMessage = "Sell title is required.")] VehicleTitleStatus? TitleStatus = null,
+    // The condition the vehicle is sold in (DMS-37); omitted keeps the purchase condition.
+    ConditionCode? ConditionCode = null,
     CreateCustomerRequest? NewCustomer = null,
     // Money taken when the sale is recorded; the rest is the balance due. Omitted means none yet.
     [Range(0, double.MaxValue)] decimal? AmountReceived = null,

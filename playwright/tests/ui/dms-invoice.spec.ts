@@ -19,11 +19,15 @@ async function signInAs(page: Page, request: APIRequestContext, account: { usern
   await page.addInitScript(([key, value]) => window.sessionStorage.setItem(key, value), [TOKEN_KEY, login.accessToken] as const);
 }
 
-/** Sells a vehicle for 20,000 + 499.99 office fee − 500 discount: HST 2,600.00, total 22,599.99. */
+/**
+ * Sells a vehicle for 20,000 + 499.99 in fees − 500 discount: HST 2,600.00, total 22,599.99. The
+ * fee is a named line the dealer added (DMS-33), so it prints under its own name.
+ */
 async function soldWithFeeAndDiscount(api: Api, buyer: Customer) {
   const v = await api.createVehicle({ mileageKm: 45678, exteriorColor: 'Silver', bodyType: 'SEDAN', fuelType: 'GASOLINE' });
   const res = await api.post(`/api/v1/vehicles/${v.id}/sell`, {
-    soldOn: today(), soldPrice: 20000, officeFee: 499.99, discount: 500, version: v.version, buyerCustomerId: buyer.id,
+    soldOn: today(), soldPrice: 20000, version: v.version, buyerCustomerId: buyer.id, titleStatus: 'CLEAN',
+    fees: [{ name: 'Office fee', amount: 499.99 }], discount: 500,
   });
   await expectStatus(res, 200);
   return (await res.json()) as Vehicle & { stockNumber: string | null };
@@ -75,7 +79,8 @@ test('DMS-30 / INVOICE-07: the owner opens the invoice from the drawer, laid out
   await expect(vehicleLine).toContainText('Odometer 45,678 km');
   if (v.stockNumber) await expect(vehicleLine).toContainText(`Stock No. ${v.stockNumber}`);
   await expect(vehicleLine).toContainText('$20,000.00');
-  await expect(lines.getByRole('row').filter({ hasText: 'Office Fee' })).toContainText('$499.99');
+  // The line prints under the name the dealer gave it, not a fixed "Office Fee" label (DMS-33).
+  await expect(lines.getByRole('row').filter({ hasText: 'Office fee' })).toContainText('$499.99');
 
   await expect(totalsRow(invoice, 'SUBTOTAL')).toContainText('$20,499.99');
   await expect(totalsRow(invoice, 'DISCOUNT')).toContainText('$500.00');
@@ -110,7 +115,7 @@ test('DMS-30 / INVOICE-08: a sales member\'s invoice has no Payment or Balance d
 
 test('DMS-30 / INVOICE-09: an Other buyer is billed by the typed name', async ({ staffPage: page, staffApi }) => {
   const created = await staffApi.createVehicle();
-  const res = await staffApi.post(`/api/v1/vehicles/${created.id}/sell`, {
+  const res = await staffApi.post(`/api/v1/vehicles/${created.id}/sell`, { titleStatus: 'CLEAN',
     soldOn: today(), soldPrice: 10000, version: created.version, buyerName: 'Typed Invoice Buyer',
   });
   await expectStatus(res, 200);

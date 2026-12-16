@@ -8,7 +8,11 @@ import { env } from '../../support/env';
 
 /** A sale body with the "Other" buyer, which is the smallest sale the API accepts (D8). */
 function sellBody(v: Vehicle, overrides: Record<string, unknown> = {}) {
-  return { soldOn: today(), soldPrice: 18900, version: v.version, buyerName: 'E2E Walk-in Buyer', ...overrides };
+  // titleStatus is required since DMS-31, so it is part of the baseline body.
+  return {
+    soldOn: today(), soldPrice: 18900, version: v.version, buyerName: 'E2E Walk-in Buyer',
+    titleStatus: 'CLEAN', ...overrides,
+  };
 }
 
 /** Sells a vehicle, naming the buyer the API now requires. */
@@ -112,7 +116,7 @@ test('DMS-01 / DMS-10: money with more than two decimals is refused, not rounded
   });
   await expectError(edit, 400, 'VALIDATION');
 
-  const sell = await staffApi.post(`/api/v1/vehicles/${created.id}/sell`, {
+  const sell = await staffApi.post(`/api/v1/vehicles/${created.id}/sell`, { titleStatus: 'CLEAN',
     soldOn: today(), soldPrice: 18900.125, version: created.version,
   });
   await expectError(sell, 400, 'VALIDATION');
@@ -159,7 +163,7 @@ test('DMS-09: an in-stock vehicle can be edited', async ({ staffApi }) => {
 
 test('AT-07 / DMS-10: sold date and price must be sent together', async ({ staffApi }) => {
   const vehicle = await staffApi.createVehicle();
-  const sell = (body: object) => staffApi.post(`/api/v1/vehicles/${vehicle.id}/sell`, { ...body, version: vehicle.version });
+  const sell = (body: object) => staffApi.post(`/api/v1/vehicles/${vehicle.id}/sell`, { titleStatus: 'CLEAN', ...body, version: vehicle.version });
 
   await expectError(await sell({ soldOn: today() }), 400, 'SOLD_PAIR_REQUIRED');
   await expectError(await sell({ soldPrice: 18900 }), 400, 'SOLD_PAIR_REQUIRED');
@@ -369,7 +373,7 @@ test('AT-08 / DMS-11 / DMS-12: purchase fields lock after sale; selling again is
   }
 
   await expectError(
-    await staffApi.post(`/api/v1/vehicles/${sold.id}/sell`, { soldOn: today(), soldPrice: 100, version: sold.version }),
+    await staffApi.post(`/api/v1/vehicles/${sold.id}/sell`, { titleStatus: 'CLEAN', soldOn: today(), soldPrice: 100, version: sold.version }),
     409, 'SOLD_LOCKED');
 });
 

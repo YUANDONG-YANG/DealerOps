@@ -16,7 +16,7 @@ type VehicleWithWo = Vehicle & { openWorkOrders: number };
 
 /** Sells a vehicle, naming the "Other" buyer every sale now needs (CR-D8). */
 async function sellForTest(api: Api, v: Vehicle) {
-  const res = await api.post(`/api/v1/vehicles/${v.id}/sell`, {
+  const res = await api.post(`/api/v1/vehicles/${v.id}/sell`, { titleStatus: 'CLEAN',
     soldOn: today(), soldPrice: 18900, version: v.version, buyerName: 'E2E Walk-in Buyer',
   });
   await expectStatus(res, 200);
@@ -265,7 +265,7 @@ test('WO-xx: stale version -> 409 VERSION_CONFLICT', async ({ staffApi, staff2Ap
 test('WO-05: selling with OPEN or IN_PROGRESS work orders -> 409 WORK_ORDERS_OPEN', async ({ staffApi }) => {
   const vehicle = await staffApi.createVehicle({ addedOn: '2026-09-01' });
   const sell = (v: Vehicle) =>
-    staffApi.post(`/api/v1/vehicles/${v.id}/sell`, { soldOn: today(), soldPrice: 18900, version: v.version });
+    staffApi.post(`/api/v1/vehicles/${v.id}/sell`, { titleStatus: 'CLEAN', soldOn: today(), soldPrice: 18900, version: v.version });
 
   const wo = await createWorkOrder(staffApi, vehicle.id);
   await expectError(await sell(await getVehicle(staffApi, vehicle.id)), 409, 'WORK_ORDERS_OPEN');

@@ -1,3 +1,4 @@
+using System.Text.Json;
 using DealerOps.Core.Audit;
 using DealerOps.Core.Common;
 using DealerOps.Core.Common.Exceptions;
@@ -17,6 +18,13 @@ public class VehicleSaleReturnService
     private readonly AppDbContext _db;
     private readonly IAuditService _audit;
     private readonly ILogger<VehicleSaleReturnService> _logger;
+
+    /// <summary>
+    /// The archived fee lines are stored camelCase, like every other JSON this service writes and
+    /// like the wire shape the API documents. Web defaults also read case-insensitively, so a row
+    /// written before this was set still loads.
+    /// </summary>
+    private static readonly JsonSerializerOptions ArchiveJson = new(JsonSerializerDefaults.Web);
 
     public VehicleSaleReturnService(AppDbContext db, IAuditService audit, ILogger<VehicleSaleReturnService> logger)
     {
@@ -69,6 +77,12 @@ public class VehicleSaleReturnService
             : _db.Customers.Where(c => c.Id == link.CustomerId).Select(c => c.Name).FirstOrDefault();
 
         using var tx = _db.Database.BeginTransaction();
+        // The sale's own fee lines are read before anything is cleared: the live rows go with the
+        // sale, so the undone sale keeps its own copy of what the buyer was charged (DMS-33).
+        var fees = _db.VehicleSaleFees
+            .Where(f => f.VehicleId == vehicle.Id && f.DealerId == tenant)
+            .OrderBy(f => f.LineNo).ThenBy(f => f.Id)
+            .ToList();
         var row = new VehicleSaleReturnEntity
         {
             DealerId = tenant,
@@ -78,6 +92,15 @@ public class VehicleSaleReturnService
             SoldOn = vehicle.SoldOn.Value,
             SoldPrice = vehicle.SoldPrice.Value,
             SoldHst = vehicle.SoldHst,
+            SoldHstRate = vehicle.SoldHstRate,
+            SoldFeeTotal = vehicle.SoldFeeTotal,
+            SoldFees = fees.Count == 0
+                ? null
+                : JsonSerializer.Serialize(fees.Select(f => new SaleFeeLine(f.Name, f.Amount)), ArchiveJson),
+            SoldDiscount = vehicle.SoldDiscount,
+            SoldTitleStatus = vehicle.SoldTitleStatus,
+            SoldConditionCode = vehicle.SoldConditionCode,
+            SoldTotal = vehicle.SoldTotal,
             SoldBy = vehicle.SoldBy,
             BuyerCustomerId = link?.CustomerId,
             SoldToName = buyerName,
@@ -96,6 +119,7 @@ public class VehicleSaleReturnService
             ["soldFeeTotal"] = (object?)vehicle.SoldFeeTotal ?? "",
             ["soldDiscount"] = (object?)vehicle.SoldDiscount ?? "",
             ["soldTitleStatus"] = vehicle.SoldTitleStatus is { } soldTitle ? EnumWireName.Of(soldTitle) : "",
+            ["soldConditionCode"] = vehicle.SoldConditionCode is { } soldCondition ? EnumWireName.Of(soldCondition) : "",
             ["soldBy"] = vehicle.SoldBy ?? ""
         };
         var changed = new Dictionary<string, object>
@@ -112,10 +136,10 @@ public class VehicleSaleReturnService
         vehicle.SoldFeeTotal = null;
         vehicle.SoldDiscount = null;
         vehicle.SoldTitleStatus = null;
+        vehicle.SoldConditionCode = null;
         vehicle.SoldBy = null;
         vehicle.SoldToName = null;
-        // The sale's fee lines go with it; the returned vehicle carries no sale.
-        var fees = _db.VehicleSaleFees.Where(f => f.VehicleId == vehicle.Id && f.DealerId == tenant).ToList();
+        // The live fee lines go with the sale; the archived copy above keeps the history.
         if (fees.Count > 0) _db.VehicleSaleFees.RemoveRange(fees);
         vehicle.UpdatedAt = DateTime.UtcNow;
         _audit.Record("VEHICLE", vehicle.Id, "RETURN", tenant, actor, changed, previous);
@@ -143,12 +167,33 @@ public class VehicleSaleReturnService
             .Where(r => r.VehicleId == vehicle.Id && r.DealerId == tenant)
             .OrderByDescending(r => r.ReturnedAt).ThenByDescending(r => r.Id)
             .AsEnumerable()
-            .Select(r => new SaleReturnItem(r.Id, r.Reason, r.Note, r.SoldOn, r.SoldPrice, r.SoldHst, r.SoldBy,
-                r.BuyerCustomerId, r.SoldToName, r.ReturnedBy, DateTime.SpecifyKind(r.ReturnedAt, DateTimeKind.Utc)))
+            .Select(r => new SaleReturnItem(r.Id, r.Reason, r.Note, r.SoldOn, r.SoldPrice, r.SoldHst,
+                r.SoldHstRate, r.SoldFeeTotal, ArchivedFees(r.SoldFees), r.SoldDiscount, r.SoldTotal,
+                r.SoldTitleStatus, r.SoldConditionCode, r.SoldBy, r.BuyerCustomerId, r.SoldToName, r.ReturnedBy,
+                DateTime.SpecifyKind(r.ReturnedAt, DateTimeKind.Utc)))
             .ToList();
         _logger.LogDebug("Vehicle sale returns read vehicleId={VehicleId} count={Count} dealerId={DealerId} by {Actor}",
             vehicle.Id, items.Count, tenant, TenantContext.ActorUsername());
         return items;
+    }
+
+    /// <summary>
+    /// The fee lines stored with an undone sale. A sale that carried no fee, or one returned
+    /// before the snapshot was kept, has none; unreadable JSON is reported as none rather than
+    /// failing the whole history.
+    /// </summary>
+    private IReadOnlyList<SaleFeeLine> ArchivedFees(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json)) return [];
+        try
+        {
+            return JsonSerializer.Deserialize<List<SaleFeeLine>>(json, ArchiveJson) ?? [];
+        }
+        catch (JsonException ex)
+        {
+            _logger.LogWarning(ex, "Archived sale fees could not be read");
+            return [];
+        }
     }
 
     private VehicleEntity LoadVehicle(long id, long tenant) =>

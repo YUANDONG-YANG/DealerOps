@@ -116,7 +116,7 @@ public class VehicleService
     [
         "stockNumber", "bodyType", "source", "conditionCode", "purchaseCost", "listPrice", "addedOn",
         "openWorkOrders", "leadCount", "status", "soldOn", "soldBy", "soldToName",
-        "titleStatus", "soldTitleStatus", "soldPrice",
+        "titleStatus", "soldTitleStatus", "soldConditionCode", "soldPrice",
     ];
 
     // The requested order, then newest first so equal keys keep a stable page order.
@@ -144,6 +144,7 @@ public class VehicleService
             "soldBy" => query.OrderByDirectionBlanksLast(v => v.SoldBy, desc),
             "titleStatus" => query.OrderByDirectionBlanksLast(v => v.TitleStatus, desc),
             "soldTitleStatus" => query.OrderByDirectionBlanksLast(v => v.SoldTitleStatus, desc),
+            "soldConditionCode" => query.OrderByDirectionBlanksLast(v => v.SoldConditionCode, desc),
             "soldPrice" => query.OrderByDirectionBlanksLast(v => v.SoldPrice, desc),
             // The linked customer's name, else the typed buyer name, as the DMS column shows it.
             _ => query.OrderByDirectionBlanksLast(v => (from cv in _db.CustomerVehicles
@@ -176,6 +177,8 @@ public class VehicleService
             query = query.Where(v => v.ConditionCode == filter.Condition.Value);
         if (filter.SoldTitle.HasValue)
             query = query.Where(v => v.SoldTitleStatus == filter.SoldTitle.Value);
+        if (filter.SoldCondition.HasValue)
+            query = query.Where(v => v.SoldConditionCode == filter.SoldCondition.Value);
         if (filter.BodyType.HasValue)
             query = query.Where(v => v.BodyType == filter.BodyType.Value);
         if (filter.Source.HasValue)
@@ -713,6 +716,11 @@ public class VehicleService
         previous["soldDiscount"] = (object?)vehicle.SoldDiscount ?? "";
         changed["soldTitleStatus"] = EnumWireName.Of(body.TitleStatus!.Value);
         previous["soldTitleStatus"] = (object?)TitleWireName(vehicle.SoldTitleStatus) ?? "";
+        // A vehicle bought AS_IS can be sold CERTIFIED (DMS-37); unstated, it sells as it was bought.
+        var soldCondition = body.ConditionCode ?? vehicle.ConditionCode;
+        changed["soldConditionCode"] = EnumWireName.Of(soldCondition);
+        previous["soldConditionCode"] = vehicle.SoldConditionCode is { } wasCondition
+            ? EnumWireName.Of(wasCondition) : "";
         changed["soldBy"] = actor;
         previous["soldBy"] = vehicle.SoldBy ?? "";
 
@@ -739,6 +747,7 @@ public class VehicleService
         vehicle.SoldFeeTotal = feeTotal;
         vehicle.SoldDiscount = discount;
         vehicle.SoldTitleStatus = body.TitleStatus;
+        vehicle.SoldConditionCode = soldCondition;
         vehicle.SoldBy = actor;
         vehicle.SoldToName = buyer == null ? buyerName : null;
         vehicle.UpdatedAt = DateTime.UtcNow;
@@ -801,8 +810,9 @@ public class VehicleService
     }
 
     /// <summary>
-    /// Changes the title a sold vehicle was sold with (DMS-31), under optimistic locking. Owner and
-    /// manager only, and only while the vehicle is sold: the purchase title stays on the DMS record.
+    /// Changes the title and the condition a sold vehicle was sold with (DMS-31, DMS-37), under
+    /// optimistic locking. Owner and manager only, and only while the vehicle is sold: the purchase
+    /// title and condition stay on the DMS record. An omitted field keeps its stored value.
     /// </summary>
     public VehicleResponse PatchSoldTitle(long id, PatchSoldTitleRequest body)
     {
@@ -815,26 +825,46 @@ public class VehicleService
 
         if (vehicle.Status != VehicleStatus.Sold)
         {
-            const string message = "Record the sale before setting the sell title.";
+            const string message = "Record the sale before setting the sell title or condition.";
             throw new ApiException(ErrorCode.Validation, message,
                 new Dictionary<string, string> { ["titleStatus"] = message });
         }
 
-        var next = body.TitleStatus!.Value;
-        if (vehicle.SoldTitleStatus == next)
+        if (body.TitleStatus == null && body.ConditionCode == null)
+        {
+            const string message = "Give the sell title, the sell condition, or both.";
+            throw new ApiException(ErrorCode.Validation, message,
+                new Dictionary<string, string> { ["titleStatus"] = message });
+        }
+
+        // An omitted field keeps its stored value, as elsewhere on a patch.
+        var nextTitle = body.TitleStatus ?? vehicle.SoldTitleStatus;
+        var nextCondition = body.ConditionCode ?? vehicle.SoldConditionCode;
+        var changed = new Dictionary<string, object>();
+        var previous = new Dictionary<string, object?>();
+        if (vehicle.SoldTitleStatus != nextTitle)
+        {
+            changed["soldTitleStatus"] = EnumWireName.Of(nextTitle!.Value);
+            previous["soldTitleStatus"] = TitleWireName(vehicle.SoldTitleStatus);
+        }
+        if (vehicle.SoldConditionCode != nextCondition)
+        {
+            changed["soldConditionCode"] = EnumWireName.Of(nextCondition!.Value);
+            previous["soldConditionCode"] = vehicle.SoldConditionCode is { } before ? EnumWireName.Of(before) : null;
+        }
+        if (changed.Count == 0)
             return ToResponse(vehicle);
 
         var actor = TenantContext.ActorUsername();
         using var tx = _db.Database.CurrentTransaction is null ? _db.Database.BeginTransaction() : null;
-        _audit.Record("VEHICLE", vehicle.Id, "UPDATE", tenant, actor,
-            new Dictionary<string, object> { ["soldTitleStatus"] = EnumWireName.Of(next) },
-            new Dictionary<string, object?> { ["soldTitleStatus"] = TitleWireName(vehicle.SoldTitleStatus) });
-        vehicle.SoldTitleStatus = next;
+        _audit.Record("VEHICLE", vehicle.Id, "UPDATE", tenant, actor, changed, previous);
+        vehicle.SoldTitleStatus = nextTitle;
+        vehicle.SoldConditionCode = nextCondition;
         vehicle.UpdatedAt = DateTime.UtcNow;
         _db.SaveChanges();
         tx?.Commit();
-        _logger.LogInformation("Sell title updated vehicleId={VehicleId} titleStatus={TitleStatus} dealerId={DealerId} by {Actor}",
-            vehicle.Id, EnumWireName.Of(next), tenant, actor);
+        _logger.LogInformation("Sale fields updated vehicleId={VehicleId} fields={Fields} dealerId={DealerId} by {Actor}",
+            vehicle.Id, string.Join(",", changed.Keys), tenant, actor);
 
         return ToResponse(vehicle);
     }
@@ -1000,6 +1030,7 @@ public class VehicleService
             vehicle.SoldDiscount,
             vehicle.SoldTotal,
             vehicle.SoldTitleStatus,
+            vehicle.SoldConditionCode,
             vehicle.SoldBy,
             vehicle.SoldToName,
             vehicle.Status,

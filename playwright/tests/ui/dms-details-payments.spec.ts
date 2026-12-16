@@ -143,7 +143,7 @@ test('PAY-01 to PAY-04 / SALE-01: record and remove payments on a sold vehicle, 
   await staffApi.put(`/api/v1/customers/${customer.id}/vehicles/${created.id}`);
   // CR-D8: the sale names its buyer, and a vehicle already linked in CRM is sold to that customer.
   const current = await staffApi.getVehicle(created.id);
-  const sale = await staffApi.post(`/api/v1/vehicles/${created.id}/sell`, {
+  const sale = await staffApi.post(`/api/v1/vehicles/${created.id}/sell`, { titleStatus: 'CLEAN',
     soldOn: SOLD_ON, soldPrice: 21000, version: current.version, buyerCustomerId: customer.id,
   });
   await expectStatus(sale, 200);

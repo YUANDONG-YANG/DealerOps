@@ -103,7 +103,17 @@ test('UI-21 / DMS-01 / DMS-05: Add vehicle drawer marks required fields and offe
   const conditionValues = await control(drawer, 'Condition').locator('option').evaluateAll((os) =>
     os.map((o) => (o as HTMLOptionElement).value).filter(Boolean),
   );
-  expect(conditionValues.sort()).toEqual(['AS_IS', 'CERTIFIED', 'IRREPARABLE', 'UNFIT']);
+  // DMS-31: Unfit is no longer offered when a vehicle is added or edited.
+  expect(conditionValues.sort()).toEqual(['AS_IS', 'CERTIFIED', 'IRREPARABLE']);
+  // The Condition filter above the table still lists it, so records saved with it stay findable.
+  const filterValues = await page.getByLabel('Condition', { exact: true }).first().locator('option')
+    .evaluateAll((os) => os.map((o) => (o as HTMLOptionElement).value).filter(Boolean));
+  expect(filterValues.sort()).toEqual(['AS_IS', 'CERTIFIED', 'IRREPARABLE', 'UNFIT']);
+
+  // DMS-31: the title is required and offers the four values, with no blank once chosen.
+  const titleValues = await control(drawer, 'Title').locator('option')
+    .evaluateAll((os) => os.map((o) => (o as HTMLOptionElement).value).filter(Boolean));
+  expect(titleValues.sort()).toEqual(['AS_IS', 'CLEAN', 'REBUILT', 'SALVAGE']);
 });
 
 test('CR-D7 / UI-21: VIN is the first field of the Add vehicle form, above make, model and year', async ({

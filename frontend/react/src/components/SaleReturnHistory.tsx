@@ -37,8 +37,20 @@ export default function SaleReturnHistory({ vehicleId, refreshKey }: Props) {
           {r.note && <span>: {r.note}</span>}
           <div className="muted">
             Returned {dateTimeLocal(r.returnedAt)} by {r.returnedBy} · Sold {r.soldOn} to {r.soldToName || 'unknown buyer'} for{' '}
-            {cad(r.soldPrice)}{r.soldHst != null ? ` + HST ${cad(r.soldHst)}` : ''}
+            {cad(r.soldPrice)}
+            {r.soldHst != null ? ` + HST ${cad(r.soldHst)}${r.soldHstRate != null ? ` (${+(r.soldHstRate * 100).toFixed(3)}%)` : ''}` : ''}
+            {r.soldTitleStatus ? ` · sold with title ${enumLabel(r.soldTitleStatus)}` : ''}
           </div>
+          {/* What the buyer was charged is kept with the undone sale, so the dealer can still see
+              the fees and discount after the vehicle has gone back into stock (DMS-33). */}
+          {(r.soldFees?.length || r.soldDiscount != null) && (
+            <div className="muted">
+              {r.soldFees?.map(line => `${line.name} ${cad(line.amount)}`).join(' · ')}
+              {r.soldFees?.length && r.soldDiscount != null ? ' · ' : ''}
+              {r.soldDiscount != null ? `discount ${cad(r.soldDiscount)}` : ''}
+              {r.soldTotal != null ? ` · total ${cad(r.soldTotal)}` : ''}
+            </div>
+          )}
         </div>
       ))}
     </section>

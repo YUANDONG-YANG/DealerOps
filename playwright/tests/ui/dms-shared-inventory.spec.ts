@@ -5,7 +5,8 @@ import { env } from '../../support/env';
 
 // DMS-21 (requirements/iteration-3/CR-Shared-Inventory-and-Customer-Files-2026-12-07.md): an Owner
 // or Manager switches the DMS page between My inventory and Other dealerships. The second view is
-// read only, with a Dealership column, a dealership filter, the search box and the status filter;
+// read only, with a dealership filter, the search box, the status filter and a rows-per-page
+// choice (DMS-36; the Dealership column was dropped with it);
 // its only row action is View. A Sales member never sees the switch.
 
 const LOAD = { timeout: 30_000 };
@@ -38,7 +39,20 @@ test('DMS-21 / INV-01: a manager switches to Other dealerships and sees the riva
   await expect(tabs.getByRole('button', { name: 'Other dealerships' })).toHaveClass(/active/);
   // Read only: nothing to add in the shared view.
   await expect(page.getByRole('button', { name: 'Add vehicle' })).toHaveCount(0);
-  await expect(page.locator('.page thead')).toContainText('Dealership');
+  // DMS-36: the owning dealership is not a column; the filter above the table names it and the
+  // View pop-up carries its contact card.
+  await expect(page.locator('.page thead')).not.toContainText('Dealership');
+
+  // DMS-36: the list offers 10, 50 or 100 rows a page, and each choice reloads from the server.
+  const perPage = page.getByLabel('Rows per page');
+  const sizes = await perPage.locator('option').evaluateAll((os) => os.map((o) => (o as HTMLOptionElement).value));
+  expect(sizes).toEqual(['10', '50', '100']);
+  for (const size of ['50', '100']) {
+    const reloaded = page.waitForRequest((r) => r.url().includes('/api/v1/vehicles/shared') && r.url().includes(`size=${size}`));
+    await perPage.selectOption(size);
+    await reloaded;
+  }
+  await perPage.selectOption('10');
 
   // The dealership filter offers other dealerships, never the caller's own.
   const dealerFilter = page.getByLabel('Dealership', { exact: true });
@@ -127,6 +141,7 @@ test('DMS-26 / INV-06: the owner allows a sales member on the Team page, who the
   await signInAs(salesPage, request, sales);
   await openDms(salesPage);
   await salesPage.locator('.tab-bar').getByRole('button', { name: 'Other dealerships' }).click();
-  await expect(salesPage.locator('.page thead')).toContainText('Dealership', LOAD);
+  await expect(salesPage.locator('.page thead')).toContainText('Year Make Model', LOAD);
+  await expect(salesPage.locator('.page thead')).not.toContainText('Dealership');
   await salesContext.close();
 });

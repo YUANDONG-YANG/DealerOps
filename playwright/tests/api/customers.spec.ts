@@ -12,7 +12,7 @@ import {
  * with a typed name, so the shared `Api.sellVehicle` helper cannot be used.
  */
 async function sell(api: Api, v: Vehicle, buyerCustomerId: number | null = null) {
-  const res = await api.post(`/api/v1/vehicles/${v.id}/sell`, {
+  const res = await api.post(`/api/v1/vehicles/${v.id}/sell`, { titleStatus: 'CLEAN',
     soldOn: today(),
     soldPrice: 18900,
     version: v.version,

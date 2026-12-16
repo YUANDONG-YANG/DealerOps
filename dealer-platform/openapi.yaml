@@ -1389,6 +1389,11 @@ paths:
           schema:
             $ref: "#/components/schemas/VehicleTitleStatus"
           description: Keeps only vehicles sold with this title (DMS-35, the Deal page); never matches an in-stock vehicle
+        - name: soldCondition
+          in: query
+          schema:
+            $ref: "#/components/schemas/ConditionCode"
+          description: Keeps only vehicles sold in this condition (DMS-37); never matches an in-stock vehicle
         - name: bodyType
           in: query
           schema:
@@ -1438,7 +1443,7 @@ paths:
           description: |
             `field,asc|desc` (direction defaults to asc), applied before paging with newest first breaking ties; field is one of
             stockNumber, bodyType, source, conditionCode, purchaseCost, listPrice, addedOn, openWorkOrders, leadCount, status,
-            soldOn, soldBy, soldToName, titleStatus, soldTitleStatus, soldPrice. soldTotal is not sortable:
+            soldOn, soldBy, soldToName, titleStatus, soldTitleStatus, soldConditionCode, soldPrice. soldTotal is not sortable:
             it is computed from the stored amounts. Blank values sort last in both directions. Omitted → newest first.
             Other values → 400 VALIDATION.
         - $ref: "#/components/parameters/Page"
@@ -1814,7 +1819,7 @@ paths:
     patch:
       tags: [Vehicles]
       operationId: patchSoldTitle
-      summary: Correct the title a sold vehicle was sold with (DMS-31)
+      summary: Correct the title and condition a sold vehicle was sold with (DMS-31, DMS-37)
       description: |
         Owner or Manager of the dealership; a Sales member → **403** (a cross-dealership id is **404** first).
         The only sale field that may be changed after the fact, from the Deal page. The purchase title
@@ -1828,10 +1833,13 @@ paths:
           application/json:
             schema:
               type: object
-              required: [titleStatus, version]
+              required: [version]
+              description: At least one of titleStatus and conditionCode; an omitted one keeps its stored value
               properties:
                 titleStatus:
                   $ref: "#/components/schemas/VehicleTitleStatus"
+                conditionCode:
+                  $ref: "#/components/schemas/ConditionCode"
                 version:
                   type: integer
                   format: int64
@@ -1856,6 +1864,77 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           description: VERSION_CONFLICT
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /api/v1/vehicles/{id}/test-drives:
+    get:
+      tags: [Vehicles]
+      operationId: listVehicleTestDrives
+      summary: The vehicle's test drives, newest first (CRM-22)
+      description: Any member of the dealership. Newest `drivenOn` first, then newest id.
+      parameters:
+        - $ref: "#/components/parameters/VehicleId"
+      responses:
+        "200":
+          description: Test drives
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TestDrive"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    post:
+      tags: [Vehicles]
+      operationId: recordVehicleTestDrive
+      summary: Record a test drive (CRM-22)
+      description: |
+        Any member of the dealership. Records that a customer drove this vehicle. A test drive
+        **claims nothing**: the table has no unique key, so several customers drive the same
+        in-stock vehicle one after another and none of them holds it. Ownership stays the single
+        customer-vehicle link the sale creates (CRM-07).
+        `customerId` must be a customer of this dealership → otherwise **400** `VALIDATION` on
+        `customerId`; `drivenOn` must not be in the future or before the vehicle's `addedOn` →
+        otherwise **400** `VALIDATION` on `drivenOn`. A sold vehicle → **409** `SOLD_LOCKED`.
+        A customer with no status becomes `TEST_DRIVE`; one who has already `PURCHASED` keeps that
+        (CRM-19). `note` is never copied into the audit.
+      parameters:
+        - $ref: "#/components/parameters/VehicleId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TestDriveCreate"
+      responses:
+        "201":
+          description: The recorded test drive
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TestDrive"
+        "400":
+          description: VALIDATION
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: SOLD_LOCKED
           content:
             application/json:
               schema:
@@ -2880,6 +2959,32 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/v1/customers/{id}/test-drives:
+    get:
+      tags: [Customers]
+      operationId: listCustomerTestDrives
+      summary: The vehicles this customer has test driven (CRM-22)
+      description: >-
+        Any member of the dealership, newest first. A test drive is not a claim on a vehicle, so
+        these are separate from the customer's linked vehicles.
+      parameters:
+        - $ref: "#/components/parameters/CustomerId"
+      responses:
+        "200":
+          description: Test drives
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TestDrive"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
 
   /api/v1/customers/{id}/vehicles/{vehicleId}:
     put:
@@ -4337,8 +4442,8 @@ components:
 
     AuditAction:
       type: string
-      enum: [CREATE, UPDATE, SELL, LINK, UNLINK, NOTE, DELETE, LOGIN, LOGIN_FAILED, CHECK, EXPORT, SHARE, RETURN]
-      description: "`LOGIN`/`LOGIN_FAILED` are sign-in attempts on `APP_USER`; `CHECK` (compliance check) and `EXPORT` (TXT export) are on `LISTING`; `SHARE` (share action, SHOP-10) and `RETURN` (sold vehicle back to inventory, DMS-25) are on `VEHICLE`."
+      enum: [CREATE, UPDATE, SELL, LINK, UNLINK, NOTE, DELETE, LOGIN, LOGIN_FAILED, CHECK, EXPORT, SHARE, RETURN, TEST_DRIVE]
+      description: "`LOGIN`/`LOGIN_FAILED` are sign-in attempts on `APP_USER`; `CHECK` (compliance check) and `EXPORT` (TXT export) are on `LISTING`; `SHARE` (share action, SHOP-10), `RETURN` (sold vehicle back to inventory, DMS-25) and `TEST_DRIVE` (a customer drove it, CRM-22) are on `VEHICLE`."
 
     AssistantCardKind:
       type: string
@@ -4914,6 +5019,12 @@ components:
           allOf: [{ $ref: "#/components/schemas/VehicleTitleStatus" }]
           nullable: true
           description: The title the vehicle was sold with (DMS-31); null while in stock
+        soldConditionCode:
+          allOf: [{ $ref: "#/components/schemas/ConditionCode" }]
+          nullable: true
+          description: >-
+            The condition it was sold in (DMS-37), apart from conditionCode, the condition it was
+            bought in; null while in stock or on a sale recorded before DMS-37
         soldBy:
           type: string
           nullable: true
@@ -5168,6 +5279,28 @@ components:
         rate: { type: number, example: 0.13, description: "The dealership's configured default rate" }
         maxRate: { type: number, example: 0.5, description: "The highest rate a sale may carry (DMS-32)" }
 
+    TestDrive:
+      type: object
+      description: One recorded test drive of a vehicle (CRM-22); it claims nothing
+      required: [id, vehicleId, customerId, customerName, drivenOn, recordedBy, createdAt]
+      properties:
+        id: { type: integer, format: int64 }
+        vehicleId: { type: integer, format: int64 }
+        customerId: { type: integer, format: int64 }
+        customerName: { type: string }
+        drivenOn: { type: string, format: date }
+        note: { type: string, nullable: true, maxLength: 500 }
+        recordedBy: { type: string }
+        createdAt: { type: string, format: date-time }
+
+    TestDriveCreate:
+      type: object
+      required: [customerId, drivenOn]
+      properties:
+        customerId: { type: integer, format: int64, description: A customer of this dealership }
+        drivenOn: { type: string, format: date, description: Not in the future and not before the vehicle's addedOn }
+        note: { type: string, nullable: true, maxLength: 500, description: Never copied into the audit }
+
     VehicleTitleStatus:
       type: string
       description: The title a vehicle carries, on purchase and on sale (DMS-31)
@@ -5201,7 +5334,7 @@ components:
 
     SaleReturn:
       type: object
-      required: [id, reason, soldOn, soldPrice, returnedBy, returnedAt]
+      required: [id, reason, soldOn, soldPrice, soldFees, returnedBy, returnedAt]
       properties:
         id: { type: integer, format: int64 }
         reason:
@@ -5210,6 +5343,26 @@ components:
         soldOn: { type: string, format: date }
         soldPrice: { type: number }
         soldHst: { type: number, nullable: true }
+        soldHstRate: { type: number, nullable: true, description: "The rate the undone sale charged (DMS-32)" }
+        soldFeeTotal: { type: number, nullable: true, description: "The undone sale's fee lines added up (DMS-33)" }
+        soldFees:
+          type: array
+          description: >-
+            The fee lines the undone sale charged, in the dealer's order (DMS-33). The live lines go
+            with the sale, so this is the return's own copy; empty for a sale that carried no fee and
+            for one returned before the snapshot was kept.
+          items:
+            $ref: "#/components/schemas/SaleFeeLine"
+        soldDiscount: { type: number, nullable: true, description: "The discount the undone sale gave (DMS-30)" }
+        soldTotal: { type: number, nullable: true, description: "What the buyer owed in all on the undone sale" }
+        soldTitleStatus:
+          allOf: [{ $ref: "#/components/schemas/VehicleTitleStatus" }]
+          nullable: true
+          description: The title the vehicle was sold with (DMS-31)
+        soldConditionCode:
+          allOf: [{ $ref: "#/components/schemas/ConditionCode" }]
+          nullable: true
+          description: The condition it was sold in (DMS-37)
         soldBy: { type: string, nullable: true }
         buyerCustomerId: { type: integer, format: int64, nullable: true }
         soldToName: { type: string, nullable: true, description: The CRM customer's name or the typed "Other" buyer name }
@@ -5396,6 +5549,12 @@ components:
         titleStatus:
           allOf: [{ $ref: "#/components/schemas/VehicleTitleStatus" }]
           description: Required (DMS-31). The title the vehicle is sold with, kept apart from the purchase title
+        conditionCode:
+          allOf: [{ $ref: "#/components/schemas/ConditionCode" }]
+          nullable: true
+          description: >-
+            The condition the vehicle is sold in (DMS-37); omitted, it sells in the condition it was
+            bought in
         fees:
           type: array
           maxItems: 20

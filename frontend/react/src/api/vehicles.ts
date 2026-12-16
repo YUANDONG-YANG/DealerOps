@@ -36,11 +36,26 @@ function vehicleWriteBody(b: any) {
 export type SaleReturnReason = 'CUSTOMER_RETURN' | 'FINANCING_NOT_APPROVED' | 'DEAL_CANCELLED' | 'DATA_ENTRY_ERROR' | 'OTHER';
 export const SALE_RETURN_REASONS: SaleReturnReason[] = ['CUSTOMER_RETURN', 'FINANCING_NOT_APPROVED', 'DEAL_CANCELLED', 'DATA_ENTRY_ERROR', 'OTHER'];
 
-/** One undone sale of a vehicle (DMS-25). */
+/**
+ * One undone sale of a vehicle (DMS-25), with what the buyer was charged kept as it stood: the
+ * live fee lines go with the sale, so `soldFees` is the return's own copy (DMS-33).
+ */
 export interface SaleReturn {
   id: number; reason: SaleReturnReason; note: string | null; soldOn: string; soldPrice: number;
-  soldHst: number | null; soldBy: string | null; buyerCustomerId: number | null; soldToName: string | null;
+  soldHst: number | null; soldHstRate: number | null; soldFeeTotal: number | null;
+  soldFees: SaleFeeLine[]; soldDiscount: number | null; soldTotal: number | null;
+  soldTitleStatus: VehicleTitleStatus | null;
+  soldBy: string | null; buyerCustomerId: number | null; soldToName: string | null;
   returnedBy: string; returnedAt: string;
+}
+
+/**
+ * One recorded test drive of a vehicle (CRM-22). A test drive claims nothing, so a vehicle in
+ * stock carries as many of these, by as many customers, as the dealership gives.
+ */
+export interface TestDrive {
+  id: number; vehicleId: number; customerId: number; customerName: string;
+  drivenOn: string; note: string | null; recordedBy: string; createdAt: string;
 }
 
 /** The title a vehicle carries, on purchase and on sale (DMS-31). */
@@ -50,9 +65,48 @@ export const VEHICLE_TITLES: VehicleTitleStatus[] = ['CLEAN', 'SALVAGE', 'REBUIL
 /** One fee the dealer charges on a sale: their own name for it and the amount (DMS-30). */
 export interface SaleFeeLine { name: string; amount: number }
 
-/** Sales tax on a pre-tax amount, rounded to the cent like the server (DMS-24). */
+/** A tax rate is carried to five decimals, so it is held as whole hundred-thousandths. */
+const RATE_SCALE = 100_000;
+
+/**
+ * Sales tax on a pre-tax amount, to the cent, half away from zero, exactly as the server computes
+ * it (DMS-24). Both sides must agree to the cent: the browser previews the HST, the total and the
+ * balance due from this, and refuses a payment above the total before sending it.
+ *
+ * Binary floating point cannot do that directly. 10240.90 x 0.05 lands just below 512.045, so
+ * rounding the product gives 512.04 where the server's decimal arithmetic gives 512.05. The
+ * amount is therefore taken to whole cents and the rate to whole hundred-thousandths, and the
+ * product of those two integers is divided exactly. Ten million dollars at the 50% ceiling is
+ * 5e13, well inside the safe integer range.
+ */
 export function hstOn(price: number, rate: number): number {
-  return Math.round(price * rate * 100 + Number.EPSILON) / 100;
+  const product = Math.round(price * 100) * Math.round(rate * RATE_SCALE);
+  // Rounded on the magnitude and signed back, so a midpoint goes away from zero rather than
+  // toward positive infinity. Prices are always above zero today; this keeps the two sides
+  // agreeing if a credit ever reaches it.
+  const size = Math.abs(product);
+  const whole = Math.floor(size / RATE_SCALE);
+  const remainder = size - whole * RATE_SCALE;
+  const cents = remainder * 2 >= RATE_SCALE ? whole + 1 : whole;
+  return Math.sign(product) * cents / 100;
+}
+
+/**
+ * A tax rate the dealer typed as a percentage, as the fraction the API takes. Dividing by 100
+ * would introduce binary error the server then rejects: 14.3 / 100 is 0.14300000000000002, which
+ * carries more than the five decimals the API allows. Moving the decimal point two places left in
+ * the text keeps exactly the value the dealer typed.
+ */
+export function percentToRate(percent: string): number {
+  const [rawWhole, fraction = ''] = percent.trim().split('.');
+  // Leading zeros would shift the point too far: "0.5" has to read as 5 tenths of a percent.
+  const whole = rawWhole.replace(/^0+/, '');
+  const digits = `${whole}${fraction}`;
+  const point = whole.length - 2;
+  const shifted = point <= 0
+    ? `0.${'0'.repeat(-point)}${digits}`
+    : `${digits.slice(0, point)}.${digits.slice(point)}`;
+  return Number(shifted);
 }
 
 /** An optional money input: empty is none, anything else is sent as a number for the server to validate. */
@@ -68,6 +122,7 @@ export const vehiclesApi = {
     if (p.status) params.status = p.status;
     if (p.condition) params.condition = p.condition;
     if (p.soldTitle) params.soldTitle = p.soldTitle;
+    if (p.soldCondition) params.soldCondition = p.soldCondition;
     if (p.bodyType) params.bodyType = p.bodyType;
     if (p.source) params.source = p.source;
     if (p.sourceOther) params.sourceOther = p.sourceOther;
@@ -98,7 +153,7 @@ export const vehiclesApi = {
   sell: (
     id: number,
     b: {
-      soldOn: string; soldPrice: unknown; version: number; titleStatus: string;
+      soldOn: string; soldPrice: unknown; version: number; titleStatus: string; conditionCode?: string | null;
       buyerCustomerId?: number | null; buyerName?: string | null;
       newCustomer?: { name: string; email: string; phone: string; homeAddress: string } | null;
       /** The dealer's own fee lines and the discount (DMS-30); no lines means no fee. */
@@ -114,6 +169,7 @@ export const vehiclesApi = {
       soldPrice: b.soldPrice === '' || b.soldPrice == null ? b.soldPrice : Number(b.soldPrice),
       version: b.version,
       titleStatus: b.titleStatus,
+      conditionCode: b.conditionCode ?? null,
       buyerCustomerId: b.buyerCustomerId ?? null,
       buyerName: b.buyerName ?? null,
       newCustomer: b.newCustomer ?? null,
@@ -125,9 +181,17 @@ export const vehiclesApi = {
     }),
   /** The sales tax the sell dialog offers (DMS-24): the dealership's default rate and the highest allowed. */
   salesTax: () => http.get<{ name: string; rate: number; maxRate: number }>('/api/v1/vehicles/sales-tax'),
-  /** Changes the title a sold vehicle was sold with (DMS-31); owner or manager only. */
-  updateSoldTitle: (id: number, b: { titleStatus: VehicleTitleStatus; version: number }) =>
+  /**
+   * Changes the title and condition a sold vehicle was sold with (DMS-31, DMS-37); owner or
+   * manager only. An omitted field keeps its stored value.
+   */
+  updateSoldTitle: (id: number, b: { titleStatus?: VehicleTitleStatus; conditionCode?: string; version: number }) =>
     http.patch(`/api/v1/vehicles/${id}/sold-title`, b),
+  /** The vehicle's test drives, newest first (CRM-22). */
+  testDrives: (id: number) => http.get<TestDrive[]>(`/api/v1/vehicles/${id}/test-drives`),
+  /** Records a test drive of an in-stock vehicle; it does not link or reserve the vehicle (CRM-22). */
+  recordTestDrive: (id: number, b: { customerId: number; drivenOn: string; note: string | null }) =>
+    http.post<TestDrive>(`/api/v1/vehicles/${id}/test-drives`, b),
   /** Returns a sold vehicle to inventory with a reason (DMS-25); owner or manager only. */
   returnToInventory: (id: number, b: { reason: SaleReturnReason; note: string | null; version: number }) =>
     http.post(`/api/v1/vehicles/${id}/return-to-inventory`, b),

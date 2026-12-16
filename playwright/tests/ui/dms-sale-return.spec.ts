@@ -32,7 +32,7 @@ function field(scope: Locator, label: string | RegExp) {
 }
 
 async function sellByApi(api: Api, v: Vehicle, soldPrice: number) {
-  const res = await api.post(`/api/v1/vehicles/${v.id}/sell`, { soldOn: today(), soldPrice, version: v.version, buyerName: 'E2E Walk-in Buyer' });
+  const res = await api.post(`/api/v1/vehicles/${v.id}/sell`, { titleStatus: 'CLEAN', soldOn: today(), soldPrice, version: v.version, buyerName: 'E2E Walk-in Buyer' });
   await expectStatus(res, 200);
   return (await res.json()) as Vehicle;
 }

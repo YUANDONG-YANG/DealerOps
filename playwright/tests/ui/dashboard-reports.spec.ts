@@ -87,7 +87,7 @@ test('ROLE / CR-C3: the sales report lists every member who sold a vehicle, incl
   staffPage: page, staffApi,
 }) => {
   const v = await staffApi.createVehicle({ purchaseCost: 10000, repairCost: 0 });
-  await expectStatus(await staffApi.post(`/api/v1/vehicles/${v.id}/sell`, {
+  await expectStatus(await staffApi.post(`/api/v1/vehicles/${v.id}/sell`, { titleStatus: 'CLEAN',
     soldOn: today(), soldPrice: 12000, version: v.version, buyerName: 'Report Buyer',
   }), 200);
 
@@ -212,7 +212,7 @@ test('DMS-27 / RPT-06: a custom range on the sales report shows the range headin
   const from = `${year}-${month}-10`;
   const to = `${year}-${month}-16`;
   const v = await staffApi.createVehicle({ addedOn: `${year}-${month}-01`, purchaseCost: 10000, repairCost: 0 });
-  await expectStatus(await staffApi.post(`/api/v1/vehicles/${v.id}/sell`, {
+  await expectStatus(await staffApi.post(`/api/v1/vehicles/${v.id}/sell`, { titleStatus: 'CLEAN',
     soldOn: `${year}-${month}-12`, soldPrice: 12000, version: v.version, buyerName: 'Range Buyer',
   }), 200);
   const api = await staffApi.get('/api/v1/vehicles/report/sales', { from, to });

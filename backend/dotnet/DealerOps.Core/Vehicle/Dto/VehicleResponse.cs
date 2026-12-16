@@ -38,6 +38,8 @@ public record VehicleResponse(
     decimal? SoldDiscount,
     decimal? SoldTotal,
     VehicleTitleStatus? SoldTitleStatus,
+    // The condition it was sold in (DMS-37); the purchase condition stays in conditionCode.
+    ConditionCode? SoldConditionCode,
     string? SoldBy,
     string? SoldToName,
     VehicleStatus Status,

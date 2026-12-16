@@ -1,5 +1,7 @@
 using DealerOps.Core.Common;
 using DealerOps.Core.Customer.Dto;
+using DealerOps.Core.Vehicle;
+using DealerOps.Core.Vehicle.Dto;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Net.Http.Headers;
@@ -13,10 +15,12 @@ namespace DealerOps.Core.Customer;
 public class CustomerController : ControllerBase
 {
     private readonly CustomerService _service;
+    private readonly VehicleTestDriveService _testDrives;
 
-    public CustomerController(CustomerService service)
+    public CustomerController(CustomerService service, VehicleTestDriveService testDrives)
     {
         _service = service;
+        _testDrives = testDrives;
     }
 
     /// <summary>Filtered page of this dealership's customers, newest first.</summary>
@@ -68,6 +72,13 @@ public class CustomerController : ControllerBase
     /// <summary>One customer with its linked vehicles, newest link first.</summary>
     [HttpGet("{id}")]
     public CustomerDetail Get(long id) => _service.Get(id);
+
+    /// <summary>
+    /// The vehicles this customer has test driven, newest first (CRM-22). A test drive is not a
+    /// claim on a vehicle, so these are separate from the customer's linked vehicles above.
+    /// </summary>
+    [HttpGet("{id}/test-drives")]
+    public List<TestDriveItem> TestDrives(long id) => _testDrives.ListForCustomer(id);
 
     /// <summary>Updates a customer under optimistic locking.</summary>
     [HttpPatch("{id}")]

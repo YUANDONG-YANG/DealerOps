@@ -70,7 +70,7 @@ test.describe('CRM-19 customer status API', () => {
     const vehicle = await staffApi.createVehicle();
     await expectStatus(await staffApi.put(`/api/v1/customers/${customer.id}/vehicles/${vehicle.id}`), 200);
     const current = await staffApi.getVehicle(vehicle.id);
-    await expectStatus(await staffApi.post(`/api/v1/vehicles/${vehicle.id}/sell`, {
+    await expectStatus(await staffApi.post(`/api/v1/vehicles/${vehicle.id}/sell`, { titleStatus: 'CLEAN',
       soldOn: today(), soldPrice: 15000, version: current.version, buyerCustomerId: customer.id,
     }), 200);
     expect((await getCustomer(staffApi, customer.id)).status).toBe('PURCHASED');

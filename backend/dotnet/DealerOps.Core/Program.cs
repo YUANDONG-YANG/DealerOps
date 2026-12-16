@@ -216,6 +216,7 @@ builder.Services.AddScoped<DealerOps.Core.Notifications.NotificationService>();
 builder.Services.AddScoped<MemberDirectoryService>();
 builder.Services.AddScoped<VehicleService>();
 builder.Services.AddScoped<VehicleSaleReturnService>();
+builder.Services.AddScoped<VehicleTestDriveService>();
 // HST on a vehicle sale (DMS-24); Ontario's 13% unless Sales:HstRate says otherwise.
 builder.Services.AddSingleton(new SalesTax(builder.Configuration.GetValue("Sales:HstRate", 0.13m)));
 builder.Services.AddScoped<SharedInventoryService>();
@@ -361,6 +362,9 @@ using (var scope = app.Services.CreateScope())
         "ALTER TABLE vehicle ADD COLUMN sold_title_status VARCHAR(16) NULL",
         // The tax rate charged on the sale; null on a sale that used the configured default.
         "ALTER TABLE vehicle ADD COLUMN sold_hst_rate DECIMAL(6,5) NULL",
+        // The condition a vehicle is sold in, kept apart from the condition it was bought in
+        // (DMS-37): a vehicle bought AS_IS can be sold CERTIFIED after reconditioning.
+        "ALTER TABLE vehicle ADD COLUMN sold_condition_code VARCHAR(24) NULL",
         "ALTER TABLE customer ADD COLUMN status VARCHAR(16) NULL",
         "ALTER TABLE membership ADD COLUMN shared_inventory_access BOOLEAN NOT NULL DEFAULT FALSE",
         "ALTER TABLE customer ADD COLUMN deleted_at DATETIME(6) NULL",
@@ -646,6 +650,13 @@ using (var scope = app.Services.CreateScope())
             sold_on DATE NOT NULL,
             sold_price DECIMAL(12,2) NOT NULL,
             sold_hst DECIMAL(12,2) NULL,
+            sold_hst_rate DECIMAL(6,5) NULL,
+            sold_fee_total DECIMAL(12,2) NULL,
+            sold_fees JSON NULL,
+            sold_discount DECIMAL(12,2) NULL,
+            sold_title_status VARCHAR(16) NULL,
+            sold_condition_code VARCHAR(24) NULL,
+            sold_total DECIMAL(12,2) NULL,
             sold_by VARCHAR(64) NULL,
             buyer_customer_id BIGINT NULL,
             sold_to_name VARCHAR(120) NULL,
@@ -654,6 +665,44 @@ using (var scope = app.Services.CreateScope())
             KEY idx_vehicle_sale_return_vehicle (dealer_id, vehicle_id),
             CONSTRAINT fk_vehicle_sale_return_dealer FOREIGN KEY (dealer_id) REFERENCES dealer (id),
             CONSTRAINT fk_vehicle_sale_return_vehicle FOREIGN KEY (vehicle_id) REFERENCES vehicle (id)
+        )");
+    // A database whose vehicle_sale_return predates the sale snapshot gains its columns here,
+    // after the table is known to exist: an ALTER in the list above would hit a database where
+    // the table has not been created yet, and 1146 is not one of the errors that list ignores.
+    foreach (var patch in new[]
+    {
+        // An undone sale keeps what the buyer was charged, so returning a vehicle to inventory
+        // does not destroy the sale's rate, fees, discount or title (DMS-25, DMS-33).
+        "ALTER TABLE vehicle_sale_return ADD COLUMN sold_hst_rate DECIMAL(6,5) NULL",
+        "ALTER TABLE vehicle_sale_return ADD COLUMN sold_fee_total DECIMAL(12,2) NULL",
+        "ALTER TABLE vehicle_sale_return ADD COLUMN sold_fees JSON NULL",
+        "ALTER TABLE vehicle_sale_return ADD COLUMN sold_discount DECIMAL(12,2) NULL",
+        "ALTER TABLE vehicle_sale_return ADD COLUMN sold_title_status VARCHAR(16) NULL",
+        "ALTER TABLE vehicle_sale_return ADD COLUMN sold_condition_code VARCHAR(24) NULL",
+        "ALTER TABLE vehicle_sale_return ADD COLUMN sold_total DECIMAL(12,2) NULL",
+    })
+    {
+        try { db.Database.ExecuteSqlRaw(patch); }
+        // 1060: the column is already there.
+        catch (MySqlException ex) when (ex.Number is 1060) { }
+    }
+    // Test drives (CRM-22): many per vehicle and many per customer, with no unique key, because a
+    // test drive records what happened and claims nothing. Ownership stays customer_vehicle.
+    EnsureTable(db, @"
+        CREATE TABLE IF NOT EXISTS vehicle_test_drive (
+            id BIGINT PRIMARY KEY AUTO_INCREMENT,
+            dealer_id BIGINT NOT NULL,
+            vehicle_id BIGINT NOT NULL,
+            customer_id BIGINT NOT NULL,
+            driven_on DATE NOT NULL,
+            note VARCHAR(500) NULL,
+            recorded_by VARCHAR(64) NOT NULL,
+            created_at DATETIME(6) NOT NULL,
+            KEY idx_vehicle_test_drive_vehicle (dealer_id, vehicle_id),
+            KEY idx_vehicle_test_drive_customer (dealer_id, customer_id),
+            CONSTRAINT fk_vehicle_test_drive_dealer FOREIGN KEY (dealer_id) REFERENCES dealer (id),
+            CONSTRAINT fk_vehicle_test_drive_vehicle FOREIGN KEY (vehicle_id) REFERENCES vehicle (id) ON DELETE CASCADE,
+            CONSTRAINT fk_vehicle_test_drive_customer FOREIGN KEY (customer_id) REFERENCES customer (id)
         )");
     // Dealer community (COMM-02, COMM-09): platform-wide, so neither table carries a tenant filter.
     EnsureTable(db, @"

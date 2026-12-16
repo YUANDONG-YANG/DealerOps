@@ -19,5 +19,7 @@ public record VehicleFilter(
     bool OpenWorkOrdersOnly = false,
     VehicleSource? Source = null,
     string? SourceOther = null,
-    // The title a sold vehicle was sold with (DMS-31); the Deal page filters on it.
-    VehicleTitleStatus? SoldTitle = null);
+    // The title and condition a sold vehicle was sold with (DMS-31, DMS-37); the Deal page
+    // filters on them.
+    VehicleTitleStatus? SoldTitle = null,
+    ConditionCode? SoldCondition = null);

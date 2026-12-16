@@ -25,9 +25,20 @@ export async function aiAvailable(request: APIRequestContext) {
 
 export type Vehicle = {
   id: number; vin: string; make: string; model: string; modelYear: number; source: string;
-  purchaseCost: number; addedOn: string; conditionCode: string; repairCost: number | null;
+  purchaseCost: number; addedOn: string; conditionCode: string; titleStatus: string | null;
+  repairCost: number | null;
   carfaxUrl: string | null; soldOn: string | null; soldPrice: number | null; status: string;
+  // DMS-31 to DMS-37: what the sale charged and the state it was sold in.
+  soldHst: number | null; soldHstRate: number | null; soldFeeTotal: number | null;
+  soldFees: { name: string; amount: number }[]; soldDiscount: number | null; soldTotal: number | null;
+  soldTitleStatus: string | null; soldConditionCode: string | null;
   linkedCustomer: { id: number; name: string } | null; version: number;
+};
+
+/** One recorded test drive (CRM-22). */
+export type TestDrive = {
+  id: number; vehicleId: number; customerId: number; customerName: string;
+  drivenOn: string; note: string | null; recordedBy: string; createdAt: string;
 };
 
 export type Customer = {
@@ -116,6 +127,8 @@ export function vehicleBody(overrides: Record<string, unknown> = {}) {
     purchaseCost: 14200,
     addedOn: '2026-09-01',
     conditionCode: 'AS_IS',
+    // Required since DMS-31; a test that cares about the title overrides it.
+    titleStatus: 'CLEAN',
     repairCost: 800,
     carfaxUrl: null,
     ...overrides,
@@ -188,11 +201,30 @@ export class Api {
     return (await res.json()) as { id: number; vehicleId: number };
   }
 
-  /** A sale needs a buyer (D8): defaults to "Other" with a typed name. */
-  async sellVehicle(v: Vehicle, soldPrice = 18900, soldOn = today(), buyerName = 'E2E Walk-in Buyer') {
-    const res = await this.post(`/api/v1/vehicles/${v.id}/sell`, { soldOn, soldPrice, version: v.version, buyerName });
+  /**
+   * A sale needs a buyer (D8) and a sell title (DMS-31): defaults to "Other" with a typed name
+   * and a CLEAN title. `extra` carries the optional sale fields — fees, discount, hstRate,
+   * conditionCode, amountReceived — for the tests that exercise them.
+   */
+  async sellVehicle(
+    v: Vehicle,
+    soldPrice = 18900,
+    soldOn = today(),
+    buyerName = 'E2E Walk-in Buyer',
+    extra: Record<string, unknown> = {},
+  ) {
+    const res = await this.post(`/api/v1/vehicles/${v.id}/sell`, {
+      soldOn, soldPrice, version: v.version, buyerName, titleStatus: 'CLEAN', ...extra,
+    });
     await expectStatus(res, 200);
     return (await res.json()) as Vehicle;
+  }
+
+  /** Records a test drive (CRM-22); it claims nothing, so the vehicle stays free. */
+  async recordTestDrive(vehicleId: number, customerId: number, drivenOn = today(), note: string | null = null) {
+    const res = await this.post(`/api/v1/vehicles/${vehicleId}/test-drives`, { customerId, drivenOn, note });
+    await expectStatus(res, 201);
+    return (await res.json()) as TestDrive;
   }
 
   async createCustomer(overrides: Record<string, unknown> = {}) {

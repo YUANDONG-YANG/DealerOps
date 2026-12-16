@@ -21,7 +21,7 @@ function managerApi(request: APIRequestContext) {
 
 async function sold(api: Api, soldPrice = 20000, buyer: { buyerCustomerId?: number; buyerName?: string } = { buyerName: 'E2E Walk-in Buyer' }) {
   const v = await api.createVehicle();
-  const res = await api.post(`/api/v1/vehicles/${v.id}/sell`, { soldOn: today(), soldPrice, version: v.version, ...buyer });
+  const res = await api.post(`/api/v1/vehicles/${v.id}/sell`, { titleStatus: 'CLEAN', soldOn: today(), soldPrice, version: v.version, ...buyer });
   await expectStatus(res, 200);
   return (await res.json()) as SaleVehicle;
 }
@@ -111,7 +111,7 @@ test.describe('DMS-25 return to inventory', () => {
     expect(JSON.stringify(item)).not.toContain('Bank declined');
 
     // Back in stock, it can be sold again, and a second return is kept as well.
-    const again = await staffApi.post(`/api/v1/vehicles/${v.id}/sell`, {
+    const again = await staffApi.post(`/api/v1/vehicles/${v.id}/sell`, { titleStatus: 'CLEAN',
       soldOn: today(), soldPrice: 21000, version: back.version, buyerName: 'Second Buyer',
     });
     await expectStatus(again, 200);

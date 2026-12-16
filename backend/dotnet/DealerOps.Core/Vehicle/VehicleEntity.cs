@@ -133,6 +133,14 @@ public class VehicleEntity : ITenantOwned
     public VehicleTitleStatus? SoldTitleStatus { get; set; }
 
     /// <summary>
+    /// The condition the vehicle is sold in (DMS-37). The purchase condition stays in
+    /// <see cref="ConditionCode"/>, because a vehicle bought AS_IS can be sold CERTIFIED after
+    /// reconditioning; null while the vehicle is unsold or on a sale recorded before DMS-37.
+    /// </summary>
+    [Column("sold_condition_code")]
+    public ConditionCode? SoldConditionCode { get; set; }
+
+    /// <summary>
     /// The taxable sale amount (DMS-30): sold price plus the sale's fees minus discount. HST, the
     /// invoice total, the payment ledger, revenue and gross profit all use it.
     /// </summary>

@@ -14,11 +14,14 @@ public class VehicleController : ControllerBase
 {
     private readonly VehicleService _vehicleService;
     private readonly VehicleSaleReturnService _returns;
+    private readonly VehicleTestDriveService _testDrives;
 
-    public VehicleController(VehicleService vehicleService, VehicleSaleReturnService returns)
+    public VehicleController(VehicleService vehicleService, VehicleSaleReturnService returns,
+        VehicleTestDriveService testDrives)
     {
         _vehicleService = vehicleService;
         _returns = returns;
+        _testDrives = testDrives;
     }
 
     /// <summary>Lists vehicles matching the filters, newest first unless <c>sort=field,asc|desc</c> is given.</summary>
@@ -41,13 +44,14 @@ public class VehicleController : ControllerBase
         [FromQuery] VehicleSource? source = null,
         [FromQuery] string? sourceOther = null,
         [FromQuery] VehicleTitleStatus? soldTitle = null,
+        [FromQuery] ConditionCode? soldCondition = null,
         [FromQuery] int page = 0,
         [FromQuery] int size = 10)
     {
         return _vehicleService.List(
             new VehicleFilter(q, status, condition, bodyType, make, model, modelYear, unlinkedOnly,
                 adKind, medium, checkStatus, buyerSite, sort, openWorkOrdersOnly, source, sourceOther,
-                soldTitle), page, size);
+                soldTitle, soldCondition), page, size);
     }
 
     /// <summary>The custom source names this dealership has entered for OTHER-source vehicles, sorted.</summary>
@@ -96,7 +100,7 @@ public class VehicleController : ControllerBase
         return _vehicleService.Sell(id, body);
     }
 
-    /// <summary>Changes the title a sold vehicle was sold with (DMS-31); owner or manager.</summary>
+    /// <summary>Changes the title and condition a sold vehicle was sold with (DMS-31, DMS-37); owner or manager.</summary>
     [HttpPatch("{id}/sold-title")]
     public VehicleResponse PatchSoldTitle(long id, [FromBody] PatchSoldTitleRequest body)
     {
@@ -114,6 +118,21 @@ public class VehicleController : ControllerBase
     /// <summary>The vehicle's undone sales, newest first (DMS-25).</summary>
     [HttpGet("{id}/returns")]
     public List<SaleReturnItem> Returns(long id) => _returns.List(id);
+
+    /// <summary>
+    /// Records a test drive of this vehicle by a customer (CRM-22) and returns 201. A test drive
+    /// claims nothing, so the same in-stock vehicle takes as many as the dealership gives.
+    /// </summary>
+    [HttpPost("{id}/test-drives")]
+    [ProducesResponseType(StatusCodes.Status201Created)]
+    public IActionResult CreateTestDrive(long id, [FromBody] CreateTestDriveRequest body)
+    {
+        return StatusCode(201, _testDrives.Create(id, body));
+    }
+
+    /// <summary>The vehicle's test drives, newest first (CRM-22).</summary>
+    [HttpGet("{id}/test-drives")]
+    public List<TestDriveItem> TestDrives(long id) => _testDrives.ListForVehicle(id);
 
     /// <summary>Soft-deletes a vehicle and returns 204.</summary>
     [HttpDelete("{id}")]

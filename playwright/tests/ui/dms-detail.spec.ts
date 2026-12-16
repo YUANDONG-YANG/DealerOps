@@ -186,7 +186,7 @@ test('UI-22 / DMS-08 / AUD-06: a sold vehicle opened by link shows the sale, the
   const { vehicle, customer } = await seedVehicle(staffApi, staff2Api);
   const soldOn = today();
   // CR-D8: a sale names its buyer, and a vehicle already linked in CRM is sold to that customer.
-  await expectStatus(await staffApi.post(`/api/v1/vehicles/${vehicle.id}/sell`, {
+  await expectStatus(await staffApi.post(`/api/v1/vehicles/${vehicle.id}/sell`, { titleStatus: 'CLEAN',
     soldOn, soldPrice: 18900, version: vehicle.version, buyerCustomerId: customer.id,
   }), 200);
 

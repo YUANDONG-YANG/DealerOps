@@ -59,7 +59,7 @@ async function rowByHeader(page: Page, rowText: string) {
 
 /** Sells a vehicle to the "Other" buyer every sale now needs (CR-D8). */
 async function sellForTest(api: Api, v: Vehicle) {
-  await expectStatus(await api.post(`/api/v1/vehicles/${v.id}/sell`, {
+  await expectStatus(await api.post(`/api/v1/vehicles/${v.id}/sell`, { titleStatus: 'CLEAN',
     soldOn: today(), soldPrice: 18900, version: v.version, buyerName: 'E2E Walk-in Buyer',
   }), 200);
 }
@@ -258,7 +258,7 @@ test('CR-C1 / UI-20: a sold row shows who sold it, the buyer and the date sold; 
   const inStock = await staffApi.createVehicle({ make, model: uniqueName('Stk') });
   const sold = await staffApi.createVehicle({ make, model: uniqueName('Don') });
   const soldOn = today();
-  await expectStatus(await staffApi.post(`/api/v1/vehicles/${sold.id}/sell`, {
+  await expectStatus(await staffApi.post(`/api/v1/vehicles/${sold.id}/sell`, { titleStatus: 'CLEAN',
     soldOn, soldPrice: 19500, version: sold.version, buyerCustomerId: buyer.id,
   }), 200);
 

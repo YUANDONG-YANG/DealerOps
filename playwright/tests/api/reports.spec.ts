@@ -168,7 +168,7 @@ test('ROLE / CR-C3: the sales report counts the owner, a manager and a sales mem
   for (const tier of ['manager', 'sales']) apis[tier] = await Api.as(request, user(tier), password);
   for (const tier of ['owner', 'manager', 'sales']) {
     const v = await apis[tier].createVehicle({ purchaseCost: 10000, repairCost: 0 });
-    await expectStatus(await apis[tier].post(`/api/v1/vehicles/${v.id}/sell`, {
+    await expectStatus(await apis[tier].post(`/api/v1/vehicles/${v.id}/sell`, { titleStatus: 'CLEAN',
       soldOn, soldPrice: 12000, version: v.version, buyerName: `Buyer of ${tier}`,
     }), 200);
   }
@@ -221,7 +221,7 @@ async function rangeReport(api: Api, from: string, to: string) {
 
 async function sellOn(api: Api, addedOn: string, soldOn: string, soldPrice: number) {
   const v = await api.createVehicle({ addedOn, purchaseCost: 10000, repairCost: 0 });
-  await expectStatus(await api.post(`/api/v1/vehicles/${v.id}/sell`, {
+  await expectStatus(await api.post(`/api/v1/vehicles/${v.id}/sell`, { titleStatus: 'CLEAN',
     soldOn, soldPrice, version: v.version, buyerName: `Range buyer ${soldOn}`,
   }), 200);
 }

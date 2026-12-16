@@ -31,6 +31,8 @@ type CustomerBody = { name: string; email: string; phone: string; homeAddress: s
 
 /** CRM customers for the signed-in dealership, including linking and unlinking a vehicle. */
 export const customersApi = {
+  /** The vehicles this customer has test driven, newest first (CRM-22). */
+  testDrives: (id: number) => http.get(`/api/v1/customers/${id}/test-drives`),
   list(p: Record<string, unknown> = {}) {
     const params: Record<string, unknown> = { page: p.page ?? 0, size: p.size ?? 10 };
     if (p.q) params.q = p.q;

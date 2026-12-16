@@ -18,7 +18,8 @@ import VehicleThumb from '../components/VehicleThumb';
 import VehicleViewDialog from '../components/VehicleViewDialog';
 import SharedInventoryView from '../components/SharedInventoryView';
 import SaleReturnHistory from '../components/SaleReturnHistory';
-import { hstOn, SALE_RETURN_REASONS, VEHICLE_TITLES, vehiclesApi, type SaleFeeLine, type SaleReturnReason } from '../api/vehicles';
+import TestDrivePanel from '../components/TestDrivePanel';
+import { hstOn, percentToRate, SALE_RETURN_REASONS, VEHICLE_TITLES, vehiclesApi, type SaleFeeLine, type SaleReturnReason } from '../api/vehicles';
 import { customersApi } from '../api/customers';
 import { PAYMENT_METHODS } from '../api/payments';
 import { cad, dateTimeLocal, enumLabel, MONEY_PATTERN } from '../format';
@@ -207,7 +208,7 @@ interface FeeDraft { name: string; amount: string }
 /** The sell dialog's form; fees are the dealer's own named lines (DMS-30). */
 interface SellForm {
   soldOn: string; soldPrice: string; discount: string; hstRate: string;
-  titleStatus: string; buyerId: string; buyerName: string;
+  titleStatus: string; conditionCode: string; buyerId: string; buyerName: string;
   amountReceived: string; amountReceivedMethod: string;
   fees: FeeDraft[];
   newCustomer: { name: string; email: string; phone: string; homeAddress: string };
@@ -216,7 +217,7 @@ interface SellForm {
 function blankSellForm(linkedId?: number | null): SellForm {
   return {
     soldOn: '', soldPrice: '', discount: '', hstRate: '',
-    titleStatus: '', buyerId: linkedId != null ? String(linkedId) : '', buyerName: '',
+    titleStatus: '', conditionCode: '', buyerId: linkedId != null ? String(linkedId) : '', buyerName: '',
     amountReceived: '', amountReceivedMethod: 'CASH',
     fees: [],
     newCustomer: { name: '', email: '', phone: '', homeAddress: '' },
@@ -615,8 +616,9 @@ export default function DmsPage() {
     if (ratePercent === '' || !RATE_PATTERN.test(ratePercent)) {
       setSellError('Tax rate must be a percentage with at most 3 decimals'); return;
     }
-    const maxPercent = (salesTax?.maxRate ?? 0.5) * 100;
-    if (Number(ratePercent) > maxPercent) { setSellError(`Tax rate cannot be more than ${+maxPercent.toFixed(2)}%`); return; }
+    const rate = percentToRate(ratePercent);
+    const maxRate = salesTax?.maxRate ?? 0.5;
+    if (rate > maxRate) { setSellError(`Tax rate cannot be more than ${+(maxRate * 100).toFixed(2)}%`); return; }
 
     if (!DATE_PATTERN.test(soldOn) || Number.isNaN(Date.parse(soldOn))) { setSellError('Use the format YYYY-MM-DD'); return; }
     if (soldOn > todayIso()) { setSellError('Date cannot be in the future'); return; }
@@ -643,8 +645,11 @@ export default function DmsPage() {
       setSellError('Amount received must be 0 or more with at most 2 decimals'); return;
     }
     const saleNet = price + feeTotal - Number(discountText || 0);
-    const total = saleNet + hstOn(saleNet, Number(ratePercent) / 100);
-    if (Number(receivedText || 0) > total) { setSellError('Amount received cannot be more than the total'); return; }
+    const total = saleNet + hstOn(saleNet, rate);
+    // Compared in whole cents, so a total the browser shows as exact is not refused by a hair.
+    if (Math.round(Number(receivedText || 0) * 100) > Math.round(total * 100)) {
+      setSellError('Amount received cannot be more than the total'); return;
+    }
 
     const seq = detailSeqRef.current;
     try {
@@ -655,8 +660,9 @@ export default function DmsPage() {
         soldPrice: price,
         fees,
         discount: discountText,
-        hstRate: Number(ratePercent) / 100,
+        hstRate: rate,
         titleStatus: sellForm.titleStatus,
+        conditionCode: sellForm.conditionCode || null,
         version: edit.version,
         buyerCustomerId: otherBuyer || newBuyer ? null : Number(sellForm.buyerId),
         buyerName: otherBuyer ? buyerName : null,
@@ -767,7 +773,7 @@ export default function DmsPage() {
   const previewDiscount = previewAmount(sellForm.discount);
   const previewPrice = previewSoldPrice != null && previewSoldPrice > 0 && previewFee != null && previewDiscount != null
     && previewDiscount <= previewSoldPrice + previewFee ? previewSoldPrice + previewFee - previewDiscount : null;
-  const previewRate = RATE_PATTERN.test(sellForm.hstRate.trim()) ? Number(sellForm.hstRate.trim()) / 100 : null;
+  const previewRate = RATE_PATTERN.test(sellForm.hstRate.trim()) ? percentToRate(sellForm.hstRate.trim()) : null;
   const previewHst = previewPrice != null && previewRate != null ? hstOn(previewPrice, previewRate) : null;
   const previewTotal = previewHst != null && previewPrice != null ? previewPrice + previewHst : null;
   const previewReceived = previewAmount(sellForm.amountReceived);
@@ -1108,6 +1114,10 @@ export default function DmsPage() {
                 {edit.soldTitleStatus ? <span>{enumLabel(edit.soldTitleStatus)}</span> : <span className="muted">Not recorded</span>}
               </div>
               <div className="form-item">
+                <label className="form-label">Sold in condition</label>
+                {edit.soldConditionCode ? <span>{enumLabel(edit.soldConditionCode)}</span> : <span className="muted">Not recorded</span>}
+              </div>
+              <div className="form-item">
                 <label className="form-label">Fees</label>
                 {edit.soldFees?.length
                   ? (
@@ -1181,6 +1191,7 @@ export default function DmsPage() {
         {edit?.id && <SaleReturnHistory vehicleId={edit.id} refreshKey={returnCount} />}
 
         {isSold && <PaymentPanel vehicleId={edit.id} onChanged={() => loadAudit(edit.id, detailSeqRef.current)} />}
+        {edit?.id && <TestDrivePanel vehicleId={edit.id} sold={isSold} />}
         {edit?.id && <WorkOrderPanel vehicleId={edit.id} sold={isSold} onChanged={refreshAfterWorkOrder} />}
         {edit?.id && <VehicleLeadsPanel key={edit.id} vehicleId={edit.id} />}
         {edit?.id && <PhotoStudioPanel vehicleId={edit.id} onChanged={() => loadAudit(edit.id, detailSeqRef.current)} />}
@@ -1217,6 +1228,16 @@ export default function DmsPage() {
             onChange={e => setSellForm(f => ({ ...f, titleStatus: e.target.value }))}>
             <option value="">Choose a title</option>
             {VEHICLE_TITLES.map(t => <option key={t} value={t}>{enumLabel(t)}</option>)}
+          </select>
+        </div>
+        {/* A vehicle bought AS_IS can be sold CERTIFIED after reconditioning, so the condition it
+            sells in is recorded apart from the one it was bought in (DMS-37). */}
+        <div className="form-item">
+          <label className="form-label">Sold in condition</label>
+          <select className="select" aria-label="Sold in condition" value={sellForm.conditionCode}
+            onChange={e => setSellForm(f => ({ ...f, conditionCode: e.target.value }))}>
+            <option value="">Same as purchased{edit?.conditionCode ? ` (${enumLabel(edit.conditionCode)})` : ''}</option>
+            {CONDITIONS.map(c => <option key={c} value={c}>{enumLabel(c)}</option>)}
           </select>
         </div>
         {/* The dealer names each fee themselves, so extended warranty, winter tires and anything

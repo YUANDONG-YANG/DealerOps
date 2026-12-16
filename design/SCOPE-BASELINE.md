@@ -125,9 +125,13 @@ On 2026-12-15 the dealer-level feedback (`requirements/iteration-3/CR-Dealer-Lev
 - **DMS-34**: money received when the sale is recorded goes on the sale's payment ledger, and the Sell pop-up shows the due balance.
 - **DMS-35**: a **Deal** page of sold vehicles, in the DMS layout, with the buyer from the CRM and the sell title editable by the Owner and Managers.
 - **DMS-36**: other dealerships' inventory offers 10, 50 or 100 rows per page and drops the Dealership column.
+- **DMS-37**: the condition a vehicle is sold in is recorded apart from the condition it was bought in, so a vehicle bought `AS_IS` can be sold `CERTIFIED`; the Owner or a Manager corrects it on the Deal page with the sell title.
 - **CRM-21**: a buyer who is not in the CRM is added from the Sell pop-up and created with the sale; a customer linked to an in-stock vehicle is shown as a test drive or hold, not as the buyer.
+- **CRM-22**: a test drive is its own record in `vehicle_test_drive`, so several customers drive the same in-stock vehicle one after another and none of them holds it; ownership stays the single customer-vehicle link the sale creates.
 
-Deferred or not built from that request: a stored per-dealership or per-province tax rate; editing a recorded sale's fee lines, price or buyer (only the sell title may be corrected); a test-drive record of its own, so one customer's link still blocks a second until it is removed; and invoice lines beyond the dealer's own fee names.
+Deferred or not built from that request: a stored per-dealership or per-province tax rate; editing a recorded sale's fee lines, price or buyer (only the sell title and sell condition may be corrected); editing or deleting a recorded test drive; and invoice lines beyond the dealer's own fee names.
+
+The test-drive lock was first decided display-only and reopened by the external review the same day; CRM-22 above is what was built.
 
 | Role | Name | Repo focus |
 |---|---|---|

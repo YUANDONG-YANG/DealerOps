@@ -130,6 +130,12 @@ const CUSTOMER_FIELDS: { key: keyof CustomerForm; label: string }[] = [
   { key: 'homeAddress', label: 'Home address' },
 ];
 
+/** Today's date in the viewer's local zone, as YYYY-MM-DD. */
+function todayIso() {
+  const now = new Date();
+  return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+}
+
 /** Customer records: search, edit, link vehicles, and review that customer's leads. */
 export default function CrmPage() {
   const [searchParams] = useSearchParams();
@@ -167,6 +173,8 @@ export default function CrmPage() {
   const [saving, setSaving] = useState(false);
 
   const [vehicles, setVehicles] = useState<any[]>([]);
+  // In-stock vehicles a test drive may choose; a purchase uses `vehicles`, the unclaimed ones.
+  const [testDriveVehicles, setTestDriveVehicles] = useState<any[]>([]);
   const [linkId, setLinkId] = useState<number | undefined>();
   const [vehicleQuery, setVehicleQuery] = useState('');
   const [linkError, setLinkError] = useState('');
@@ -231,14 +239,19 @@ export default function CrmPage() {
 
   async function loadLinkOptions(seq: number) {
     try {
-      const all = await collectAllPages<any>((p) => vehiclesApi.list({
-        page: p, size: LINK_OPTION_PAGE_SIZE, unlinkedOnly: true,
-      }));
+      // Owning a vehicle is exclusive, so a purchase may only choose one nobody holds; a test
+      // drive claims nothing, so it may choose any vehicle still in stock (CRM-22).
+      const [unlinked, inStock] = await Promise.all([
+        collectAllPages<any>((p) => vehiclesApi.list({ page: p, size: LINK_OPTION_PAGE_SIZE, unlinkedOnly: true })),
+        collectAllPages<any>((p) => vehiclesApi.list({ page: p, size: LINK_OPTION_PAGE_SIZE, status: 'IN_STOCK' })),
+      ]);
       if (seq !== editSeqRef.current) return;
-      setVehicles(all);
+      setVehicles(unlinked);
+      setTestDriveVehicles(inStock);
     } catch {
       if (seq !== editSeqRef.current) return;
       setVehicles([]);
+      setTestDriveVehicles([]);
     }
   }
 
@@ -381,12 +394,22 @@ export default function CrmPage() {
         const files = await uploadPending(created.data.id);
         if (linkId !== undefined) {
           try {
-            await customersApi.link(created.data.id, linkId);
+            // A purchase makes the customer the vehicle's owner; a test drive only records that
+            // they drove it, so the vehicle stays free for the next customer (CRM-22).
+            if (form.status === 'PURCHASED') {
+              await customersApi.link(created.data.id, linkId);
+            } else {
+              await vehiclesApi.recordTestDrive(linkId, {
+                customerId: created.data.id, drivenOn: todayIso(), note: null,
+              });
+            }
           } catch (e) {
             await reload();
             await openEdit(created.data.id);
             setEmailWarning(created.data.emailWarning || '');
-            setLinkError(`Customer was created, but vehicle linking failed: ${mapLink(e)}`);
+            setLinkError(form.status === 'PURCHASED'
+              ? `Customer was created, but vehicle linking failed: ${mapLink(e)}`
+              : `Customer was created, but the test drive was not recorded: ${describeError(e, 'record the test drive')}`);
             setFormError(files.failed);
             if (files.notice) setSaveNotice(files.notice);
             return;
@@ -497,7 +520,7 @@ export default function CrmPage() {
 
   const vehicleOptions = vehicles.filter(v => matchesVehicleQuery(v, vehicleQuery.trim()));
   // The create form offers only cars still in stock (CRM-19): the sale itself is recorded in DMS.
-  const inStockVehicles = vehicles.filter(v => v.status === 'IN_STOCK');
+  const purchasableVehicles = vehicles.filter(v => v.status === 'IN_STOCK');
 
   const columns = [
     { key: 'name', label: 'Name' },
@@ -621,12 +644,13 @@ export default function CrmPage() {
                 setValidationErrors(prev => { const n = { ...prev }; delete n.vehicle; return n; });
               }}>
               <option value="">{form.status === 'PURCHASED' ? 'Choose a car' : 'Choose later'}</option>
-              {inStockVehicles.map(v => <option key={v.id} value={v.id}>{vehicleOptionLabel(v)}</option>)}
+              {(form.status === 'PURCHASED' ? purchasableVehicles : testDriveVehicles)
+                .map(v => <option key={v.id} value={v.id}>{vehicleOptionLabel(v)}</option>)}
             </select>
             <span className="muted">
               {form.status === 'PURCHASED'
-                ? 'In-stock cars from your inventory. Record the sale price and HST with Sell in DMS.'
-                : 'In-stock cars from your inventory.'}
+                ? 'In-stock cars nobody else holds. Record the sale price and HST with Sell in DMS.'
+                : 'Any in-stock car. A test drive is recorded against the car and does not reserve it, so others can drive it too.'}
             </span>
             {validationErrors.vehicle && <div className="form-error">{validationErrors.vehicle}</div>}
           </div>}

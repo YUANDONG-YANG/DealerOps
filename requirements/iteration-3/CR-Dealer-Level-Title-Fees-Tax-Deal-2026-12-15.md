@@ -42,8 +42,8 @@ Two points were open; Robin was delegated the decision and answered on 2026-12-1
 
 ## 3. Decisions
 
-1. **Display only; the link rule does not change.** The DMS **Sold to** column, the View pop-up and the vehicle drawer show a buyer only once the sale is recorded; a customer linked to an in-stock vehicle is labelled as a test drive or hold. The Sell pop-up no longer replaces the buyer select with fixed text when a customer is linked: the linked customer is what the dialog starts on, and the dealer may pick another. One vehicle still carries one link, so selling to a different customer still answers `409 VEHICLE_ALREADY_LINKED` until the first link is removed. A test-drive record of its own is deferred.
-2. **The sell title may be corrected, and every change is audited.** The Owner or a Manager changes it on the Deal page through `PATCH /api/v1/vehicles/{id}/sold-title`; the purchase title is never changed that way, and no other sale field may be corrected after the fact.
+1. **~~Display only; the link rule does not change.~~ Superseded the same day — see decision 10.** The first answer was to fix only the display: show a buyer once the sale is recorded, label a customer linked to an in-stock vehicle as a test drive or hold, and stop replacing the Sell pop-up's buyer select with fixed text. The single owner link, and the `409 VEHICLE_ALREADY_LINKED` it causes, were to stay. The display half of this was built and is kept; the rest was replaced.
+2. **The sell title may be corrected, and every change is audited.** The Owner or a Manager changes it on the Deal page through `PATCH /api/v1/vehicles/{id}/sold-title`; the purchase title is never changed that way. Decision 11 later added the sell condition to the same endpoint, and no other sale field may be corrected after the fact.
 
 Taken as asked, with no question needed:
 
@@ -55,6 +55,18 @@ Taken as asked, with no question needed:
 8. A **new customer** created from the Sell pop-up takes the four fields the CRM requires and is created in the same transaction as the sale.
 9. The **Deal** page is read-only apart from the sell title. It is a view of sold vehicles, not a second record of them.
 
+## 3a. Decisions after the external review (same day)
+
+An external code review of commit `8d6563b` was run after the first implementation. It raised seven findings; three were accepted as changes of substance and put back to Robin, who decided:
+
+10. **Test drives become their own record, replacing decision 1.** The review's point was that the dealer reported two faults — the wrong display *and* the permanent lock — and decision 1 only fixed the first. `vehicle_test_drive` now holds one row per drive, with no unique key, so several customers drive the same in-stock vehicle one after another. Ownership stays the single customer-vehicle link, which the sale creates, so the CRM's **Car purchased** choice still links and **Car test-driven** records a drive instead. The DMS vehicle drawer lists the drives and records another. (CRM-22)
+11. **A sell condition is recorded too.** The dealer's own words were "purchased as AS-IS and sold as certified", which is the Condition vocabulary, while the drop-down they specified holds the four Title values. Rather than choose between the readings, both are kept: the sale records a title and a condition of its own, and the Deal page offers both. (DMS-37)
+12. **The Playwright suite is updated in the same change.** The development-phase bar on writing tests, in `AGENTS.md` and `CLAUDE.md`, was explicitly lifted for this work.
+
+The review's other four findings were fixed without a decision being needed: the tax rate is now sent by moving the typed percentage's decimal point instead of dividing by 100, which kept `14.3` from arriving as `0.14300000000000002`; the browser computes HST, the total and the balance in whole cents, so it no longer differs from the server by a cent (10,240.90 at 5% is 512.05 on both sides); a return to inventory archives the whole sale, fee lines included, before clearing it; and `/deals` was added to the sign-in redirect allowlist.
+
 ## 4. Scope
 
-Sections touched: `DealerOps.Core` vehicle, payment and customer services; the React DMS page, the new Deal page, the View pop-up, the invoice and the bill of sale; the idempotent startup schema updates. No change to the gateway, the AI service, or the buyer site.
+Sections touched: `DealerOps.Core` vehicle, payment, test-drive and customer services; the React DMS page, the new Deal page, the new test-drive panel, the CRM page, the View pop-up, the invoice, the bill of sale and the sale-return history; the idempotent startup schema updates; the Playwright suite. No change to the gateway, the AI service, or the buyer site.
+
+Not verified in the environment this was written in: the .NET SDK could not be installed there, so the backend was reviewed line by line but never compiled, and the Playwright suite was type-checked but never run. `dotnet build` and a suite run are the outstanding gates.

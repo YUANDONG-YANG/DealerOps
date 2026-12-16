@@ -40,6 +40,7 @@ public class AppDbContext : DbContext
     public DbSet<VehiclePaymentEntity> VehiclePayments => Set<VehiclePaymentEntity>();
     public DbSet<VehicleSaleReturnEntity> VehicleSaleReturns => Set<VehicleSaleReturnEntity>();
     public DbSet<VehicleSaleFeeEntity> VehicleSaleFees => Set<VehicleSaleFeeEntity>();
+    public DbSet<VehicleTestDriveEntity> VehicleTestDrives => Set<VehicleTestDriveEntity>();
     public DbSet<NotificationEntity> Notifications => Set<NotificationEntity>();
     public DbSet<RuleOverrideEntity> RuleOverrides => Set<RuleOverrideEntity>();
     public DbSet<CustomRuleEntity> CustomRules => Set<CustomRuleEntity>();
@@ -60,6 +61,7 @@ public class AppDbContext : DbContext
         ConfigureWorkOrder(mb);
         ConfigurePayment(mb);
         ConfigureSaleFee(mb);
+        ConfigureTestDrive(mb);
         ConfigurePhoto(mb);
         ConfigureDealer(mb);
         ConfigureAudit(mb);
@@ -77,6 +79,7 @@ public class AppDbContext : DbContext
             e.Property(v => v.ConditionCode).HasConversion(new EnumSnakeCaseConverter<ConditionCode>()).HasMaxLength(24);
             e.Property(v => v.TitleStatus).HasConversion(new EnumSnakeCaseConverter<VehicleTitleStatus>()).HasMaxLength(16);
             e.Property(v => v.SoldTitleStatus).HasConversion(new EnumSnakeCaseConverter<VehicleTitleStatus>()).HasMaxLength(16);
+            e.Property(v => v.SoldConditionCode).HasConversion(new EnumSnakeCaseConverter<ConditionCode>()).HasMaxLength(24);
             e.Property(v => v.BodyType).HasConversion(new EnumSnakeCaseConverter<VehicleBodyType>()).HasMaxLength(16);
             e.Property(v => v.FuelType).HasConversion(new EnumSnakeCaseConverter<FuelType>()).HasMaxLength(16);
             e.Property(v => v.Status).HasConversion(new EnumSnakeCaseConverter<VehicleStatus>()).HasMaxLength(16);
@@ -86,6 +89,8 @@ public class AppDbContext : DbContext
         {
             e.Property(r => r.DealerId).IsRequired();
             e.Property(r => r.Reason).HasConversion(new EnumSnakeCaseConverter<SaleReturnReason>()).HasMaxLength(24);
+            e.Property(r => r.SoldTitleStatus).HasConversion(new EnumSnakeCaseConverter<VehicleTitleStatus>()).HasMaxLength(16);
+            e.Property(r => r.SoldConditionCode).HasConversion(new EnumSnakeCaseConverter<ConditionCode>()).HasMaxLength(24);
             e.HasIndex(r => new { r.DealerId, r.VehicleId }).HasDatabaseName("idx_vehicle_sale_return_vehicle");
             e.HasOne<DealerEntity>().WithMany().HasForeignKey(r => r.DealerId)
                 .HasConstraintName("fk_vehicle_sale_return_dealer").OnDelete(DeleteBehavior.Restrict);
@@ -172,6 +177,22 @@ public class AppDbContext : DbContext
                 .HasConstraintName("fk_vehicle_sale_fee_dealer").OnDelete(DeleteBehavior.Restrict);
             e.HasOne<VehicleEntity>().WithMany().HasForeignKey(f => f.VehicleId)
                 .HasConstraintName("fk_vehicle_sale_fee_vehicle").OnDelete(DeleteBehavior.Cascade);
+        });
+    }
+
+    private static void ConfigureTestDrive(ModelBuilder mb)
+    {
+        mb.Entity<VehicleTestDriveEntity>(e =>
+        {
+            e.Property(t => t.DealerId).IsRequired();
+            e.HasIndex(t => new { t.DealerId, t.VehicleId }).HasDatabaseName("idx_vehicle_test_drive_vehicle");
+            e.HasIndex(t => new { t.DealerId, t.CustomerId }).HasDatabaseName("idx_vehicle_test_drive_customer");
+            e.HasOne<DealerEntity>().WithMany().HasForeignKey(t => t.DealerId)
+                .HasConstraintName("fk_vehicle_test_drive_dealer").OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<VehicleEntity>().WithMany().HasForeignKey(t => t.VehicleId)
+                .HasConstraintName("fk_vehicle_test_drive_vehicle").OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<CustomerEntity>().WithMany().HasForeignKey(t => t.CustomerId)
+                .HasConstraintName("fk_vehicle_test_drive_customer").OnDelete(DeleteBehavior.Restrict);
         });
     }
 
@@ -275,6 +296,7 @@ public class AppDbContext : DbContext
         mb.Entity<VehicleSaleReturnEntity>().HasQueryFilter(e => _tenantDealerId != null && e.DealerId == _tenantDealerId);
         mb.Entity<VehiclePaymentEntity>().HasQueryFilter(e => _tenantDealerId != null && e.DealerId == _tenantDealerId && e.DeletedAt == null);
         mb.Entity<VehicleSaleFeeEntity>().HasQueryFilter(e => _tenantDealerId != null && e.DealerId == _tenantDealerId);
+        mb.Entity<VehicleTestDriveEntity>().HasQueryFilter(e => _tenantDealerId != null && e.DealerId == _tenantDealerId);
     }
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
