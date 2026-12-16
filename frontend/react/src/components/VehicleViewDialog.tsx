@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Car } from 'lucide-react';
-import { sharedVehiclesApi, vehiclesApi, type SharedVehicle } from '../api/vehicles';
+import { sharedVehiclesApi, taxLineLabel, vehiclesApi, type SaleTaxLine, type SharedVehicle } from '../api/vehicles';
 import { photosApi, sharedPhotosApi } from '../api/photos';
 import { describeError } from '../api/errors';
 import { cad, enumLabel, km } from '../format';
@@ -17,7 +17,7 @@ interface OwnVehicle {
   bodyType: string; repairCost: number | null;
   carfaxUrl: string | null; mileageKm: number | null; exteriorColor: string | null; fuelType: string | null;
   stockNumber: string | null; listPrice: number | null; soldOn: string | null; soldPrice: number | null;
-  soldHst: number | null; soldHstRate: number | null; soldTotal: number | null;
+  soldTaxLines: SaleTaxLine[]; soldTotal: number | null;
   soldFeeTotal: number | null; soldFees: { name: string; amount: number }[]; soldDiscount: number | null;
   soldTitleStatus: string | null;
   soldBy: string | null; soldToName: string | null; status: string;
@@ -60,6 +60,11 @@ function commonFields(v: OwnVehicle | SharedVehicle): [string, ReactNode][] {
   ];
 }
 
+// GST and the provincial tax are rows of their own (DMS-32).
+function taxRows(lines: SaleTaxLine[] | undefined): [string, ReactNode][] {
+  return lines?.length ? lines.map(line => [taxLineLabel(line), cad(line.amount)]) : [['HST', notSet]];
+}
+
 function ownFields(v: OwnVehicle): [string, ReactNode][] {
   return [
     ...commonFields(v),
@@ -75,9 +80,7 @@ function ownFields(v: OwnVehicle): [string, ReactNode][] {
       ? v.soldFees.map(line => `${line.name} ${cad(line.amount)}`).join(' · ')
       : v.soldPrice != null ? cad(0) : notSet],
     ['Discount', v.soldPrice != null ? cad(v.soldDiscount ?? 0) : notSet],
-    ['HST', v.soldHst != null
-      ? `${cad(v.soldHst)}${v.soldHstRate != null ? ` (${+(v.soldHstRate * 100).toFixed(3)}%)` : ''}`
-      : notSet],
+    ...taxRows(v.soldTaxLines),
     ['Total paid by customer', v.soldTotal != null ? cad(v.soldTotal) : notSet],
     ['Sold by', text(v.soldBy)],
     // A customer linked to an in-stock vehicle is a test drive or a hold, not a buyer (CRM-07).

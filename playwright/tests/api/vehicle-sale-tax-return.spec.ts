@@ -91,7 +91,8 @@ test.describe('DMS-25 return to inventory', () => {
     expect(history).toHaveLength(1);
     expect(history[0]).toMatchObject({
       reason: 'FINANCING_NOT_APPROVED', note: 'Bank declined the loan', soldOn: v.soldOn, soldPrice: 20000,
-      soldHst: 2600, soldBy: env.staff.username, buyerCustomerId: customer.id, soldToName: customer.name,
+      soldHst: 2600, soldTaxLines: [{ name: 'HST', rate: 0.13, amount: 2600 }],
+      soldBy: env.staff.username, buyerCustomerId: customer.id, soldToName: customer.name,
       returnedBy: env.manager.username,
     });
 

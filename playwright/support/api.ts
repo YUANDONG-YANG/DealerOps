@@ -30,6 +30,8 @@ export type Vehicle = {
   carfaxUrl: string | null; soldOn: string | null; soldPrice: number | null; status: string;
   // DMS-31 to DMS-37: what the sale charged and the state it was sold in.
   soldHst: number | null; soldHstRate: number | null; soldFeeTotal: number | null;
+  // DMS-32: the taxes that add up to soldHst, GST and the provincial tax apart.
+  soldTaxLines: { name: string; rate: number | null; amount: number }[];
   soldFees: { name: string; amount: number }[]; soldDiscount: number | null; soldTotal: number | null;
   soldTitleStatus: string | null; soldConditionCode: string | null;
   linkedCustomer: { id: number; name: string } | null; version: number;

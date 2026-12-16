@@ -21,7 +21,7 @@ import SaleReturnHistory from '../components/SaleReturnHistory';
 import TestDrivePanel from '../components/TestDrivePanel';
 import {
   fromCents, hstCentsOn, SALE_RETURN_REASONS, toCents, VEHICLE_TITLES, vehiclesApi,
-  type SaleFeeLine, type SaleReturnReason, type SalesTaxRate,
+  taxLineLabel, type SaleFeeLine, type SaleReturnReason, type SaleTaxLine, type SalesTaxRate,
 } from '../api/vehicles';
 import { customersApi } from '../api/customers';
 import { PAYMENT_METHODS } from '../api/payments';
@@ -53,6 +53,11 @@ function profit(v: { soldPrice?: unknown; soldFeeTotal?: unknown; soldDiscount?:
 // Today's date in the viewer's local zone, as YYYY-MM-DD.
 function todayIso() {
   return dateTimeLocal(new Date().toISOString()).slice(0, 10);
+}
+
+// Each part of a sale's tax rate in whole cents, rounded on its own as the server does (DMS-32).
+function taxCentsOn(netCents: number, rate: SalesTaxRate) {
+  return rate.parts.map(part => ({ name: part.name, rate: part.rate, cents: hstCentsOn(netCents, part.rate) }));
 }
 
 const VIN_PATTERN = /^[A-HJ-NPR-Z0-9]{17}$/;
@@ -618,8 +623,8 @@ export default function DmsPage() {
       setSellError('Discount cannot be more than the sold price plus the fees'); return;
     }
 
-    if (!sellForm.hstRate) { setSellError('Choose the tax rate'); return; }
-    const rate = Number(sellForm.hstRate);
+    const taxRate = salesTax?.rates.find(r => String(r.rate) === sellForm.hstRate);
+    if (!taxRate) { setSellError('Choose the tax rate'); return; }
 
     if (!DATE_PATTERN.test(soldOn) || Number.isNaN(Date.parse(soldOn))) { setSellError('Use the format YYYY-MM-DD'); return; }
     if (soldOn > todayIso()) { setSellError('Date cannot be in the future'); return; }
@@ -646,7 +651,7 @@ export default function DmsPage() {
       setSellError('Amount received must be 0 or more with at most 2 decimals'); return;
     }
     const netCents = priceCents + feeCents - discountCents;
-    const totalCents = netCents + hstCentsOn(netCents, rate);
+    const totalCents = taxCentsOn(netCents, taxRate).reduce((sum, part) => sum + part.cents, netCents);
     if ((receivedText ? toCents(Number(receivedText)) : 0) > totalCents) {
       setSellError('Amount received cannot be more than the total'); return;
     }
@@ -660,7 +665,7 @@ export default function DmsPage() {
         soldPrice: price,
         fees,
         discount: discountText,
-        hstRate: rate,
+        hstRate: taxRate.rate,
         titleStatus: sellForm.titleStatus,
         conditionCode: sellForm.conditionCode || null,
         version: edit.version,
@@ -775,12 +780,12 @@ export default function DmsPage() {
   const discountCents = previewCents(sellForm.discount);
   const netCents = priceCents != null && priceCents > 0 && feeCents != null && discountCents != null
     && discountCents <= priceCents + feeCents ? priceCents + feeCents - discountCents : null;
-  const previewRate = sellForm.hstRate ? Number(sellForm.hstRate) : null;
-  const hstCents = netCents != null && previewRate != null ? hstCentsOn(netCents, previewRate) : null;
-  const totalCents = hstCents != null && netCents != null ? netCents + hstCents : null;
+  const previewRate = salesTax?.rates.find(r => String(r.rate) === sellForm.hstRate);
+  const taxParts = netCents != null && previewRate ? taxCentsOn(netCents, previewRate) : null;
+  const totalCents = taxParts != null && netCents != null
+    ? taxParts.reduce((sum, part) => sum + part.cents, netCents) : null;
   const receivedCents = previewCents(sellForm.amountReceived);
   const dueCents = totalCents != null && receivedCents != null ? totalCents - receivedCents : null;
-  const previewHst = hstCents == null ? null : fromCents(hstCents);
   const previewTotal = totalCents == null ? null : fromCents(totalCents);
   const previewReceived = receivedCents == null ? null : fromCents(receivedCents);
   const previewDue = dueCents == null ? null : fromCents(dueCents);
@@ -1135,10 +1140,18 @@ export default function DmsPage() {
                   : <span className="muted">None</span>}
               </div>
               <div className="form-item"><label className="form-label">Discount</label><span>{cad(edit.soldDiscount ?? 0)}</span></div>
-              <div className="form-item">
-                <label className="form-label">HST{edit.soldHstRate != null ? ` (${+(edit.soldHstRate * 100).toFixed(3)}%)` : ''}</label>
-                {edit.soldHst != null ? <span>{cad(edit.soldHst)}</span> : <span className="muted">Not recorded (sold before HST was tracked)</span>}
-              </div>
+              {edit.soldTaxLines?.length
+                ? edit.soldTaxLines.map((line: SaleTaxLine) => (
+                  <div key={line.name} className="form-item">
+                    <label className="form-label">{taxLineLabel(line)}</label><span>{cad(line.amount)}</span>
+                  </div>
+                ))
+                : (
+                  <div className="form-item">
+                    <label className="form-label">HST</label>
+                    <span className="muted">Not recorded (sold before HST was tracked)</span>
+                  </div>
+                )}
               <div className="form-item"><label className="form-label">Total paid by customer</label><span>{cad(edit.soldTotal)}</span></div>
               <div className="form-item">
                 <label className="form-label">Profit (sale before HST − purchase cost − repair cost)</label>
@@ -1278,10 +1291,19 @@ export default function DmsPage() {
             ))}
           </select>
         </div>
-        <div className="form-item">
-          <label className="form-label">HST</label>
-          {previewHst != null ? <span aria-label="HST amount">{cad(previewHst)}</span> : <span className="muted">Enter the sold price and rate</span>}
-        </div>
+        {taxParts != null
+          ? taxParts.map(part => (
+            <div key={part.name} className="form-item">
+              <label className="form-label">{taxLineLabel(part)}</label>
+              <span aria-label={`${part.name} amount`}>{cad(fromCents(part.cents))}</span>
+            </div>
+          ))
+          : (
+            <div className="form-item">
+              <label className="form-label">Tax</label>
+              <span className="muted">Enter the sold price and rate</span>
+            </div>
+          )}
         <div className="form-item">
           <label className="form-label">Total cost for customer</label>
           {previewTotal != null

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import PageState from '../components/PageState';
-import { vehiclesApi } from '../api/vehicles';
+import { vehiclesApi, type SaleTaxLine } from '../api/vehicles';
 import { customersApi } from '../api/customers';
 import { paymentsApi, type PaymentLedger } from '../api/payments';
 import { describeError } from '../api/errors';
@@ -55,9 +55,10 @@ export default function InvoicePage() {
   const feeTotal = Number(vehicle?.soldFeeTotal ?? 0);
   const discount = Number(vehicle?.soldDiscount ?? 0);
   const subtotal = Number(vehicle?.soldPrice ?? 0) + feeTotal;
-  const hst = vehicle?.soldHst != null ? cad(vehicle.soldHst) : 'Not recorded';
-  // The rate the sale actually charged, for the tax summary (DMS-24).
-  const hstRateLabel = vehicle?.soldHstRate != null ? `HST ${+(vehicle.soldHstRate * 100).toFixed(3)}%` : 'HST';
+  // Each tax the sale charged is its own line: HST, or GST and the provincial tax apart (DMS-32).
+  const taxLines: SaleTaxLine[] = vehicle?.soldTaxLines ?? [];
+  const taxCode = taxLines.length ? taxLines.map(line => line.name).join(' + ') : 'HST';
+  const rateLabel = (line: SaleTaxLine) => line.rate != null ? `${line.name} ${+(line.rate * 100).toFixed(3)}%` : line.name;
 
   return (
     <div className="page" style={{ maxWidth: 880, margin: '0 auto' }}>
@@ -121,13 +122,13 @@ export default function InvoicePage() {
                     {vehicle.mileageKm != null && <div>Odometer {km(vehicle.mileageKm)}</div>}
                     {vehicle.stockNumber && <div>Stock No. {vehicle.stockNumber}</div>}
                   </td>
-                  <td className="num">HST</td><td className="num">1</td>
+                  <td className="num">{taxCode}</td><td className="num">1</td>
                   <td className="num">{cad(vehicle.soldPrice)}</td><td className="num">{cad(vehicle.soldPrice)}</td>
                 </tr>
                 {fees.map((line, i) => (
                   <tr key={`fee-${i}`}>
                     <td /><td><strong>{line.name}</strong></td><td />
-                    <td className="num">HST</td><td className="num">1</td>
+                    <td className="num">{taxCode}</td><td className="num">1</td>
                     <td className="num">{cad(line.amount)}</td><td className="num">{cad(line.amount)}</td>
                   </tr>
                 ))}
@@ -137,7 +138,9 @@ export default function InvoicePage() {
             <table className="invoice-totals" aria-label="Invoice totals"><tbody>
               <tr><th>SUBTOTAL</th><td>{cad(subtotal)}</td></tr>
               <tr><th>DISCOUNT</th><td>{cad(discount)}</td></tr>
-              <tr><th>HST</th><td>{hst}</td></tr>
+              {taxLines.length
+                ? taxLines.map(line => <tr key={line.name}><th>{line.name.toUpperCase()}</th><td>{cad(line.amount)}</td></tr>)
+                : <tr><th>HST</th><td>Not recorded</td></tr>}
               <tr><th>TOTAL</th><td>{cad(vehicle.soldTotal)}</td></tr>
               {ledger && (
                 <>
@@ -150,7 +153,13 @@ export default function InvoicePage() {
             <div className="invoice-label invoice-tax-title">TAX SUMMARY</div>
             <table className="invoice-tax" aria-label="Tax summary">
               <thead><tr><th>RATE</th><th>TAX</th><th>NET</th></tr></thead>
-              <tbody><tr><td>{hstRateLabel}</td><td>{hst}</td><td>{cad(subtotal - discount)}</td></tr></tbody>
+              <tbody>
+                {taxLines.length
+                  ? taxLines.map(line => (
+                    <tr key={line.name}><td>{rateLabel(line)}</td><td>{cad(line.amount)}</td><td>{cad(subtotal - discount)}</td></tr>
+                  ))
+                  : <tr><td>HST</td><td>Not recorded</td><td>{cad(subtotal - discount)}</td></tr>}
+              </tbody>
             </table>
           </article>
         )}

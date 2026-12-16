@@ -8,7 +8,7 @@ import StatusTag from '../components/StatusTag';
 import VehicleThumb from '../components/VehicleThumb';
 import VehicleViewDialog from '../components/VehicleViewDialog';
 import SearchSuggest, { SUGGEST_LIMIT } from '../components/SearchSuggest';
-import { VEHICLE_TITLES, vehiclesApi, type SaleFeeLine, type VehicleTitleStatus } from '../api/vehicles';
+import { taxLineLabel, taxLinesText, VEHICLE_TITLES, vehiclesApi, type SaleFeeLine, type VehicleTitleStatus } from '../api/vehicles';
 
 // The conditions a vehicle may be sold in (DMS-37). Unfit is not offered, as on the DMS form.
 const SELL_CONDITIONS = ['CERTIFIED', 'AS_IS', 'IRREPARABLE'] as const;
@@ -186,8 +186,9 @@ export default function DealsPage() {
     },
     { key: 'soldDiscount', label: 'Discount', render: (row: any) => row.soldDiscount != null ? cad(row.soldDiscount) : <span className="muted">None</span> },
     {
-      key: 'soldHst', label: 'HST', render: (row: any) => row.soldHst != null
-        ? <span>{cad(row.soldHst)}{row.soldHstRate != null ? ` (${+(row.soldHstRate * 100).toFixed(3)}%)` : ''}</span>
+      // The total tax, with GST and the provincial tax apart on hover (DMS-32).
+      key: 'soldHst', label: 'Tax', render: (row: any) => row.soldTaxLines?.length
+        ? <span title={taxLinesText(row.soldTaxLines)}>{cad(row.soldHst)} ({row.soldTaxLines.map(taxLineLabel).join(' + ')})</span>
         : <span className="muted">Not recorded</span>,
     },
     // No sort: soldTotal is computed from the stored amounts, so the server cannot order by it.

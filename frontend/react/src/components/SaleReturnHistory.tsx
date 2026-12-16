@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { vehiclesApi, type SaleReturn } from '../api/vehicles';
+import { taxLinesText, vehiclesApi, type SaleReturn } from '../api/vehicles';
 import { describeError } from '../api/errors';
 import { cad, dateTimeLocal, enumLabel } from '../format';
 
@@ -38,7 +38,7 @@ export default function SaleReturnHistory({ vehicleId, refreshKey }: Props) {
           <div className="muted">
             Returned {dateTimeLocal(r.returnedAt)} by {r.returnedBy} · Sold {r.soldOn} to {r.soldToName || 'unknown buyer'} for{' '}
             {cad(r.soldPrice)}
-            {r.soldHst != null ? ` + HST ${cad(r.soldHst)}${r.soldHstRate != null ? ` (${+(r.soldHstRate * 100).toFixed(3)}%)` : ''}` : ''}
+            {r.soldTaxLines.length ? ` + ${taxLinesText(r.soldTaxLines)}` : ''}
             {r.soldTitleStatus ? ` · sold with title ${enumLabel(r.soldTitleStatus)}` : ''}
           </div>
           {/* What the buyer was charged is kept with the undone sale, so the dealer can still see

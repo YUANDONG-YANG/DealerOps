@@ -67,6 +67,8 @@ async function fillRequired(drawer: Locator, vin: string) {
   await control(drawer, 'Added on').fill('2026-10-02');
   await control(drawer, 'Source').selectOption('AUCTION');
   await control(drawer, 'Condition').selectOption('CERTIFIED');
+  // The title is required on every vehicle added since DMS-31.
+  await control(drawer, 'Title').selectOption('CLEAN');
 }
 
 async function openAddDrawer(page: Page) {
@@ -154,7 +156,7 @@ test('PAY-01 to PAY-04 / SALE-01: record and remove payments on a sold vehicle, 
   const drawer = page.getByRole('dialog', { name: 'Edit vehicle' });
   const panel = drawer.getByRole('region', { name: 'Payments' });
   // DMS-24: the balance is the HST-inclusive total, $21,000 + 13% HST.
-  await expect(panel.getByText('Sold for $21,000.00 + HST $2,730.00 = $23,730.00')).toBeVisible(LOAD);
+  await expect(panel.getByText('Sold for $21,000.00 + tax $2,730.00 = $23,730.00')).toBeVisible(LOAD);
   await expect(panel.getByText('Balance due $23,730.00')).toBeVisible(LOAD);
 
   // Overpayment is refused with the server message; nothing is recorded.

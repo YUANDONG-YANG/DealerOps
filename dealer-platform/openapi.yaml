@@ -1753,8 +1753,8 @@ paths:
         `titleStatus` is required (DMS-31): the title the vehicle is sold with, stored as `soldTitleStatus`
         apart from the purchase title, because a vehicle bought `AS_IS` can be sold `CLEAN`.
         DMS-24 and DMS-32: the server stores `soldHstRate` (the rate this sale charges, `hstRate` or the
-        configured default) and `soldHst` = (`soldPrice` + the fees − `discount`) × that rate, rounded to the
-        cent half away from zero. DMS-33: `fees` are the dealer's own named lines, at most 20, stored as
+        configured default), `soldTaxLines` (each part of that rate × (`soldPrice` + the fees − `discount`),
+        rounded to the cent half away from zero on its own) and `soldHst`, their sum. DMS-33: `fees` are the dealer's own named lines, at most 20, stored as
         `vehicle_sale_fee` rows with their total in `soldFeeTotal`. A discount above `soldPrice` plus the fees →
         **400** `VALIDATION` on `discount`; an `hstRate` that is not one of `GET /vehicles/sales-tax`
         `rates` → **400** `VALIDATION` on `hstRate`. DMS-34: `amountReceived` is recorded on the sale's payment ledger in the same transaction,
@@ -4998,6 +4998,10 @@ components:
           type: number
           nullable: true
           description: The rate charged on the sale as a fraction (DMS-32); null for a sale recorded before the rate was user-defined
+        soldTaxLines:
+          type: array
+          description: The taxes that add up to soldHst, GST and the provincial tax apart (DMS-32); a sale recorded before the lines were stored reads back as one HST line, and an unsold vehicle has none
+          items: { $ref: "#/components/schemas/SaleTaxLine" }
         soldFeeTotal:
           type: number
           nullable: true
@@ -5282,10 +5286,28 @@ components:
           description: The rates a sale may be taxed at (DMS-32), from Core configuration `Sales:TaxRates`; the Sell pop-up offers them as a list
           items:
             type: object
-            required: [label, rate]
+            required: [label, rate, parts]
             properties:
-              label: { type: string, example: ON — HST }
-              rate: { type: number, example: 0.13, description: "As a fraction: 0.13 is 13%" }
+              label: { type: string, example: BC, MB — GST + PST }
+              rate: { type: number, example: 0.12, description: "The parts added up, as a fraction: 0.12 is 12%" }
+              parts:
+                type: array
+                description: The taxes the rate is made of; HST or GST alone is one part, GST and a provincial tax are two, each charged and shown on its own
+                items:
+                  type: object
+                  required: [name, rate]
+                  properties:
+                    name: { type: string, example: PST }
+                    rate: { type: number, example: 0.07 }
+
+    SaleTaxLine:
+      type: object
+      description: One tax a sale charged (DMS-32), rounded to the cent on its own; a sale's lines add up to soldHst
+      required: [name, amount]
+      properties:
+        name: { type: string, example: GST }
+        rate: { type: number, nullable: true, example: 0.05, description: "Null only on a sale recorded before the rate was stored" }
+        amount: { type: number, example: 1000.00 }
 
     TestDrive:
       type: object
@@ -5352,6 +5374,10 @@ components:
         soldPrice: { type: number }
         soldHst: { type: number, nullable: true }
         soldHstRate: { type: number, nullable: true, description: "The rate the undone sale charged (DMS-32)" }
+        soldTaxLines:
+          type: array
+          description: The undone sale's taxes, GST and the provincial tax apart (DMS-32)
+          items: { $ref: "#/components/schemas/SaleTaxLine" }
         soldFeeTotal: { type: number, nullable: true, description: "The undone sale's fee lines added up (DMS-33)" }
         soldFees:
           type: array

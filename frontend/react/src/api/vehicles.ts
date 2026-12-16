@@ -1,3 +1,4 @@
+import { cad } from '../format';
 import { http } from './http';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -42,7 +43,7 @@ export const SALE_RETURN_REASONS: SaleReturnReason[] = ['CUSTOMER_RETURN', 'FINA
  */
 export interface SaleReturn {
   id: number; reason: SaleReturnReason; note: string | null; soldOn: string; soldPrice: number;
-  soldHst: number | null; soldHstRate: number | null; soldFeeTotal: number | null;
+  soldHst: number | null; soldHstRate: number | null; soldTaxLines: SaleTaxLine[]; soldFeeTotal: number | null;
   soldFees: SaleFeeLine[]; soldDiscount: number | null; soldTotal: number | null;
   soldTitleStatus: VehicleTitleStatus | null;
   soldBy: string | null; buyerCustomerId: number | null; soldToName: string | null;
@@ -62,8 +63,24 @@ export interface TestDrive {
 export type VehicleTitleStatus = 'CLEAN' | 'SALVAGE' | 'REBUILT' | 'AS_IS';
 export const VEHICLE_TITLES: VehicleTitleStatus[] = ['CLEAN', 'SALVAGE', 'REBUILT', 'AS_IS'];
 
-/** One sales-tax rate the Sell pop-up offers, as a fraction: 0.13 is 13% (DMS-32). */
-export interface SalesTaxRate { label: string; rate: number }
+/** One tax a rate is made of, such as GST 5% or PST 7%; HST is a single part (DMS-32). */
+export interface SalesTaxPart { name: string; rate: number }
+
+/** One sales-tax rate the Sell pop-up offers: its parts and their sum, as a fraction (0.13 is 13%). */
+export interface SalesTaxRate { label: string; rate: number; parts: SalesTaxPart[] }
+
+/** One tax a sale charged; the rate is null only on a sale recorded before the rate was stored. */
+export interface SaleTaxLine { name: string; rate: number | null; amount: number }
+
+/** A tax line's name with its rate, e.g. "GST (5%)". */
+export function taxLineLabel(line: { name: string; rate: number | null }): string {
+  return line.rate != null ? `${line.name} (${+(line.rate * 100).toFixed(3)}%)` : line.name;
+}
+
+/** A sale's tax lines on one line of text, e.g. "GST (5%) $1,000.00 + PST (7%) $1,400.00". */
+export function taxLinesText(lines: SaleTaxLine[]): string {
+  return lines.map(line => `${taxLineLabel(line)} ${cad(line.amount)}`).join(' + ');
+}
 
 /** One fee the dealer charges on a sale: their own name for it and the amount (DMS-30). */
 export interface SaleFeeLine { name: string; amount: number }
@@ -86,28 +103,23 @@ export function fromCents(cents: number): number {
   return cents / 100;
 }
 
-/** Sales tax on an amount already in whole cents, to the cent, half away from zero. */
+/**
+ * Sales tax on an amount already in whole cents, to the cent, half away from zero, exactly as the
+ * server computes it (DMS-24). Both sides must agree to the cent: the browser previews the tax,
+ * the total and the balance due from this, and refuses a payment above the total before sending it.
+ *
+ * Binary floating point cannot do that directly. 10240.90 x 0.05 lands just below 512.045, so
+ * rounding the product gives 512.04 where the server's decimal arithmetic gives 512.05. The
+ * amount is therefore taken in whole cents and the rate in whole hundred-thousandths, and the
+ * product of those two integers is divided exactly. Ten million dollars at 50% is 5e13, well
+ * inside the safe integer range.
+ */
 export function hstCentsOn(cents: number, rate: number): number {
   const product = cents * Math.round(rate * RATE_SCALE);
   const size = Math.abs(product);
   const whole = Math.floor(size / RATE_SCALE);
   const remainder = size - whole * RATE_SCALE;
   return Math.sign(product) * (remainder * 2 >= RATE_SCALE ? whole + 1 : whole);
-}
-
-/**
- * Sales tax on a pre-tax amount, to the cent, half away from zero, exactly as the server computes
- * it (DMS-24). Both sides must agree to the cent: the browser previews the HST, the total and the
- * balance due from this, and refuses a payment above the total before sending it.
- *
- * Binary floating point cannot do that directly. 10240.90 x 0.05 lands just below 512.045, so
- * rounding the product gives 512.04 where the server's decimal arithmetic gives 512.05. The
- * amount is therefore taken to whole cents and the rate to whole hundred-thousandths, and the
- * product of those two integers is divided exactly. Ten million dollars at the 50% ceiling is
- * 5e13, well inside the safe integer range.
- */
-export function hstOn(price: number, rate: number): number {
-  return fromCents(hstCentsOn(toCents(price), rate));
 }
 
 /** An optional money input: empty is none, anything else is sent as a number for the server to validate. */

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import PageState from '../components/PageState';
-import { vehiclesApi } from '../api/vehicles';
+import { taxLineLabel, vehiclesApi, type SaleTaxLine } from '../api/vehicles';
 import { customersApi } from '../api/customers';
 import { paymentsApi, type PaymentLedger } from '../api/payments';
 import { describeError } from '../api/errors';
@@ -103,7 +103,9 @@ export default function BillOfSalePage() {
                 <Row key={`fee-${i}`} label={line.name} value={cad(line.amount)} />
               ))}
               {vehicle.soldDiscount != null && <Row label="Discount" value={cad(vehicle.soldDiscount)} />}
-              {vehicle.soldHst != null && <Row label="HST" value={cad(vehicle.soldHst)} />}
+              {vehicle.soldTaxLines?.map((line: SaleTaxLine) => (
+                <Row key={`tax-${line.name}`} label={taxLineLabel(line)} value={cad(line.amount)} />
+              ))}
               <Row label="Total price" value={cad(vehicle.soldTotal)} />
               {ledger && (
                 <>

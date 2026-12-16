@@ -94,7 +94,7 @@ test('DMS-25 / RETURN-01: a manager returns a sold vehicle with a reason, shown 
   const history = drawer.getByRole('region', { name: 'Sale returns' });
   await expect(history).toContainText('Customer return: Changed their mind within the cooling-off week', LOAD);
   await expect(history).toContainText(`by ${env.manager.username}`);
-  await expect(history).toContainText('$19,000.00 + HST $2,470.00');
+  await expect(history).toContainText('$19,000.00 + HST (13%) $2,470.00');
   await expect(drawer.getByRole('button', { name: 'Mark as sold' })).toBeVisible();
   expect((await staffApi.getVehicle(v.id)).status).toBe('IN_STOCK');
 });

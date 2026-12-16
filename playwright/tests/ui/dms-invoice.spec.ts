@@ -90,8 +90,8 @@ test('DMS-30 / INVOICE-07: the owner opens the invoice from the drawer, laid out
   await expect(totalsRow(invoice, 'BALANCE DUE')).toContainText('$21,599.99');
 
   const tax = invoice.getByRole('table', { name: 'Tax summary' });
-  // As in the template, the rate column names the tax only: the configured rate may have changed since the sale.
-  await expect(tax.getByRole('row').nth(1).getByRole('cell').first()).toHaveText('HST');
+  // The rate column names the tax and the rate the sale charged (DMS-32).
+  await expect(tax.getByRole('row').nth(1).getByRole('cell').first()).toHaveText('HST 13%');
   await expect(tax.getByRole('row').nth(1)).toContainText('$2,600.00');
   await expect(tax.getByRole('row').nth(1)).toContainText('$19,999.99');
 
@@ -126,4 +126,28 @@ test('DMS-30 / INVOICE-09: an Other buyer is billed by the typed name', async ({
   await expect(totalsRow(invoice, 'DISCOUNT')).toContainText('$0.00');
   await expect(totalsRow(invoice, 'HST')).toContainText('$1,300.00');
   await expect(totalsRow(invoice, 'TOTAL')).toContainText('$11,300.00');
+});
+
+test('DMS-32 / TAX-07: GST and the provincial tax print as lines of their own', async ({ staffPage: page, staffApi }) => {
+  const created = await staffApi.createVehicle();
+  const res = await staffApi.post(`/api/v1/vehicles/${created.id}/sell`, { titleStatus: 'CLEAN',
+    soldOn: today(), soldPrice: 20000, version: created.version, buyerName: 'Quebec Buyer', hstRate: 0.14975,
+  });
+  await expectStatus(res, 200);
+  await page.goto(`/dms/${created.id}/invoice`);
+  const invoice = page.getByRole('article', { name: 'Invoice' });
+
+  // 20,000 × 5% = 1,000.00 GST and 20,000 × 9.975% = 1,995.00 QST.
+  await expect(totalsRow(invoice, 'GST')).toContainText('$1,000.00', LOAD);
+  await expect(totalsRow(invoice, 'QST')).toContainText('$1,995.00');
+  await expect(totalsRow(invoice, 'HST')).toHaveCount(0);
+  await expect(totalsRow(invoice, 'TOTAL')).toContainText('$22,995.00');
+  const vehicleLine = invoice.getByRole('table', { name: 'Invoice lines' }).getByRole('row').filter({ hasText: `VIN ${created.vin}` });
+  await expect(vehicleLine).toContainText('GST + QST');
+
+  const tax = invoice.getByRole('table', { name: 'Tax summary' });
+  await expect(tax.getByRole('row').nth(1)).toContainText('GST 5%');
+  await expect(tax.getByRole('row').nth(1)).toContainText('$1,000.00');
+  await expect(tax.getByRole('row').nth(2)).toContainText('QST 9.975%');
+  await expect(tax.getByRole('row').nth(2)).toContainText('$1,995.00');
 });

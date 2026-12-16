@@ -27,13 +27,18 @@ test.describe('DMS-32 tax rate picked per sale', () => {
     const tax = await res.json();
     expect(tax).toMatchObject({ name: 'HST', rate: 0.13 });
     expect(tax.rates.map((r: { rate: number }) => r.rate)).toEqual([0, 0.05, 0.11, 0.12, 0.13, 0.14, 0.14975, 0.15]);
-    expect(tax.rates).toContainEqual({ label: 'ON — HST', rate: 0.13 });
+    expect(tax.rates).toContainEqual({ label: 'ON — HST', rate: 0.13, parts: [{ name: 'HST', rate: 0.13 }] });
+    // A rate made of a federal and a provincial tax lists both.
+    expect(tax.rates).toContainEqual({
+      label: 'BC, MB — GST + PST', rate: 0.12, parts: [{ name: 'GST', rate: 0.05 }, { name: 'PST', rate: 0.07 }],
+    });
   });
 
   test('DMS-32 / TAX-02: the sale is taxed at the rate it carries, and keeps it', async ({ staffApi }) => {
     const v = await staffApi.createVehicle();
     const sold = await sell(staffApi, v, { soldPrice: 20000, hstRate: 0.05 });
     expect(sold).toMatchObject({ soldHstRate: 0.05, soldHst: 1000, soldTotal: 21000 });
+    expect(sold.soldTaxLines).toEqual([{ name: 'GST', rate: 0.05, amount: 1000 }]);
 
     // Omitted, the configured rate applies.
     const other = await staffApi.createVehicle();
@@ -52,6 +57,29 @@ test.describe('DMS-32 tax rate picked per sale', () => {
 
     const exempt = await staffApi.createVehicle();
     expect(await sell(staffApi, exempt, { soldPrice: 1000, hstRate: 0 })).toMatchObject({ soldHstRate: 0, soldHst: 0, soldTotal: 1000 });
+  });
+
+  test('DMS-32 / TAX-06: GST and the provincial tax are charged and kept apart, each rounded on its own', async ({ staffApi }) => {
+    // BC: GST 5% and PST 7% of 20,000.
+    const bc = await staffApi.createVehicle();
+    const bcSale = await sell(staffApi, bc, { soldPrice: 20000, hstRate: 0.12 });
+    expect(bcSale).toMatchObject({ soldHstRate: 0.12, soldHst: 2400, soldTotal: 22400 });
+    expect(bcSale.soldTaxLines).toEqual([
+      { name: 'GST', rate: 0.05, amount: 1000 }, { name: 'PST', rate: 0.07, amount: 1400 },
+    ]);
+    expect((await staffApi.getVehicle(bc.id)).soldTaxLines).toEqual(bcSale.soldTaxLines);
+
+    // QC on 10,240.90: GST 512.045 → 512.05 and QST 1,021.52978 → 1,021.53, so the tax is
+    // 1,533.58; one combined 14.975% would round 1,533.5748 to 1,533.57 instead.
+    const qc = await staffApi.createVehicle();
+    const qcSale = await sell(staffApi, qc, { soldPrice: 10240.90, hstRate: 0.14975 });
+    expect(qcSale.soldTaxLines).toEqual([
+      { name: 'GST', rate: 0.05, amount: 512.05 }, { name: 'QST', rate: 0.09975, amount: 1021.53 },
+    ]);
+    expect(qcSale).toMatchObject({ soldHst: 1533.58, soldTotal: 11774.48 });
+    // The balance due is against the same total.
+    const ledger = await ledgerOf(staffApi, qc.id);
+    expect(ledger).toMatchObject({ soldTotal: 11774.48, balanceDue: 11774.48 });
   });
 
   test('DMS-32 / TAX-04: a rate that is not offered is refused', async ({ staffApi }) => {

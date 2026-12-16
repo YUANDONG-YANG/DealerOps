@@ -381,8 +381,11 @@ test('DMS-32 / TAX-05: the tax rate is picked from the offered rates, never type
 
   await fillSale(dialog, SOLD_ON, '20000');
   await rate.selectOption({ label: 'QC — GST + QST 14.975%' });
-  // 20,000 × 14.975% = 2,995.00.
-  await expect(dialog.getByLabel('HST amount')).toHaveText('$2,995.00');
+  // GST and QST preview apart: 20,000 × 5% = 1,000.00 and 20,000 × 9.975% = 1,995.00.
+  await expect(field(dialog, 'GST (5%)')).toBeVisible();
+  await expect(dialog.getByLabel('GST amount')).toHaveText('$1,000.00');
+  await expect(dialog.getByLabel('QST amount')).toHaveText('$1,995.00');
+  await expect(dialog.getByLabel('HST amount')).toHaveCount(0);
   await expect(dialog.getByLabel('Total cost for customer')).toHaveText('$22,995.00');
 
   await chooseOtherBuyer(dialog);
@@ -390,7 +393,14 @@ test('DMS-32 / TAX-05: the tax rate is picked from the offered rates, never type
   await dialog.getByRole('button', { name: 'Confirm sale' }).click();
   const res = await sold;
   expect(res.request().postDataJSON()).toMatchObject({ hstRate: 0.14975 });
-  expect(await res.json()).toMatchObject({ soldHstRate: 0.14975, soldHst: 2995, soldTotal: 22995 });
+  const body = await res.json();
+  expect(body).toMatchObject({ soldHstRate: 0.14975, soldHst: 2995, soldTotal: 22995 });
+
+  // The drawer keeps the two taxes apart too.
+  await row.getByRole('button', { name: 'Edit', exact: true }).click();
+  const drawer = page.getByRole('dialog', { name: 'Edit vehicle' });
+  await expect(field(drawer, 'GST (5%)')).toContainText('$1,000.00', LOAD);
+  await expect(field(drawer, 'QST (9.975%)')).toContainText('$1,995.00');
 });
 
 test('DMS-30 / INVOICE-10: the sell pop-up previews HST and the total on price + fees − discount', async ({
